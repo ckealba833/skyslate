@@ -121,3 +121,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    SIL Open Font License 1.1, the same licence as under 2.
    Airports, runways and radio aids: OurAirports, public domain. Coastlines and borders: Natural Earth, public domain.
    Photo: "The Independence", US National Archives (NARA 200294), public domain, recoloured.
+
+7. QR Code Generator by Kazuhiko Arase, MIT License: http://www.opensource.org/licenses/mit-license.php
+
+Copyright (c) 2009 Kazuhiko Arase. The MIT License text under 1 applies here too. The word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.

@@ -249,7 +249,7 @@ function http(url, cb) {
     } catch (e) { fin(e); }
 }
 var netCache = {};
-function getJson(url, ttl, cb) { var c = netCache[url]; if (c && Date.now() - c.t < ttl) { cb(null, c.j); return; } http(url, function (e, t) { var j = e ? null : safe(function () { return JSON.parse(t); }, null); if (j) { netCache[url] = { t: Date.now(), j: j }; } cb(j ? null : (e || new Error('data')), j); }); }
+function getJson(url, ttl, keep, cb) { var c = netCache[url]; if (c && Date.now() - c.t < ttl) { cb(null, c.j); return; } http(url, function (e, t) { var j = e ? null : safe(function () { return keep(JSON.parse(t)); }, null); if (j) { netCache[url] = { t: Date.now(), j: j }; } cb(j ? null : (e || new Error('data')), j); }); }
 function xmlToObj(t) {
     var root = new DOMParser().parseFromString(t, 'text/xml').documentElement;
     var w = function (n) { var o = {}, k = 0; for (var c = n.firstChild; c; c = c.nextSibling) { if (c.nodeType === 1) { k++; var v = w(c); if (c.nodeName in o) { if (!Array.isArray(o[c.nodeName])) { o[c.nodeName] = [o[c.nodeName]]; } o[c.nodeName].push(v); } else { o[c.nodeName] = v; } } } return k ? o : (n.textContent.trim() || {}); };
@@ -295,7 +295,7 @@ var Apt = {
     c: {},
     get: function (icao, cb) {
         var s = this; icao = icao.toUpperCase(); if (this.c[icao]) { cb(this.c[icao]); return; }
-        var t = setTimeout(function () { fin(null); }, 9000), dn = false, fin = function (f) { if (dn) { return; } dn = true; clearTimeout(t); if (f) { s.c[icao] = f; } cb(f); };
+        var t = setTimeout(function () { fin(null); }, 9000), dn = false, fin = function (f) { if (dn) { return; } dn = true; clearTimeout(t); if (f) { var k = Object.keys(s.c); if (k.length > 60) { delete s.c[k[0]]; } s.c[icao] = f; } cb(f); };
         try { SimUtils.getAirportFromSim(icao).then(function (f) { fin(f ? s.parse(f, icao) : null); }, function () { fin(null); }); } catch (e) { fin(null); }
     },
     text: function (v) { v = str(v); if (v.indexOf('TT:') === 0) { v = safe(function () { return Utils.Translate(v); }, '') || ''; if (v.indexOf('TT:') === 0) { v = ''; } } return v; },

@@ -21,7 +21,7 @@ import (
 	"unicode/utf16"
 )
 
-const version = "4.1.0"
+const version = "4.2.0"
 const appName = "SkySlate EFB"
 
 /* every aircraft SkySlate can go on, in the order they are shown */
@@ -56,6 +56,9 @@ type Settings struct {
 	Liveries map[string]string `json:"liveries"`
 	NoUpdate bool              `json:"noUpdate"`
 	Dir      string            `json:"installDir"` // "" = Community
+	Real     bool              `json:"realTablet"`
+	Key      string            `json:"cockpitKey,omitempty"`
+	Token    string            `json:"realTabletKey,omitempty"`
 }
 
 /* ---------- places ---------- */
@@ -112,10 +115,8 @@ var optRe = regexp.MustCompile(`(?m)^\s*InstalledPackagesPath\s+"([^"]+)"`)
 
 /* where MSFS 2024 keeps its packages, from the sim's own settings file */
 func detectPackages() string {
-	c := []string{filepath.Join(os.Getenv("APPDATA"), "Microsoft Flight Simulator 2024", "UserCfg.opt"),
-		filepath.Join(os.Getenv("LOCALAPPDATA"), "Packages", "Microsoft.Limitless_8wekyb3d8bbwe", "LocalCache", "UserCfg.opt")}
-	for _, f := range c {
-		if b, e := os.ReadFile(f); e == nil {
+	for _, d := range simDirs() {
+		if b, e := os.ReadFile(filepath.Join(d, "UserCfg.opt")); e == nil {
 			if m := optRe.FindStringSubmatch(decode(b)); m != nil && isDir(filepath.Join(m[1], "Community")) {
 				return m[1]
 			}
@@ -340,10 +341,14 @@ func checklists() (o []List) {
 
 /* the user's own files. The DC-6 has none */
 func userStamp(fam string) string {
-	if fam == "dc6" {
-		return ""
-	}
 	var b bytes.Buffer
+	b.Write(cockpitLink(fam))
+	if fam == "dc6" {
+		if b.Len() == 0 {
+			return ""
+		}
+		return hash(b.Bytes())
+	}
 	ws, _ := walls()
 	for _, w := range ws {
 		if s, e := os.Stat(w.src); e == nil {
@@ -680,7 +685,7 @@ func build(fam, ver string) (map[string][]byte, []string, error) {
 	j := func(v any) string { b, _ := json.Marshal(v); return ascii(string(b)) }
 	js := "window.SKYSLATE_CONFIG=" + j(map[string]string{"family": fam, "base": "/Pages/VCockpit/Instruments/SkySlate" + fam}) +
 		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(pl["checklist.txt"])}}) +
-		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n"
+		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n" + string(cockpitLink(fam))
 	files[base+"skyslate.js"] = append([]byte(js), pl["core.js"]...)
 	return finish(fam, files, &mk), notes, nil
 }

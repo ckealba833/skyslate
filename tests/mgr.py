@@ -1,4 +1,4 @@
-import subprocess,os,json,urllib.request,io,re,hashlib,time
+import shutil,subprocess,os,json,urllib.request,io,re,hashlib,time
 from PIL import Image
 from playwright.sync_api import sync_playwright
 env=dict(os.environ,SKYSLATE_DATA='/tmp/sd',SKYSLATE_PRINT='1',SKYSLATE_TABLETS='/tmp/gh',APPDATA='/none',LOCALAPPDATA='/none')
@@ -8,6 +8,8 @@ def api(a,**q):
 n=[0,0]
 def ok(x,c): n[0]+=bool(c);n[1]+=1;print('PASS' if c else 'FAIL',x)
 C='/tmp/ms/Files/Community/'
+for x in os.listdir(C):
+    if x.startswith('skyslate-'): os.remove(C+x) if os.path.islink(C+x) else shutil.rmtree(C+x)
 try:
     with sync_playwright() as p:
         b=p.chromium.launch(); pg=b.new_page(viewport=dict(width=1180,height=820),color_scheme='dark'); er=[]; pg.on('pageerror',lambda e:er.append(str(e))); pg.on('console',lambda m:er.append(m.text) if m.type=='error' else None)

@@ -198,6 +198,12 @@ func payload(fam, v string) (map[string][]byte, error) {
 	return o, nil
 }
 
+func forgetPayload() {
+	plMu.Lock()
+	plKey, plFiles = "", nil
+	plMu.Unlock()
+}
+
 /* keep only the version in use and the newest one */
 func prune(fam, use string) {
 	es, _ := os.ReadDir(tabletDir())

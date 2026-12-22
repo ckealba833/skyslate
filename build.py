@@ -16,7 +16,7 @@ def icons(t):
     return json.dumps(o,separators=(',',':'))
 
 # ---------- the 777 and 737 tablet: what both share, and each one's checklist ----------
-src=''.join(open(f,encoding='utf-8').read()+'\n' for f in sorted(glob.glob(R+'src/*.js'))).replace('__VERSION__',V['777']['version'])
+src=''.join(open(f,encoding='utf-8').read()+'\n' for f in [R+'link/link.js']+sorted(glob.glob(R+'src/*.js'))).replace('__VERSION__',V['777']['version'])
 core='window.SKYSLATE_ICONS='+icons(src)+';\n(function(){\n"use strict";\nif(window.__SKYSLATE__){return;}window.__SKYSLATE__=true;\n'+src+'})();\n'
 S=fresh('tablets/shared')
 for d,g in(('icons','art/icons'),('fonts','fonts'),('wallpapers','wall')): shutil.copytree(R+g,S+d)
@@ -29,7 +29,7 @@ for f in('737','777'):
 
 # ---------- the DC-6 tablet ----------
 D=fresh('tablets/dc6')
-write('tablets/dc6/dc6.js',ascii_(''.join(read('dc6/'+f)+'\n' for f in('core.js','nonnormal.js','paper.js','extra.js','start.js')).replace('__VERSION__',V['dc6']['version'])))
+write('tablets/dc6/dc6.js',ascii_(''.join(read(f)+'\n' for f in('dc6/core.js','dc6/nonnormal.js','dc6/paper.js','dc6/extra.js','link/link.js','dc6/start.js')).replace('__VERSION__',V['dc6']['version'])))
 for a,b in(('page.html','dc6.html'),('paper.css','dc6.css')): shutil.copy(R+'dc6/'+a,D+b)
 for f in('airports.js','mapdata.js','photo.jpg','grain.png','grain-night.png','LICENSE.txt','smoke.xml'): shutil.copy(R+'dc6/'+f,D)
 shutil.copytree(R+'dc6/fonts',D+'fonts')

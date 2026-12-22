@@ -4,7 +4,7 @@ app('flight', {
     draw: function (el) {
         var s = this; if (!$('fl-map')) {
             el.innerHTML = H('<div class="sk-row f1" style="align-items:stretch"><div class="scroll" id="fl-side" style="width:404px;flex:none;padding:4px 14px 0 28px"></div><div class="f1" style="position:relative;border-radius:28px 0 0 0;overflow:hidden"><div id="fl-map" style="position:absolute;left:0;top:0;width:100%;height:100%"></div><div id="fl-styles" style="position:absolute;left:20px;top:18px"></div><div style="position:absolute;right:20px;bottom:18px" id="fl-btn"></div><div id="fl-next" style="position:absolute;left:20px;bottom:18px"></div></div></div><div class="hdr" style="border-top:1px solid var(--line)" id="fl-bar"></div>');
-            this.m = new SkyMap($('fl-map')); this.m.onfollow = function () { s.btns(); }; if (Sim.d.lat !== null && Sim.d.lat !== undefined) { this.m.lat = Sim.d.lat; this.m.lon = Sim.d.lon; }
+            this.m = mapIn('flight', $('fl-map')); this.m.onfollow = function () { s.btns(); }; if (Sim.d.lat !== null && Sim.d.lat !== undefined) { this.m.lat = Sim.d.lat; this.m.lon = Sim.d.lon; }
         }
         this.m.show(true); if (Plan.p && this.key !== Plan.p.key) { this.key = Plan.p.key; if (Sim.d.ground !== false) { this.m.fit(Plan.p.fx); } } this.bar(); this.btns(); this.tick();
     },

@@ -22,6 +22,12 @@ The app and each tablet update on their own from this page. SkySlate.exe downloa
 
 The DC-6 needs a few changed cockpit files. SkySlate makes them on your PC from your own copy of the aircraft, and none are included here. Questions are answered under **Help** in the app.
 
+## On your iPad, Android tablet or phone
+
+Open **Settings, Your real tablet** in the app and switch it on. Scan the code with your tablet on the same Wi-Fi, and the whole cockpit tablet is there, by touch: every app, the map, charts, pens and loading. Whatever you do on one shows on the other.
+
+MSFS starts a small hidden helper from its own start list (`exe.xml`). The helper only waits. The page for your tablet opens when a PMDG aircraft with SkySlate is loaded, closes about a minute after you leave it, and the helper ends with MSFS. Only your home network can reach the page, and only with the long key in its address. Switching it off takes the helper out of the start list again, and no other entry in that list is touched.
+
 ## Install folder
 
 SkySlate installs to your Community folder. To keep it somewhere else, open **Settings, Install folder**. Library folders from MSFS Addon Manager are listed there, and you can choose any other folder. SkySlate then puts a link in Community, the same kind MSFS Addon Manager uses, so you can switch it on and off there.
@@ -34,10 +40,11 @@ Add wallpapers, manuals (PDF, pictures or text) and checklists in the app. They 
 
 - `src/` is the 777 and 737 tablet, and `dc6/` is the DC-6 tablet. `python build.py` joins them into `tablets/` (run `npm install` first, for the small icons).
 - `tablets/tablets.json` holds each tablet's version, its "What's new" list and the oldest app that can install it. **Raise the version whenever a tablet changes**, or the build stops and says so.
+- `link/link.js` sends the screen to a real tablet and does what is touched there, for all three aircraft. `mgr/real.go` carries it, `mgr/startlist.go` handles `exe.xml`, and `mgr/assets/real.html` is the page on the real tablet.
 - `mgr/` is the Windows app, in Go. `tablets/` is committed, so GitHub only needs Go and Python to build.
 - `python pack.py out` packs the tablets. To try them with the app, set `SKYSLATE_TABLETS` to that folder.
 - Every push to `main` publishes only what changed: a tablet with a new version, or the app when something in `mgr/` changed. The title of the last commit that touched `mgr/` becomes the "What's new" line in the app.
 - `art/icons.py` draws the app icons, and `mgr/icon.py` draws the Windows app icon.
-- `tests/` needs your own PMDG files, which are not included here.
+- `tests/` needs your own PMDG files, which are not included here. `leak.py` checks for memory leaks, `far.py` drives a real tablet by touch, and `help.py` takes the pictures for Help.
 
 Unofficial add-on. For flight simulation only. Not made or supported by PMDG, Microsoft, Navigraph, Lufthansa Systems or SimBrief. See `LICENSES.txt` for the open source parts.

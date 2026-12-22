@@ -521,6 +521,7 @@ class DC6Efb extends BaseInstrument {
         root.addEventListener("mouseleave", () => { if (this.drag && this.drag.ink) { this.inkEnd(); } this.drag = null; this.letGo(); });
         root.addEventListener("wheel", (e) => this.wheel(e));
         this.ctrlWatch(); this.rootClass(); this.render(); this.themeCheck();
+        skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); } });
     }
 
     el(id) { return document.getElementById(id); }
@@ -1552,7 +1553,7 @@ class DC6Efb extends BaseInstrument {
             const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k };
             cv.width = w; cv.height = h; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;pointer-events:none";
             this.paintBase(cv.getContext("2d"), w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r);
-            hold.textContent = ""; hold.appendChild(cv);
+            const was = hold.querySelector("canvas"); hold.textContent = ""; hold.appendChild(cv); if (was) { was.width = was.height = 0; } // give its memory back now
             const pl = this.box("position:absolute;width:0;height:0"); pl.id = "xMe"; pl.innerHTML = '<svg width="90" height="90" viewBox="-45 -45 90 90" style="position:absolute;left:-45px;top:-45px"><g transform="scale(1.5)"><path d="M0 -20 C3 -20 4 -14 4 -8 L26 4 V9 L4 4 L3 15 L10 20 V23 L0 21 L-10 23 V20 L-3 15 L-4 4 L-26 9 V4 L-4 -8 C-4 -14 -3 -20 0 -20 Z" fill="' + (this.dark ? "#f0e4c6" : "#212326") + '" stroke="' + (this.dark ? "#1d1b17" : "#ffffff") + '" stroke-width="2"/></g></svg>'; hold.appendChild(pl);
             b = this.drawn = { cx: o.cx, cy: o.cy, key: key }; sx = sy = 0;
         }

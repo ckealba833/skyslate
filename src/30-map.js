@@ -6,6 +6,13 @@ function SkyMap(el) {
     drag(el, { down: function (d, e) { if (near(e.target, 'data-act', el)) { return false; } d.c = s.px(s.lat, s.lon); }, move: function (dx, dy, d) { s.follow = false; s.to(d.c.x - dx, d.c.y - dy); s.soon(); if (s.onfollow) { s.onfollow(); } } });
     el.addEventListener('wheel', function (e) { e.preventDefault(); s.zoom(e.deltaY < 0 ? 0.5 : -0.5); });
 }
+/* Each app keeps one map for the whole session and moves it into the page it draws. The sim never gives back a terrain map that
+   was made, so making a new one each time would fill the memory. */
+var MAPS = {};
+function mapIn(id, box) {
+    var m = MAPS[id]; if (!m) { m = MAPS[id] = new SkyMap(document.createElement('div')); }
+    m.el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; box.appendChild(m.el); m.W = 0; m.follow = true; m.extra = null; m.to_ = null; return m;
+}
 SkyMap.prototype = {
     u: function () { return 256 * SKY.S * Math.pow(2, this.z); },
     px: function (la, lo) { var u = this.u(), m = Math.sin(clamp(la, -84, 84) * Geo.r); return { x: (lo + 180) / 360 * u, y: (0.5 - Math.log((1 + m) / (1 - m)) / (4 * Math.PI)) * u }; },
@@ -19,7 +26,7 @@ SkyMap.prototype = {
     url: function () { var d = Look.day(); if (this.style.indexOf('ng:') === 0) { var q = this.style.substr(3); return safe(function () { return getNavigraphTileURL({ source: q, theme: d ? 'DAY' : 'NIGHT', forceRetina: true }); }, null); } return 'https://maps.pmdg.com/styles/pmdg-' + (this.style === 'light' ? 'light' : 'dark') + '/{z}/{x}/{y}@2x.jpg'; },
     draw: function () {
         if (!this.on) { return; } if (!this.W) { this.size(); } if (!this.W) { return; }
-        var ter = this.style === 'terrain' && !this.noBing; this.eT.style.display = ter ? 'block' : 'none'; this.eL.style.display = ter ? 'none' : 'block'; if (ter) { this.bing(); } else { this.tile(); } this.over();
+        var ter = this.style === 'terrain' && !this.noBing; this.eT.style.display = ter ? 'block' : 'none'; this.eL.style.display = ter ? 'none' : 'block'; if (ter) { this.bing(); } if (!ter || SKY.far) { this.tile(); } this.over();
     },
     tile: function () {
         var tz = clamp(Math.round(this.z - 1), 1, 16), t = this.u() / Math.pow(2, tz), c = this.px(this.lat, this.lon), l = c.x - this.W / 2, tp = c.y - this.Ht / 2, N = Math.pow(2, tz), url = this.url(), need = {}, x, y, k, im, s = this; if (!url) { return; }

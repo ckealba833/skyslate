@@ -1,0 +1,23 @@
+# the DC-6 part of help.py
+import dc6 as D6
+b,pg,er=D6.boot(p); w=pg.wait_for_timeout; J=pg.evaluate; pg.set_default_timeout(4000); S=lambda n,box=None:save(pg.screenshot(),n,box)
+tap=lambda a,i=0:(pg.locator(f'[data-act="{a}"]').nth(i).click(),w(350)); key=lambda t:([pg.locator(f'[data-act="key:{k}"]').click() for k in t],pg.locator('[data-act="key:OK"]').click(),w(300)); home=lambda:tap('tab:home'); go=lambda t,ms=900:(J("t=>T.go(t)",t),w(ms))
+w(6000); pg.mouse.click(1000,900); w(300); tap('tab:plan'); tap('wx:arr'); key('RPVM'); w(1500); S('summary'); home(); S('home')
+J("T.act('lock')"); w(900); S('cover'); pg.mouse.click(1000,900); w(400)
+go('load'); tap('cargo:0,set'); key('1620'); tap('pax:set'); key('54'); w(1500); tap('fuel:set'); key('5000'); w(9000); S('load'); go('pto'); S('takeoff'); go('route',2500); S('route'); go('weather'); S('weather'); go('atc',2500); S('atc'); go('checks')
+for i in range(6):
+    if J(f"!(T.ck.done['0.{i}']>0)"): tap(f'tick:{i}')
+S('checks'); go('nn'); tap('nn:open,engfire'); [tap(f'nn:tick,{i}') for i in(0,1)]; S('nonnormal'); go('ramp'); S('ramp'); go('engineer'); S('engineer'); go('options'); S('settings')
+r=J("(()=>{const e=[...document.querySelectorAll('.x-sw')];const f=t=>{const q=e.find(x=>x.textContent.startsWith(t)).getBoundingClientRect();return [q.left,q.top,q.width,q.height]};return [f('Startup smoke'),f('Load gradually')]})()"); print(r)
+for n,q in zip(('smoke','gradual'),r): cy=q[1]+q[3]/2; hh=q[2]*.625; y0=min(max(0,cy-hh/2),1502-hh-25); S(n,(int(q[0]-20),int(y0),int(q[0]+q[2]+20),int(y0+hh+25)))
+J("for(let i=1;i<5;i++){S['GENERAL ENG RPM:'+i]=1000;S['ENG FUEL FLOW PPH:'+i]=430;S['RECIP ENG CYLINDER HEAD TEMPERATURE:'+i]=200}S['L:WheelChocks']=0;S['GROUND VELOCITY']=12;S['BRAKE PARKING INDICATOR']=0"); w(1500)
+def at(la,lo,t,alt=13000): J("a=>{Object.assign(S,{'SIM ON GROUND':0,'GROUND VELOCITY':215,'PLANE LATITUDE':a[0],'PLANE LONGITUDE':a[1],'PLANE HEADING DEGREES TRUE':146,'INDICATED ALTITUDE':a[3],'PRESSURE ALTITUDE':a[3],'PLANE ALT ABOVE GROUND':a[3],'VERTICAL SPEED':0,'GEAR HANDLE POSITION':0,'GEAR TOTAL PCT EXTENDED':0,'E:ABSOLUTE TIME':63900000000+a[2],'E:ZULU TIME':27660+a[2]});for(let i=1;i<5;i++){S['GENERAL ENG RPM:'+i]=2000}[520,521,522,523].forEach(n=>S['L:dc6_'+n+'_obj']=2);S['L:dc6_539_obj']=S['L:dc6_540_obj']=2}",[la,lo,t,alt]); w(1300)
+at(14.4,121.05,700,4000); at(13.9,121.3,1500,9000); at(13.4,121.6,2300); at(12.9,121.86,3000)
+go('power'); S('power'); go('fuelf'); S('fuel'); go('nlog'); S('nlog'); go('descent'); S('descent'); go('map',2500); S('map'); go('pld'); S('landing')
+CH=sample(); pg.route('**/chart.png',lambda r:r.fulfill(body=CH,content_type='image/png'))
+J("(()=>{const c=T.ch;c.icao='RPVM';c.list=['Airport, ground','Airport, overview','Parking'].map(n=>({guid:n,name:n,cat:'APT'}));c.cur=c.list[0];c.pages=[1];c.surf='http://t.local/chart.png';c.w=0;c.geo=()=>[.46,.4]})()"); go('charts',1500); J("T.placeChart()"); w(200); S('charts')
+go('map',600); tap('pen:red')
+pg.mouse.move(960,560); pg.mouse.down(); [pg.mouse.move(700+260*math.cos(-i/40*6.6),560+150*math.sin(-i/40*6.6)) for i in range(42)]; pg.mouse.up(); w(250); S('pens'); tap('pen:red')
+go('notes'); tap('note:squawk'); key('4521'); w(300); S('notes')
+J("Object.assign(S,{'SIM ON GROUND':1,'GROUND VELOCITY':100,'PLANE LATITUDE':10.307,'PLANE LONGITUDE':123.979,'PLANE TOUCHDOWN NORMAL VELOCITY':3,'E:ABSOLUTE TIME':63900008000})"); w(700); J("Object.assign(S,{'GROUND VELOCITY':0,'BRAKE PARKING INDICATOR':1})"); w(4500); pg.locator('[data-act="sum:close"]').count() and tap('sum:close'); go('log'); S('book'); J("h=>{SetStoredData('DC6EFB_HEALTHB',JSON.stringify(h));T.hist=null;T.hFor=''}",[[f'{i+1:02d} Dec',[198+i%3,201-i%2,199+i*1.6,200+i%2],[78,79-i%2,80+i*.7,78+i%2],[86,85,86-i*.9,86-i%2],[2,2,2,2]] for i in range(12)]); go('health'); S('history')
+J("T.act('theme:NIGHT')"); w(800); go('home'); pg.locator('[data-act="sum:close"]').count() and tap('sum:close'); w(300); S('night'); print(er[:4]); b.close()

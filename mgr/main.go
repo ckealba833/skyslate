@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -26,6 +27,10 @@ var mu sync.Mutex
 var lastSeen = time.Now()
 
 func main() {
+	if hiddenStart() {
+		waitHidden()
+		return
+	}
 	if e := setup(); e != nil {
 		alert(appName + " could not create its folder in Documents.\n\n" + e.Error())
 		return
@@ -33,6 +38,13 @@ func main() {
 	exe := exePath()
 	go cleanOld(exe)
 	go check(exe, !loadSettings().NoUpdate)
+	fixList()
+	windowHub()
+	go func() {
+		for range time.Tick(5 * time.Second) {
+			windowHub()
+		}
+	}()
 	l, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
 		alert(appName + " could not start.\n\n" + e.Error())
@@ -81,9 +93,17 @@ func handler(tok, host string) http.Handler {
 			io.WriteString(w, strings.NewReplacer("/*ICONS*/{}", string(ic), "__VERSION__", version).Replace(string(h)))
 			return
 		}
-		if (r.URL.Path == "/pdf.mjs" || r.URL.Path == "/pdf.worker.mjs") && good(r.URL.Query().Get("t")) {
-			b, _ := assets.ReadFile("assets" + r.URL.Path)
-			w.Header().Set("Content-Type", "text/javascript")
+		if n, ok := strings.CutPrefix(r.URL.Path, "/a/"); ok && good(r.URL.Query().Get("t")) {
+			b, e := assets.ReadFile("assets/" + n)
+			if e != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+			w.Header().Set("Content-Type", map[string]string{".jpg": "image/jpeg"}[path.Ext(n)])
+			if path.Ext(n) != ".jpg" {
+				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			}
 			_, _ = w.Write(b)
 			return
 		}
@@ -97,6 +117,7 @@ func handler(tok, host string) http.Handler {
 			ws, _ := walls()
 			for _, x := range ws {
 				if key(x) == r.URL.Query().Get("k") {
+					w.Header().Set("Cache-Control", "no-cache") // kept, and asked again whether it changed
 					http.ServeFile(w, r, x.src)
 					return
 				}
@@ -160,7 +181,7 @@ func state() map[string]any {
 	for _, d := range documents() {
 		docs = append(docs, map[string]any{"name": d.Name, "pages": d.Pages, "id": d.ID})
 	}
-	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate}
+	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate, "real": realStatus()}
 	if packages() != "" {
 		s["community"], s["roots"], s["dir"] = community(), managerRoots(), loadSettings().Dir
 		fs := []Family{}
@@ -185,7 +206,7 @@ func cleanName(n string) (string, error) {
 func api(a string, q map[string]string) (any, error) {
 	needClosed := func() error {
 		if simRunning() {
-			return errors.New("MSFS is running. Close it first, then try again")
+			return errClosed
 		}
 		return nil
 	}
@@ -207,6 +228,14 @@ func api(a string, q map[string]string) (any, error) {
 		s := loadSettings()
 		s.NoUpdate = q["on"] != "1"
 		return nil, saveSettings(s)
+	case "real":
+		return realStatus(), nil
+	case "setreal":
+		if e := needClosed(); e != nil {
+			return nil, e
+		}
+		livCache = nil
+		return setReal(q["on"] == "1")
 	case "restart":
 		return nil, restart(exePath())
 	case "path":

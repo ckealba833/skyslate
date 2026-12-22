@@ -307,6 +307,7 @@ func install(fam string, update bool) ([]string, error) {
 		}
 	}
 	notes, e := put(fam, cur, ver, on)
+	forgetPayload() // do not hold on to the unpacked files
 	if e == nil {
 		prune(fam, ver)
 	}
