@@ -2,8 +2,8 @@
 var PLANE = 'M12 2c1 0 1.6 1.3 1.6 3v4.6L21 14v2l-7.4-2.2V18l2.4 1.8V21L12 20l-4 1v-1.2L10.4 18v-4.2L3 16v-2l7.4-4.4V5c0-1.7.6-3 1.6-3z';
 function SkyMap(el) {
     var s = this; this.el = el; this.lat = 14.5; this.lon = 121; this.z = 6; this.follow = true; this.style = Store.get('map', 'terrain'); this.tiles = {}; this.on = false;
-    el.className = 'map'; el.innerHTML = '<div class="tr1"></div><div class="tl"></div><div class="ov"></div>'; this.eT = el.children[0]; this.eL = el.children[1]; this.eO = el.children[2];
-    drag(el, { down: function (d, e) { if (near(e.target, 'data-act', el)) { return false; } d.c = s.px(s.lat, s.lon); }, move: function (dx, dy, d) { s.follow = false; s.to(d.c.x - dx, d.c.y - dy); s.soon(); if (s.onfollow) { s.onfollow(); } } });
+    el.className = 'map'; el.innerHTML = '<div class="maptr"></div><div class="maptl"></div><div></div>'; this.eT = el.children[0]; this.eL = el.children[1]; this.eO = el.children[2];
+    drag(el, { down: function (d, e) { if (near(e.target, 'data-act', el)) { return false; } d.c = s.px(s.lat, s.lon); }, move: function (dx, dy, d) { s.follow = false; s.fitted = null; s.to(d.c.x - dx, d.c.y - dy); s.soon(); if (s.onfollow) { s.onfollow(); } } });
     el.addEventListener('wheel', function (e) { e.preventDefault(); s.zoom(e.deltaY < 0 ? 0.5 : -0.5); });
 }
 /* Each app keeps one map for the whole session and moves it into the page it draws. The sim never gives back a terrain map that
@@ -11,7 +11,7 @@ function SkyMap(el) {
 var MAPS = {};
 function mapIn(id, box) {
     var m = MAPS[id]; if (!m) { m = MAPS[id] = new SkyMap(document.createElement('div')); }
-    m.el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; box.appendChild(m.el); m.W = 0; m.follow = true; m.extra = null; m.to_ = null; return m;
+    m.el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; box.appendChild(m.el); m.W = 0; m.follow = true; m.extra = null; m.to_ = null; m.hook = null; return m;
 }
 SkyMap.prototype = {
     u: function () { return 256 * SKY.S * Math.pow(2, this.z); },
@@ -19,8 +19,8 @@ SkyMap.prototype = {
     to: function (x, y) { var u = this.u(); this.lon = ((x / u * 360) % 360 + 360) % 360 - 180; var n = Math.PI * (1 - 2 * clamp(y / u, 0.02, 0.98)); this.lat = Math.atan((Math.exp(n) - Math.exp(-n)) / 2) / Geo.r; },
     scr: function (la, lo) { var d = ((lo - this.lon + 540) % 360 + 360) % 360 - 180, a = this.px(la, this.lon + d), c = this.px(this.lat, this.lon); return { x: a.x - c.x + this.W / 2, y: a.y - c.y + this.Ht / 2 }; },
     soon: function () { var s = this; if (this.tm) { return; } this.tm = setTimeout(function () { s.tm = null; s.draw(); }, 40); },
-    zoom: function (d) { this.z = clamp(this.z + d, 3, 17); this.draw(); },
-    fit: function (pts) { if (!pts.length || !this.W) { return; } this.follow = false; var a = 90, b = -90, c = 999, d = -999, o = pts[0].lon; pts.forEach(function (p) { var l = o + (((p.lon - o + 540) % 360 + 360) % 360 - 180); a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, l); d = Math.max(d, l); }); this.z = 0; var p1 = this.px(b, c), p2 = this.px(a, d); this.z = clamp(Math.min(Math.log((this.W * 0.8) / Math.max(p2.x - p1.x, 1e-6)), Math.log((this.Ht * 0.76) / Math.max(p2.y - p1.y, 1e-6))) / Math.LN2, 3, 13); p1 = this.px(b, c); p2 = this.px(a, d); this.to((p1.x + p2.x) / 2, (p1.y + p2.y) / 2); this.draw(); },
+    zoom: function (d) { this.fitted = null; this.z = clamp(this.z + d, 3, 17); this.draw(); },
+    fit: function (pts) { if (!pts.length || !this.W) { return; } this.follow = false; this.fitted = pts; var a = 90, b = -90, c = 999, d = -999, o = pts[0].lon; pts.forEach(function (p) { var l = o + (((p.lon - o + 540) % 360 + 360) % 360 - 180); a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, l); d = Math.max(d, l); }); this.z = 0; var p1 = this.px(b, c), p2 = this.px(a, d); this.z = clamp(Math.min(Math.log((this.W * 0.8) / Math.max(p2.x - p1.x, 1e-6)), Math.log((this.Ht * 0.76) / Math.max(p2.y - p1.y, 1e-6))) / Math.LN2, 3, 13); p1 = this.px(b, c); p2 = this.px(a, d); this.to((p1.x + p2.x) / 2, (p1.y + p2.y) / 2); this.draw(); },
     size: function () { this.W = this.el.clientWidth; this.Ht = this.el.clientHeight; },
     setStyle: function (n) { this.style = n; Store.set('map', n); Object.keys(this.tiles).forEach(function (k) { this.eL.removeChild(this.tiles[k]); }, this); this.tiles = {}; this.draw(); },
     url: function () { var d = Look.day(); if (this.style.indexOf('ng:') === 0) { var q = this.style.substr(3); return safe(function () { return getNavigraphTileURL({ source: q, theme: d ? 'DAY' : 'NIGHT', forceRetina: true }); }, null); } return 'https://maps.pmdg.com/styles/pmdg-' + (this.style === 'light' ? 'light' : 'dark') + '/{z}/{x}/{y}@2x.jpg'; },
@@ -42,8 +42,9 @@ SkyMap.prototype = {
         if (!this.bc) {
             try {
                 this.eT.innerHTML = '<div></div>'; var ref = FSComponent.createRef(), cols = BingComponent.createEarthColorsArray('#12395C', [{ elev: 0, color: '#4C6B3A' }, { elev: 1500, color: '#5F7A41' }, { elev: 4000, color: '#8A8450' }, { elev: 8000, color: '#8C6F4C' }, { elev: 14000, color: '#A08C78' }, { elev: 20000, color: '#E4E4E4' }], 0, 24000, 61);
-                this.wxr = Subject.create({ mode: EWeatherRadar.OFF, arcRadians: Math.PI }); FSComponent.render(FSComponent.buildComponent(BingComponent, { ref: ref, id: 'skyslate-map-' + side_() + '-' + (SkyMap.n = (SkyMap.n || 0) + 1), mode: EBingMode.PLANAR, resolution: Vec2Subject.create(Vec2Math.create(1024, 1024)), earthColors: ArraySubject.create(cols), earthColorsElevationRange: Vec2Subject.create(Vec2Math.create(0, 24000)), wxrMode: this.wxr, onBoundCallback: function () { s.bound = true; } }), this.eT.firstChild); this.bc = ref.instance;
-                setTimeout(function () { if (!s.bound) { s.noBing = true; log('terrain map did not start'); toast('Terrain map is not available, showing the dark map', 'map'); s.draw(); } }, 12000);
+                this.wxr = Subject.create({ mode: EWeatherRadar.OFF, arcRadians: Math.PI }); FSComponent.render(FSComponent.buildComponent(BingComponent, { ref: ref, id: 'skyslate-map-' + side_() + '-' + (SkyMap.n = (SkyMap.n || 0) + 1), mode: EBingMode.PLANAR, resolution: Vec2Subject.create(Vec2Math.create(1024, 1024)), earthColors: ArraySubject.create(cols), earthColorsElevationRange: Vec2Subject.create(Vec2Math.create(0, 24000)), wxrMode: this.wxr, onBoundCallback: function () { s.bound = true; freshen([200, 1500, 4000]); } }), this.eT.firstChild); this.bc = ref.instance;
+                /* the sim can be slow to hand over its first map: wait, try once more, then use the drawn map and say so */
+                var late = function (n) { setTimeout(function () { if (s.bound || !s.bc) { return; } if (!s.on) { late(n); return; } if (n) { log('terrain map is late, trying again'); try { s.bc.sleep(); s.bc.wake(); } catch (x) { log('terrain', x); } s.draw(); late(0); return; } s.noBing = true; log('terrain map did not start'); toast('The terrain map did not start, so this is the dark map', 'map'); s.draw(); if (s.onstyle) { s.onstyle(); } }, 14000); }; late(1);
             } catch (e) { log('terrain', e && e.stack || e); this.noBing = true; this.draw(); return; }
         }
         var b = this.eT.firstChild; b.style.cssText = 'position:absolute;width:' + side + 'px;height:' + side + 'px;left:' + (this.W - side) / 2 + 'px;top:' + (this.Ht - side) / 2 + 'px'; var im = b.querySelector('img'); if (im) { im.style.width = im.style.height = side + 'px'; im.style.left = im.style.top = '0px'; }
@@ -60,12 +61,15 @@ SkyMap.prototype = {
             if (p.alt[0] && p.alt[0].lat !== null) { var al = this.scr(p.alt[0].lat, p.alt[0].lon), ar2 = q[q.length - 1]; h += '<path d="M' + ar2.x + ' ' + ar2.y + ' L' + al.x + ' ' + al.y + '" stroke="#D8DDE3" stroke-width="' + 2.5 * S + '" stroke-dasharray="' + 8 * S + ' ' + 8 * S + '" fill="none"/>' + label(al.x, al.y, p.alt[0].icao, false, '#D8DDE3'); }
         }
         if (this.to_ && d.lat) { var t1 = this.scr(d.lat, d.lon), t2 = this.scr(this.to_.lat, this.to_.lon), tl = 'd="M' + t1.x.toFixed(1) + ' ' + t1.y.toFixed(1) + ' L' + t2.x.toFixed(1) + ' ' + t2.y.toFixed(1) + '" fill="none" stroke-linecap="round"'; h += '<path ' + tl + ' stroke="#071018" stroke-opacity=".6" stroke-width="' + 10 * S + '"/><path ' + tl + ' stroke="#FFC66B" stroke-width="' + 5 * S + '"/>'; }
+        if (this.hook) { h += this.hook(this); }
         (this.extra || []).forEach(function (e) { var o = s.scr(e.lat, e.lon); h += '<circle cx="' + o.x + '" cy="' + o.y + '" r="' + 8 * S + '" fill="' + (e.c || '#FFC66B') + '" stroke="#071018" stroke-width="' + 2 * S + '"/>' + (p && (e.t === p.dep.icao || e.t === p.arr.icao) ? '' : label(o.x, o.y, e.t, e.b, e.c)); });
         if (d.lat !== null && d.lat !== undefined) { var a = this.scr(d.lat, d.lon), k = 2.4 * S; h += '<g transform="translate(' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ') rotate(' + (d.hdg || 0).toFixed(1) + ') scale(' + k + ') translate(-12 -12)"><path d="' + PLANE + '" fill="#fff" stroke="#071018" stroke-width="1"/></g>'; }
         this.eO.innerHTML = '<svg width="' + W + '" height="' + Ht + '" viewBox="0 0 ' + W + ' ' + Ht + '" style="width:' + W + 'px;height:' + Ht + 'px;font-family:SkySlate,Inter,sans-serif">' + h + '</svg>';
     },
     show: function (v) { this.on = v; if (this.bc) { safe(function () { v ? this.bc.wake() : this.bc.sleep(); }.bind(this)); } if (v) { this.size(); this.draw(); } },
-    tick: function () { if (!this.on) { return; } var d = Sim.d; if (this.follow && d.lat !== null) { this.lat = d.lat; this.lon = d.lon; this.draw(); } else { this.over(); } }
+    tick: function () { if (!this.on) { return; } var d = Sim.d, w = this.el.clientWidth, h = this.el.clientHeight; if (w && h && (w !== this.W || h !== this.Ht)) { var again = this.fitted; this.size(); if (again && !this.follow) { this.fit(again); } else { this.draw(); } } if (this.follow && d.lat !== null) { this.lat = d.lat; this.lon = d.lon; this.draw(); } else { this.over(); } }
 };
+/* the map that is really on screen */
+SkyMap.prototype.name = function () { var s = this.style === 'terrain' && this.noBing ? 'dark' : this.style; return (toggles().filter(function (t) { return t[0] === s; })[0] || ['', 'Map'])[1]; };
 function side_() { return side(); }
 function toggles(s) { return [['terrain', 'Terrain'], ['dark', 'Dark'], ['light', 'Light']].concat(safe(function () { return DualMap.isNGAuthed; }) ? [['ng:IFR HIGH', 'IFR high'], ['ng:IFR LOW', 'IFR low'], ['ng:WORLD', 'Navigraph world']] : []); }

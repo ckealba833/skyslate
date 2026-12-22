@@ -12,6 +12,8 @@ def icons(t):
     for n in sorted(set(re.findall(r"'([a-z][a-z0-9_]*)'",t))):
         if os.path.exists(ICONS+n+'-fill.svg'): o[n]=re.search(r' d="([^"]+)"',open(ICONS+n+'-fill.svg').read()).group(1)
     miss=[n for n in re.findall(r"\bic\('([a-z_0-9]+)'",t) if n not in o]
+    # names in tables count too: c.i, seg(..., 'icon'), KI and the like
+    miss+=[n for n in re.findall(r"\b(?:i|icon): '([a-z_0-9]+)'",t)+re.findall(r"'([a-z_0-9]+)'",(re.search(r'var KI = \{(.*?)\};',t,re.S) or re.search('()','')).group(1)) if n not in o]
     if miss: raise SystemExit('No such icon: '+', '.join(miss))
     return json.dumps(o,separators=(',',':'))
 

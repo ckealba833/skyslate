@@ -19,19 +19,25 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function px(s) { return s.replace(/(-?\d*\.?\d+)px/g, function (m, n) { return (+(n * SKY.S).toFixed(2)) + 'px'; }); }
 function fpx(s) { var k = SKY.S * (Store.get('big', false) ? 1.18 : 1); return s.replace(/font-size:\s*(\d*\.?\d+)px/g, function (m, n) { return 'font-size:' + (+(n * k).toFixed(2)) + 'PX'; }); }
 function H(s) { return px(fpx(s)).replace(/PX/g, 'px'); }
-function ic(n, s, st) { var i = window.SKYSLATE_ICONS && SKYSLATE_ICONS[n]; return i ? '<svg class="ic" viewBox="0 -960 960 960" style="width:' + (s || 28) + 'px;height:' + (s || 28) + 'px;' + (st || '') + '"><path d="' + i + '"/></svg>' : ''; }
+/* width and height stand in the tag as well: the sim's browser does not always follow the style */
+function ic(n, s, st) { var i = window.SKYSLATE_ICONS && SKYSLATE_ICONS[n], z = (s || 28) + 'px'; if (!i) { log('icon missing', n); return ''; } return '<svg class="ic" viewBox="0 -960 960 960" width="' + z + '" height="' + z + '" style="width:' + z + ';height:' + z + ';' + (st || '') + '"><path d="' + i + '"/></svg>'; }
+/* 12345 -> 12,345. The sim's own number formatting leaves the commas out */
+function tn(n) { return n === null || n === undefined || !isFinite(n) ? '--' : ('' + Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
-/* ---------- storage (PMDG's own store, so it survives restarts) ---------- */
+/* ---------- storage (PMDG's own store, so it survives restarts) ----------
+   The 737 and the 777 each keep their own settings. What was saved before they were separate is taken over once,
+   except what belongs to one flight. */
 var Store = {
-    mem: {},
+    mem: {}, pre: 'skyslate' + CFG.family + '-', flight: /^(log|leg|ticks|notes|seen|skip|pinned|tr|open|plan|ink-)/,
     get: function (k, d) {
         if (k in this.mem) { return this.mem[k]; }
-        var v = safe(function () { return DataStoreWrapper.get('skyslate-' + k); });
+        var s = this, v = safe(function () { return DataStoreWrapper.get(s.pre + k); });
+        if ((v === undefined || v === null || v === '') && !this.flight.test(k)) { v = safe(function () { return DataStoreWrapper.get('skyslate-' + k); }); if (v !== undefined && v !== null && v !== '') { safe(function () { DataStoreWrapper.add(s.pre + k, v); }); } }
         if (v === undefined || v === null || v === '') { return d; }
         try { v = JSON.parse(v); } catch (e) { return d; }
         this.mem[k] = v; return v;
     },
-    set: function (k, v) { this.mem[k] = v; safe(function () { DataStoreWrapper.add('skyslate-' + k, JSON.stringify(v)); }); },
+    set: function (k, v) { this.mem[k] = v; safe(function () { DataStoreWrapper.add(Store.pre + k, JSON.stringify(v)); }); },
     /* long values are split, the sim store is meant for short strings */
     setBig: function (k, v) {
         var s = JSON.stringify(v), n = Math.ceil(s.length / 2000), old = this.get(k + '-n', 0), i;
@@ -51,14 +57,15 @@ var Store = {
 var U = {
     s: function (k, d) { return ('' + safe(function () { return Settings[k + '_unit']; }, d)).toLowerCase(); },
     kg: function () { return this.s('weight', 'kg') !== 'lb'; },
-    wtN: function (kg, dec) { return kg === null || kg === undefined || !isFinite(kg) ? '--' : (this.kg() ? kg / 1000 : kg * 2.20462 / 1000).toFixed(dec === undefined ? 1 : dec); },
-    wtU: function () { return this.kg() ? 't' : 'klb'; },
-    wt: function (kg, d) { return this.wtN(kg, d) + ' ' + this.wtU(); },
-    alt: function (ft) { return ft === null || ft === undefined ? '--' : this.s('altitude', 'ft') === 'm' ? Math.round(ft * 0.3048).toLocaleString('en-US') + ' m' : Math.round(ft).toLocaleString('en-US') + ' ft'; },
-    len: function (m) { return m === null || m === undefined ? '--' : this.s('length', 'm') === 'ft' ? Math.round(m * 3.28084).toLocaleString('en-US') + ' ft' : Math.round(m).toLocaleString('en-US') + ' m'; },
+    /* always the exact figure, never rounded to tonnes */
+    wtN: function (kg) { return kg === null || kg === undefined || !isFinite(kg) ? '--' : tn(this.kg() ? kg : kg * 2.20462); },
+    wtU: function () { return this.kg() ? 'kg' : 'lb'; },
+    wt: function (kg) { return this.wtN(kg) + ' ' + this.wtU(); },
+    alt: function (ft) { return ft === null || ft === undefined ? '--' : this.s('altitude', 'ft') === 'm' ? tn(ft * 0.3048) + ' m' : tn(ft) + ' ft'; },
+    len: function (m) { return m === null || m === undefined ? '--' : this.s('length', 'm') === 'ft' ? tn(m * 3.28084) + ' ft' : tn(m) + ' m'; },
     temp: function (c) { return c === null || c === undefined ? '--' : this.s('temperature', 'c') === 'f' ? Math.round(c * 1.8 + 32) + ' °F' : Math.round(c) + ' °C'; },
     pres: function (h) { return h === null || h === undefined ? '--' : this.s('pressure', 'hpa') === 'inhg' ? (h * 0.02953).toFixed(2) + ' inHg' : Math.round(h) + ' hPa'; },
-    dist: function (nm) { return nm === null || nm === undefined ? '--' : this.s('distance', 'nm') === 'km' ? Math.round(nm * 1.852).toLocaleString('en-US') + ' km' : Math.round(nm).toLocaleString('en-US') + ' nm'; }
+    dist: function (nm) { return nm === null || nm === undefined ? '--' : this.s('distance', 'nm') === 'km' ? tn(nm * 1.852) + ' km' : tn(nm) + ' nm'; }
 };
 function hm(sec) { if (sec === null || sec === undefined || !isFinite(sec)) { return '--:--'; } sec = ((Math.round(sec / 60) * 60) % 86400 + 86400) % 86400; return pad(Math.floor(sec / 3600)) + ':' + pad(Math.floor(sec % 3600 / 60)); }
 function dur(sec) { if (sec === null || !isFinite(sec)) { return '--'; } var m = Math.max(0, Math.round(sec / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
@@ -102,7 +109,14 @@ return 'This SimBrief plan is for another aircraft (' + esc(name || code || base
 }
 /* the live state PMDG's ground screens use */
 SKY.query = function () { plane({ message_tag: 'query_state', data: { request: 'yes' } }); };
-function setUnit(k, v) { safe(function () { Settings.updateSetting(k + '_unit', v); }); safe(function () { bus().getPublisher().pub('prefs_saved', true); }); }
+/* PMDG keeps units and accounts in one place for all its aircraft. SkySlate remembers them for this family and puts them back at the start. */
+var Prefs = {
+    keys: ['weight_unit', 'distance_unit', 'altitude_unit', 'length_unit', 'temperature_unit', 'pressure_unit', 'speed_unit', 'airspeed_unit', 'simbrief_id', 'atc_network', 'hoppie_id', 'sayintentions_id', 'start_screen_on'],
+    val: function (k) { return safe(function () { return Settings[k]; }); },
+    start: function () { var ch = false, acc = false, s = this; this.keys.forEach(function (k) { var own = Store.get('ps-' + k, null), v = s.val(k); if (own === null) { if (v !== undefined && v !== null) { Store.set('ps-' + k, v); } } else if ('' + own !== '' + v) { safe(function () { Settings.updateSetting(k, own); }); ch = true; if (/_id$|network/.test(k)) { acc = true; } } }); if (ch) { safe(function () { bus().getPublisher().pub('prefs_saved', true); }); } return acc; },
+    set: function (k, v) { Store.set('ps-' + k, v); safe(function () { Settings.updateSetting(k, v); }); }
+};
+function setUnit(k, v) { Prefs.set(k + '_unit', v); safe(function () { bus().getPublisher().pub('prefs_saved', true); }); }
 
 /* ---------- SimBrief plan, progress and automatic log ---------- */
 var Plan = {
@@ -273,7 +287,7 @@ var Wx = {
         if ((x = /\bQ(\d{4})\b/.exec(m))) { o.q = +x[1]; } else if ((x = /\bA(\d{4})\b/.exec(m))) { o.q = x[1] / 100 / 0.02953; }
         var vis = 9999; if (/\bCAVOK\b/.test(m)) { vis = 9999; } else if ((x = /\s(\d{4})(?:NDV)?\s/.exec(m.replace(/^\S*\s?\S+\s\d{6}Z/, '')))) { vis = +x[1]; } else if ((x = /\s(?:(\d+)\s)?(M)?(\d+)(?:\/(\d+))?SM\b/.exec(m))) { vis = ((+x[1] || 0) + x[3] / (x[4] || 1)) * 1609; }
         o.vis = vis; var ceil = null, re = /\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g, c, cl = []; while ((c = re.exec(m))) { cl.push(c); if (/BKN|OVC|VV/.test(c[1]) && (ceil === null || c[2] * 100 < ceil)) { ceil = c[2] * 100; } }
-        o.ceil = ceil; o.cloud = cl.length ? { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Obscured' }[cl[0][1]] + ' ' + (cl[0][2] * 100).toLocaleString('en-US') + ' ft' : 'Clear';
+        o.ceil = ceil; o.cloud = cl.length ? { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Obscured' }[cl[0][1]] + ' ' + tn(cl[0][2] * 100) + ' ft' : 'Clear';
         var cv = ceil === null ? 99999 : ceil; o.cat = cv < 500 || vis < 1600 ? 'LIFR' : cv < 1000 || vis < 4800 ? 'IFR' : cv <= 3000 || vis <= 8000 ? 'MVFR' : 'VFR';
         if ((x = /\b(\d{2})(\d{2})(\d{2})Z\b/.exec(m))) { o.age = Math.round(((Sim.d.zulu || 0) - (x[2] * 3600 + x[3] * 60)) / 60); if (o.age < -720) { o.age += 1440; } }
         return o;
@@ -307,8 +321,10 @@ var Apt = {
             [[n[0], r.designatorCharPrimary, r.direction, r.primaryILSFrequency], [n[1], r.designatorCharSecondary, r.direction + 180, r.secondaryILSFrequency]].forEach(function (z) { if (z[0]) { o.rw.push({ id: pad(('' + z[0]).replace(/[LRC]$/, '')) + (L[z[1]] || (/[LRC]$/.exec(z[0]) || [''])[0]), h: ((z[2] - mv) % 360 + 360) % 360, len: r.length, wid: r.width, ils: il(z[3]), la: r.latitude, lo: r.longitude, t: ((z[2] % 360) + 360) % 360 }); } });
         });
         o.rw.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
-        var T = ['', 'ATIS', 'Multicom', 'Unicom', 'CTAF', 'Ground', 'Tower', 'Clearance', 'Approach', 'Departure', 'Centre', 'FSS', 'AWOS', 'ASOS', 'Clearance pre-taxi', 'Remote clearance'];
-        (f.frequencies || []).forEach(function (q) { if (q.freqMHz) { o.fq.push({ n: s.text(q.name) || T[q.type] || 'Radio', f: q.freqMHz.toFixed(3) }); } });
+        /* type first, in the order you use them. ILS frequencies are listed with the runways */
+        var T = ['', 'ATIS', 'Multicom', 'Unicom', 'CTAF', 'Ground', 'Tower', 'Clearance', 'Approach', 'Departure', 'Centre', 'FSS', 'AWOS', 'ASOS', 'Clearance', 'Clearance'], R = { 1: 0, 12: 0, 13: 0, 7: 1, 14: 1, 15: 1, 5: 2, 6: 3, 4: 3, 3: 3, 2: 3, 9: 4, 8: 5, 10: 6 }, used = {};
+        (f.frequencies || []).forEach(function (q) { var n = s.text(q.name), v = q.freqMHz && q.freqMHz.toFixed(3), g; if (!v || /ILS|LOCALI|GLIDE/i.test(n)) { return; } g = T[q.type] || (/atis/i.test(n) ? 'ATIS' : /gro?u?nd/i.test(n) ? 'Ground' : /to?we?r/i.test(n) ? 'Tower' : /del|clear/i.test(n) ? 'Clearance' : /app/i.test(n) ? 'Approach' : /dep/i.test(n) ? 'Departure' : /cent|control/i.test(n) ? 'Centre' : 'Radio'); if (used[g + v]) { return; } used[g + v] = 1; o.fq.push({ n: g, d: n && n.toLowerCase() !== g.toLowerCase() ? n : '', f: v, o: R[q.type] !== undefined ? R[q.type] : T.indexOf(g) > 0 && R[T.indexOf(g)] !== undefined ? R[T.indexOf(g)] : 9 }); });
+        o.fq.sort(function (x, y) { return x.o - y.o || (x.f < y.f ? -1 : 1); });
         return o;
     },
     near: function (lat, lon, nm, max, cb) {

@@ -60,14 +60,15 @@ else:
         return o_route(r)
     run.route=route2
     with sync_playwright() as p:
-        b,pg=run.boot(p); pg.set_default_timeout(4000); w=pg.wait_for_timeout; J=pg.evaluate; w(5500); J(open(T+'patch.js').read()); S=lambda n,box=None:save(pg.screenshot(),n,box); op=lambda n,t=900:(J("n=>SkySlate.open(n)",n),w(t)); home=lambda:(J("SkySlate.goHome()"),w(500)); close=lambda:J("document.getElementById('sky-dlg').style.display='none'")
-        J("[['weight_unit','kg'],['pressure_unit','hpa'],['length_unit','m'],['simbrief_id','x']].forEach(k=>Settings.updateSetting(k[0],k[1]))"); pg.mouse.click(W/2,H/2); w(500)
+        b,pg=run.boot(p); pg.set_default_timeout(4000); w=pg.wait_for_timeout; J=pg.evaluate; w(5500); J(open(T+'patch.js').read()); S=lambda n,box=None:(J("document.getElementById('sky-toast').innerHTML=''"),w(60),save(pg.screenshot(),n,box)); op=lambda n,t=900:(J("n=>SkySlate.open(n)",n),w(t)); home=lambda:(J("SkySlate.goHome()"),w(500)); close=lambda:J("document.getElementById('sky-dlg').style.display='none'")
+        J("[['weight_unit','kg'],['pressure_unit','hpa'],['length_unit','m'],['simbrief_id','x']].forEach(k=>Settings.updateSetting(k[0],k[1]))"); J("SV['E:TIME OF DAY']=1"); w(1200); pg.mouse.click(W/2,H/2); w(500)
         for t in ['Start','Next','Next','Next','Go to Home Screen']: pg.get_by_text(t,exact=True).click(); w(150)
         good=run.ofp; run.ofp=good.replace('"icaocode": "%s"'%('B77W' if F=='777' else 'B738'),'"icaocode": "A320"').replace('"base_type": "B','"base_type": "A')
         pg.get_by_text('Load plan',exact=True).click(); w(1800); S('plan',(240,320,1200,920)); run.ofp=good; close(); w(300)
         pg.get_by_text('Load plan',exact=True).click(); w(3500); w(4000); S('home'); 
         op('briefing',1200); S('briefing'); op('ground',1500); S('ground'); pg.get_by_text('Load now').click(); w(3500); S('ground')
-        op('performance',6500); pg.locator('[data-act=calc]').click(); w(2000); S('performance'); op('checklists',900); S('checklists'); op('ready',1200); S('ready')
+        for t,n in [('doors','doors'),('cars','vehicles'),('serv','service')]+([('turn','turnaround')] if F=='777' else []): pg.locator(f'#app-ground [data-act=tab][data-a={t}]').click(); w(900); S(n)
+        op('performance',9500); pg.locator('#app-performance [data-act=calc]').click(); w(2000); S('performance'); op('checklists',900); S('checklists'); op('ready',1200); S('ready')
         J("SkySlate.apps.airports.ic='VHHH'"); op('airports',2500); S('airports'); S('atc'); J("(()=>{const e=document.getElementById('ap-o');let s=e;while(s&&!(s.classList&&s.classList.contains('scroll')))s=s.parentNode;if(s)s.scrollTop=9999})()"); w(300); r=J("(()=>{const r=document.getElementById('ap-o').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()"); print('atc',r); x0=max(0,int(r[0]-30)); wd=min(1440-x0,int(r[2]+60)); y0=max(0,int(r[1]-80)); S('atc',(x0,y0,x0+wd,min(1080,y0+int(wd*.625))))
         # fly
         J("Object.assign(SV,{'GENERAL ENG COMBUSTION:1':1,'GENERAL ENG COMBUSTION:2':1,'BRAKE PARKING POSITION':0,'E:ZULU TIME':29300,'FUEL TOTAL QUANTITY WEIGHT':19000/0.453592})"); w(1300)
@@ -79,10 +80,10 @@ else:
         tod=[i for i,f in enumerate(N) if f['ident']=='TOD'][0]
         for i in range(0,tod-1): at(i)
         J("SkySlate.apps.flight.m&&0"); op('flight',900); J("(()=>{const m=SkySlate.apps.flight.m;m.setStyle('dark');m.fit(SkySlate.apps.log?[{lat:13.5,lon:122.5},{lat:23.5,lon:112.5}]:[])})()"); w(1500); J("SkySlate.apps.flight.tick()"); w(1200); S('flight')
-        side=lambda n,ix:(J("i=>{const s=document.getElementById('fl-side');s.scrollTop=0;const c=s.querySelectorAll('.sk-card')[i];if(c)s.scrollTop=c.offsetTop-20}",ix),w(200),S(n,(0,40,560,390)))
+        side=lambda n,ix:(J("i=>{const s=document.getElementById('fl-side');s.scrollTop=0;const c=s.querySelectorAll('.sk-card')[i];if(c)s.scrollTop=c.offsetTop-s.offsetTop-12}",ix),w(200),S(n,(0,112,560,462)))
         print(J("[...document.querySelectorAll('#fl-side .sk-card')].map(c=>c.textContent.slice(0,80))")); FL=J("[...document.querySelectorAll('#fl-side .sk-card')].map(c=>c.textContent)")
         fi=[i for i,t in enumerate(FL) if 'planned' in t.lower() or 'uel at' in t.lower() or 'and with' in t.lower()]; side('trend',fi[0] if fi else 1)
-        op('log'); S('log'); op('hold',900); S('hold'); op('divert',2600); S('divert'); pg.locator('#dv-t [data-act=see]').first.click(); w(1800); S('divert')
+        op('log'); S('log'); J("SkySlate.apps.flight.view='map'"); op('hold',900); S('hold'); op('divert',2600); S('divert'); pg.locator('#dv-t [data-act=see]').first.click(); w(1800); S('divert')
         if F=='777': op('etops',2200); S('etops')
         J("SkySlate.apps.charts.icao='VHHH'"); op('charts',800); J("SkySlate.apps.charts.go('VHHH')"); w(1500); J("(()=>{const c=SkySlate.apps.charts;const x=c.list.filter(q=>q.c==='APT')[0]||c.list[0];c.load(x)})()"); w(1500); J("(()=>{const c=SkySlate.apps.charts;c.ink[c.key()]=[{c:'#E53935',p:[{x:430,y:1120},{x:470,y:1180},{x:640,y:1160},{x:820,y:1110},{x:1000,y:1090}]}];c.over()})()"); w(300); S('charts')
         at(tod+1,1.05,20800,-2000); op('flight',900); w(5500); FL=J("[...document.querySelectorAll('#fl-side .sk-card')].map(c=>c.textContent)"); print(FL); di=[i for i,t in enumerate(FL) if 'escent' in t]; side('descent',di[0] if di else 0)
