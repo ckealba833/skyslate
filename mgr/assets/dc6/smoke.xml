@@ -1,0 +1,291 @@
+		<!-- ENGINE STARTUP SMOKE - "Realistic R-2800 start" v2.2
+		     Smoke is triggered when the engine actually FIRES (combustion / RPM), not when the starter is released.
+		     Cranking with mags off (blade count) makes no smoke. Amount and duration scale with cylinder head temperature:
+		     a cold-soaked engine gives a dark priming puff, a long white/blue oil-smoke cloud and a rough sputtering tail;
+		     a hot restart gives only a brief puff. Smoke stops if the engine dies. Engine positions unchanged from v1. -->
+		<Component ID="DC6_RS_LOGIC" UpdateFrequencyPreset="Asobo_Default_NeverStop">
+			<Update Frequency="10" InteractionModel="All">
+				(L:DC6_RS_RAND, number) 1 + (&gt;L:DC6_RS_RAND, number)
+				(L:DC6_RS_RAND, number) 20 &gt; if{ 0 (&gt;L:DC6_RS_RAND, number) }
+
+				(A:GENERAL ENG COMBUSTION:1, bool) (A:GENERAL ENG RPM:1, rpm) 500 &gt; or (A:PROP RPM:1, rpm) 200 &gt; or (&gt;L:DC6_RS_CAUGHT_ENG1, number)
+
+				(A:GENERAL ENG STARTER:1, bool) (L:DC6_RS_STATE_ENG1, number) 2 &lt; and if{
+					1 (&gt;L:DC6_RS_STATE_ENG1, number)
+					0 (&gt;L:DC6_RS_AGO_ENG1, number)
+				}
+
+				(L:DC6_RS_STATE_ENG1, number) 1 == if{
+					(A:GENERAL ENG STARTER:1, bool) ! if{
+						(L:DC6_RS_AGO_ENG1, number) 1 + (&gt;L:DC6_RS_AGO_ENG1, number)
+					}
+					(L:DC6_RS_CAUGHT_ENG1, number) if{
+						150 (A:RECIP ENG CYLINDER HEAD TEMPERATURE:1, celsius) - 110 / 0 max 1 min (&gt;L:DC6_RS_COLD_ENG1, number)
+						4 (L:DC6_RS_COLD_ENG1, number) 10 * + (&gt;L:DC6_RS_BLACK_END_ENG1, number)
+						(L:DC6_RS_BLACK_END_ENG1, number) 15 + (L:DC6_RS_COLD_ENG1, number) 125 * + (L:DC6_RS_RAND, number) + (&gt;L:DC6_RS_WHITE_END_ENG1, number)
+						(L:DC6_RS_WHITE_END_ENG1, number) (L:DC6_RS_COLD_ENG1, number) 80 * + (&gt;L:DC6_RS_END_ENG1, number)
+						0 (&gt;L:DC6_RS_T_ENG1, number)
+						2 (&gt;L:DC6_RS_STATE_ENG1, number)
+					} els{
+						(L:DC6_RS_AGO_ENG1, number) 30 &gt; if{
+							0 (&gt;L:DC6_RS_STATE_ENG1, number)
+						}
+					}
+				}
+
+				0 (&gt;L:DC6_RS_PHASE_ENG1, number)
+				(L:DC6_RS_STATE_ENG1, number) 2 == if{
+					(L:DC6_RS_T_ENG1, number) (L:DC6_RS_BLACK_END_ENG1, number) &lt; if{
+						1 (&gt;L:DC6_RS_PHASE_ENG1, number)
+					} els{
+						(L:DC6_RS_T_ENG1, number) (L:DC6_RS_WHITE_END_ENG1, number) &lt; if{
+							2 (&gt;L:DC6_RS_PHASE_ENG1, number)
+						} els{
+							(L:DC6_RS_T_ENG1, number) 2 + 7 % 2 &lt; if{
+								2 (&gt;L:DC6_RS_PHASE_ENG1, number)
+							}
+						}
+					}
+					(L:DC6_RS_T_ENG1, number) 1 + (&gt;L:DC6_RS_T_ENG1, number)
+					(L:DC6_RS_T_ENG1, number) (L:DC6_RS_END_ENG1, number) &gt;= if{
+						3 (&gt;L:DC6_RS_STATE_ENG1, number)
+					}
+				}
+
+				(L:DC6_RS_STATE_ENG1, number) 2 &gt;= (A:PROP RPM:1, rpm) 60 &lt; and (A:GENERAL ENG COMBUSTION:1, bool) ! and if{
+					0 (&gt;L:DC6_RS_STATE_ENG1, number)
+					0 (&gt;L:DC6_RS_PHASE_ENG1, number)
+				}
+
+				(A:GENERAL ENG COMBUSTION:2, bool) (A:GENERAL ENG RPM:2, rpm) 500 &gt; or (A:PROP RPM:2, rpm) 200 &gt; or (&gt;L:DC6_RS_CAUGHT_ENG2, number)
+
+				(A:GENERAL ENG STARTER:2, bool) (L:DC6_RS_STATE_ENG2, number) 2 &lt; and if{
+					1 (&gt;L:DC6_RS_STATE_ENG2, number)
+					0 (&gt;L:DC6_RS_AGO_ENG2, number)
+				}
+
+				(L:DC6_RS_STATE_ENG2, number) 1 == if{
+					(A:GENERAL ENG STARTER:2, bool) ! if{
+						(L:DC6_RS_AGO_ENG2, number) 1 + (&gt;L:DC6_RS_AGO_ENG2, number)
+					}
+					(L:DC6_RS_CAUGHT_ENG2, number) if{
+						150 (A:RECIP ENG CYLINDER HEAD TEMPERATURE:2, celsius) - 110 / 0 max 1 min (&gt;L:DC6_RS_COLD_ENG2, number)
+						4 (L:DC6_RS_COLD_ENG2, number) 10 * + (&gt;L:DC6_RS_BLACK_END_ENG2, number)
+						(L:DC6_RS_BLACK_END_ENG2, number) 15 + (L:DC6_RS_COLD_ENG2, number) 125 * + (L:DC6_RS_RAND, number) + (&gt;L:DC6_RS_WHITE_END_ENG2, number)
+						(L:DC6_RS_WHITE_END_ENG2, number) (L:DC6_RS_COLD_ENG2, number) 80 * + (&gt;L:DC6_RS_END_ENG2, number)
+						0 (&gt;L:DC6_RS_T_ENG2, number)
+						2 (&gt;L:DC6_RS_STATE_ENG2, number)
+					} els{
+						(L:DC6_RS_AGO_ENG2, number) 30 &gt; if{
+							0 (&gt;L:DC6_RS_STATE_ENG2, number)
+						}
+					}
+				}
+
+				0 (&gt;L:DC6_RS_PHASE_ENG2, number)
+				(L:DC6_RS_STATE_ENG2, number) 2 == if{
+					(L:DC6_RS_T_ENG2, number) (L:DC6_RS_BLACK_END_ENG2, number) &lt; if{
+						1 (&gt;L:DC6_RS_PHASE_ENG2, number)
+					} els{
+						(L:DC6_RS_T_ENG2, number) (L:DC6_RS_WHITE_END_ENG2, number) &lt; if{
+							2 (&gt;L:DC6_RS_PHASE_ENG2, number)
+						} els{
+							(L:DC6_RS_T_ENG2, number) 4 + 7 % 2 &lt; if{
+								2 (&gt;L:DC6_RS_PHASE_ENG2, number)
+							}
+						}
+					}
+					(L:DC6_RS_T_ENG2, number) 1 + (&gt;L:DC6_RS_T_ENG2, number)
+					(L:DC6_RS_T_ENG2, number) (L:DC6_RS_END_ENG2, number) &gt;= if{
+						3 (&gt;L:DC6_RS_STATE_ENG2, number)
+					}
+				}
+
+				(L:DC6_RS_STATE_ENG2, number) 2 &gt;= (A:PROP RPM:2, rpm) 60 &lt; and (A:GENERAL ENG COMBUSTION:2, bool) ! and if{
+					0 (&gt;L:DC6_RS_STATE_ENG2, number)
+					0 (&gt;L:DC6_RS_PHASE_ENG2, number)
+				}
+
+				(A:GENERAL ENG COMBUSTION:3, bool) (A:GENERAL ENG RPM:3, rpm) 500 &gt; or (A:PROP RPM:3, rpm) 200 &gt; or (&gt;L:DC6_RS_CAUGHT_ENG3, number)
+
+				(A:GENERAL ENG STARTER:3, bool) (L:DC6_RS_STATE_ENG3, number) 2 &lt; and if{
+					1 (&gt;L:DC6_RS_STATE_ENG3, number)
+					0 (&gt;L:DC6_RS_AGO_ENG3, number)
+				}
+
+				(L:DC6_RS_STATE_ENG3, number) 1 == if{
+					(A:GENERAL ENG STARTER:3, bool) ! if{
+						(L:DC6_RS_AGO_ENG3, number) 1 + (&gt;L:DC6_RS_AGO_ENG3, number)
+					}
+					(L:DC6_RS_CAUGHT_ENG3, number) if{
+						150 (A:RECIP ENG CYLINDER HEAD TEMPERATURE:3, celsius) - 110 / 0 max 1 min (&gt;L:DC6_RS_COLD_ENG3, number)
+						4 (L:DC6_RS_COLD_ENG3, number) 10 * + (&gt;L:DC6_RS_BLACK_END_ENG3, number)
+						(L:DC6_RS_BLACK_END_ENG3, number) 15 + (L:DC6_RS_COLD_ENG3, number) 125 * + (L:DC6_RS_RAND, number) + (&gt;L:DC6_RS_WHITE_END_ENG3, number)
+						(L:DC6_RS_WHITE_END_ENG3, number) (L:DC6_RS_COLD_ENG3, number) 80 * + (&gt;L:DC6_RS_END_ENG3, number)
+						0 (&gt;L:DC6_RS_T_ENG3, number)
+						2 (&gt;L:DC6_RS_STATE_ENG3, number)
+					} els{
+						(L:DC6_RS_AGO_ENG3, number) 30 &gt; if{
+							0 (&gt;L:DC6_RS_STATE_ENG3, number)
+						}
+					}
+				}
+
+				0 (&gt;L:DC6_RS_PHASE_ENG3, number)
+				(L:DC6_RS_STATE_ENG3, number) 2 == if{
+					(L:DC6_RS_T_ENG3, number) (L:DC6_RS_BLACK_END_ENG3, number) &lt; if{
+						1 (&gt;L:DC6_RS_PHASE_ENG3, number)
+					} els{
+						(L:DC6_RS_T_ENG3, number) (L:DC6_RS_WHITE_END_ENG3, number) &lt; if{
+							2 (&gt;L:DC6_RS_PHASE_ENG3, number)
+						} els{
+							(L:DC6_RS_T_ENG3, number) 6 + 7 % 2 &lt; if{
+								2 (&gt;L:DC6_RS_PHASE_ENG3, number)
+							}
+						}
+					}
+					(L:DC6_RS_T_ENG3, number) 1 + (&gt;L:DC6_RS_T_ENG3, number)
+					(L:DC6_RS_T_ENG3, number) (L:DC6_RS_END_ENG3, number) &gt;= if{
+						3 (&gt;L:DC6_RS_STATE_ENG3, number)
+					}
+				}
+
+				(L:DC6_RS_STATE_ENG3, number) 2 &gt;= (A:PROP RPM:3, rpm) 60 &lt; and (A:GENERAL ENG COMBUSTION:3, bool) ! and if{
+					0 (&gt;L:DC6_RS_STATE_ENG3, number)
+					0 (&gt;L:DC6_RS_PHASE_ENG3, number)
+				}
+
+				(A:GENERAL ENG COMBUSTION:4, bool) (A:GENERAL ENG RPM:4, rpm) 500 &gt; or (A:PROP RPM:4, rpm) 200 &gt; or (&gt;L:DC6_RS_CAUGHT_ENG4, number)
+
+				(A:GENERAL ENG STARTER:4, bool) (L:DC6_RS_STATE_ENG4, number) 2 &lt; and if{
+					1 (&gt;L:DC6_RS_STATE_ENG4, number)
+					0 (&gt;L:DC6_RS_AGO_ENG4, number)
+				}
+
+				(L:DC6_RS_STATE_ENG4, number) 1 == if{
+					(A:GENERAL ENG STARTER:4, bool) ! if{
+						(L:DC6_RS_AGO_ENG4, number) 1 + (&gt;L:DC6_RS_AGO_ENG4, number)
+					}
+					(L:DC6_RS_CAUGHT_ENG4, number) if{
+						150 (A:RECIP ENG CYLINDER HEAD TEMPERATURE:4, celsius) - 110 / 0 max 1 min (&gt;L:DC6_RS_COLD_ENG4, number)
+						4 (L:DC6_RS_COLD_ENG4, number) 10 * + (&gt;L:DC6_RS_BLACK_END_ENG4, number)
+						(L:DC6_RS_BLACK_END_ENG4, number) 15 + (L:DC6_RS_COLD_ENG4, number) 125 * + (L:DC6_RS_RAND, number) + (&gt;L:DC6_RS_WHITE_END_ENG4, number)
+						(L:DC6_RS_WHITE_END_ENG4, number) (L:DC6_RS_COLD_ENG4, number) 80 * + (&gt;L:DC6_RS_END_ENG4, number)
+						0 (&gt;L:DC6_RS_T_ENG4, number)
+						2 (&gt;L:DC6_RS_STATE_ENG4, number)
+					} els{
+						(L:DC6_RS_AGO_ENG4, number) 30 &gt; if{
+							0 (&gt;L:DC6_RS_STATE_ENG4, number)
+						}
+					}
+				}
+
+				0 (&gt;L:DC6_RS_PHASE_ENG4, number)
+				(L:DC6_RS_STATE_ENG4, number) 2 == if{
+					(L:DC6_RS_T_ENG4, number) (L:DC6_RS_BLACK_END_ENG4, number) &lt; if{
+						1 (&gt;L:DC6_RS_PHASE_ENG4, number)
+					} els{
+						(L:DC6_RS_T_ENG4, number) (L:DC6_RS_WHITE_END_ENG4, number) &lt; if{
+							2 (&gt;L:DC6_RS_PHASE_ENG4, number)
+						} els{
+							(L:DC6_RS_T_ENG4, number) 8 + 7 % 2 &lt; if{
+								2 (&gt;L:DC6_RS_PHASE_ENG4, number)
+							}
+						}
+					}
+					(L:DC6_RS_T_ENG4, number) 1 + (&gt;L:DC6_RS_T_ENG4, number)
+					(L:DC6_RS_T_ENG4, number) (L:DC6_RS_END_ENG4, number) &gt;= if{
+						3 (&gt;L:DC6_RS_STATE_ENG4, number)
+					}
+				}
+
+				(L:DC6_RS_STATE_ENG4, number) 2 &gt;= (A:PROP RPM:4, rpm) 60 &lt; and (A:GENERAL ENG COMBUSTION:4, bool) ! and if{
+					0 (&gt;L:DC6_RS_STATE_ENG4, number)
+					0 (&gt;L:DC6_RS_PHASE_ENG4, number)
+				}
+
+			</Update>
+		</Component>
+
+		<Component ID="DC6_RS_FX" UpdateFrequencyPreset="Asobo_Default_NeverStop">
+			<Component ID="DC6_RS_SMOKE_ENG1">
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG1, number) 1 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>8.03</FX_OFFSET_X>
+					<FX_OFFSET_Y>0.25</FX_OFFSET_Y>
+					<FX_OFFSET_Z>3.60</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{0E34B3D6-1462-4044-8F14-BCF1678FFD10}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG1_BLACK</FX_NAME>
+				</UseTemplate>
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG1, number) 2 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>8.03</FX_OFFSET_X>
+					<FX_OFFSET_Y>0.25</FX_OFFSET_Y>
+					<FX_OFFSET_Z>3.60</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{7E68323C-E75D-4F5B-988E-65DD4956F6BA}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG1_WHITE</FX_NAME>
+				</UseTemplate>
+			</Component>
+			<Component ID="DC6_RS_SMOKE_ENG2">
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG2, number) 1 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>3.76</FX_OFFSET_X>
+					<FX_OFFSET_Y>-0.20</FX_OFFSET_Y>
+					<FX_OFFSET_Z>4.52</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{0E34B3D6-1462-4044-8F14-BCF1678FFD10}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG2_BLACK</FX_NAME>
+				</UseTemplate>
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG2, number) 2 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>3.76</FX_OFFSET_X>
+					<FX_OFFSET_Y>-0.20</FX_OFFSET_Y>
+					<FX_OFFSET_Z>4.52</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{7E68323C-E75D-4F5B-988E-65DD4956F6BA}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG2_WHITE</FX_NAME>
+				</UseTemplate>
+			</Component>
+			<Component ID="DC6_RS_SMOKE_ENG3">
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG3, number) 1 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>-3.76</FX_OFFSET_X>
+					<FX_OFFSET_Y>-0.20</FX_OFFSET_Y>
+					<FX_OFFSET_Z>4.52</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{0E34B3D6-1462-4044-8F14-BCF1678FFD10}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG3_BLACK</FX_NAME>
+				</UseTemplate>
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG3, number) 2 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>-3.76</FX_OFFSET_X>
+					<FX_OFFSET_Y>-0.20</FX_OFFSET_Y>
+					<FX_OFFSET_Z>4.52</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{7E68323C-E75D-4F5B-988E-65DD4956F6BA}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG3_WHITE</FX_NAME>
+				</UseTemplate>
+			</Component>
+			<Component ID="DC6_RS_SMOKE_ENG4">
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG4, number) 1 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>-8.03</FX_OFFSET_X>
+					<FX_OFFSET_Y>0.25</FX_OFFSET_Y>
+					<FX_OFFSET_Z>3.60</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{0E34B3D6-1462-4044-8F14-BCF1678FFD10}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG4_BLACK</FX_NAME>
+				</UseTemplate>
+				<UseTemplate Name="ASOBO_Component_VFX_Template">
+					<FX_CODE>(L:DC6_RS_PHASE_ENG4, number) 2 == (L:DC6EFB_SMOKE_OFF, number) 0 == and</FX_CODE>
+					<FX_OFFSET_X>-8.03</FX_OFFSET_X>
+					<FX_OFFSET_Y>0.25</FX_OFFSET_Y>
+					<FX_OFFSET_Z>3.60</FX_OFFSET_Z>
+					<FX_ROTATION_OFFSET_P>340.0</FX_ROTATION_OFFSET_P>
+					<FX_GUID>{7E68323C-E75D-4F5B-988E-65DD4956F6BA}</FX_GUID>
+					<FX_NAME>DC6_RS_ENG4_WHITE</FX_NAME>
+				</UseTemplate>
+			</Component>
+		</Component>

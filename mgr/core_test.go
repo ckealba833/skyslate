@@ -153,7 +153,7 @@ func TestTabletUpdateIsOffered(t *testing.T) {
 	}
 	p := filepath.Join(com, "skyslate-777", "skyslate.json")
 	b, _ := os.ReadFile(p)
-	_ = os.WriteFile(p, []byte(strings.Replace(string(b), coreStamp(), "older", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), coreStamp("777"), "older", 1)), 0o644)
 	if f := family("777"); !f.New {
 		t.Fatal(f.Status)
 	}
@@ -186,5 +186,107 @@ func TestSelfUpdate(t *testing.T) {
 	}
 	if _, ch, e = fetchUpdate(exe); ch || e != nil {
 		t.Fatal("updated twice")
+	}
+}
+
+/* the DC-6: made-up stand-ins for PMDG's files, with only the parts that get changed */
+func dc6Tree(t *testing.T, com string) {
+	c := `<?xml version="1.0"?><ModelInfo><Behaviors>` + "\n"
+	add := func(id, body string) {
+		c += "\t\t<Component ID=\"" + id + "\" Node=\"" + id + "\">\n" + body + "\n\t\t</Component>\r\n"
+	}
+	add("tablet_ramp", "(L:TabletOnOff, bool) (L:TabletMode, number) 0 == and if{ 1 }")
+	for n, m := range map[string]int{"tablet_fuel": 1, "tablet_afe": 2, "tablet_maint": 3, "tablet_engine": 5} {
+		add(n, fmt.Sprintf("(L:TabletPower, bool) (L:TabletMode, number) %d == and if{ 1 }", m))
+	}
+	add("tablet_real", "(L:TabletPower, bool) (L:TabletMode, number) 4 == and if{ 1 }<FAILURE>(L:TabletPower, bool)</FAILURE>")
+	add("tablet_power", "0 (&gt;L:TabletMode, number)")
+	for _, n := range []string{"tbl_087_a", "tbl_088_a", "tbl_089_a", "tbl_090_a", "tbl_091_a", "tbl_092_a", "sbi_001_a", "sbi_002_a", "sbi_003_a", "sbi_004_a", "sbi_005_a", "sbi_006_a", "tbl_095_a", "tbl_096_a", "tbl_097_a", "tbl_autobright", "tbl_brightness"} {
+		add(n, "<X/>")
+	}
+	c += "</Behaviors></ModelInfo>"
+	ext := "<ModelInfo><Behaviors>\n<Include ModelBehaviorFile=\"ASOBO_EX1\\ExteriorDefs.xml\"/>\n\t</Behaviors>\n</ModelInfo>"
+	for _, v := range []string{"DC-6A", "DC-6B"} {
+		for _, f := range dc6Files(v) {
+			b := c
+			if strings.HasSuffix(f, ".cfg") {
+				l := strings.ToLower(v[4:])
+				b = "gauge00=dc6" + l + "!pmdg_dc6" + l + "_q,  0,0,2048,1502"
+			} else if strings.Contains(f, "Exterior") {
+				b = ext
+			}
+			p := fold(filepath.Join(com, "pmdg-aircraft-dc6"), dc6Dir+"/"+f)
+			_ = os.MkdirAll(filepath.Dir(p), 0o755)
+			_ = os.WriteFile(p, []byte(b), 0o644)
+		}
+	}
+}
+func TestDC6(t *testing.T) {
+	com := tree(t)
+	if f := family("dc6"); len(f.Variants) != 0 || f.Status != "none" {
+		t.Fatal(f)
+	}
+	dc6Tree(t, com)
+	old := filepath.Join(com, "ridgeback-dc6-efb")
+	_ = os.MkdirAll(fold(old, dc6Dir+"/Function_Interior_DC6A/panel"), 0o755)
+	_ = os.WriteFile(fold(old, dc6Dir+"/Function_Interior_DC6A/panel/panel.cfg"), []byte("x"), 0o644)
+	if f := family("dc6"); len(f.Variants) != 2 || len(f.Olds) != 1 || len(f.Others) != 0 {
+		t.Fatal(f)
+	}
+	if n, e := install("dc6"); e != nil || len(n) != 0 {
+		t.Fatal(e, n)
+	}
+	if f := family("dc6"); f.Status != "ok" || f.Version != tablet("dc6").Version || f.Apply {
+		t.Fatal(f)
+	}
+	if exists(old) || !isDir(filepath.Join(packages(), "SkySlate old add-ons", "ridgeback-dc6-efb")) {
+		t.Fatal("the old add-on was not set aside")
+	}
+	rd := func(f string) string {
+		b, _ := os.ReadFile(fold(filepath.Join(com, "skyslate-dc6"), f))
+		return string(b)
+	}
+	if !strings.Contains(rd(dc6Dir+"/Function_Interior_DC6B/panel/panel.cfg"), "htmlgauge00=SkySlateDC6/dc6.html") || strings.Contains(rd(dc6Dir+"/Function_Interior_DC6A/model/DC-6A_Cockpit_Behavior.xml"), "sbi_001_a") || !strings.Contains(rd(dc6Dir+"/Function_Exterior_DC6BP/model/DC-6BP_Exterior_Behavior.xml"), "DC6_RS_SMOKE_ENG4") || rd(instr+"/SkySlateDC6/dc6.js") == "" {
+		t.Fatal("package")
+	}
+	/* PMDG updates the cockpit: noticed, and a change SkySlate doesn't know stops it before anything is written */
+	p := fold(filepath.Join(com, "pmdg-aircraft-dc6"), dc6Dir+"/Function_Interior_DC6A/model/DC-6A_Cockpit_Behavior.xml")
+	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "tablet_real", "tablet_new", 2)), 0o644)
+	if f := family("dc6"); f.Status != "update" {
+		t.Fatal(f.Status)
+	}
+	if _, e := install("dc6"); e == nil || rd("skyslate.json") == "" {
+		t.Fatal("a changed cockpit was accepted")
+	}
+	if e := uninstall("dc6"); e != nil || exists(filepath.Join(com, "skyslate-dc6")) {
+		t.Fatal(e)
+	}
+}
+
+/* against the real files, where they are at hand: set DC6_FILES to PMDG's folder and DC6_WANT to a known good copy */
+func TestDC6Real(t *testing.T) {
+	src, want := os.Getenv("DC6_FILES"), os.Getenv("DC6_WANT")
+	if src == "" {
+		t.Skip("no PMDG files here")
+	}
+	for _, v := range []string{"DC-6A", "DC-6B"} {
+		for _, f := range dc6Files(v) {
+			b, e := os.ReadFile(fold(src, f))
+			if e != nil {
+				t.Fatal(e)
+			}
+			o, _, e := dc6Patch(f, b)
+			if e != nil {
+				t.Fatal(f, e)
+			}
+			w, _ := os.ReadFile(fold(want, f))
+			n := func(x []byte) string {
+				return strings.Join(strings.Fields(strings.ReplaceAll(string(x), "DC6EFB/dc6efb.html", "SkySlateDC6/dc6.html")), " ")
+			}
+			if n(o) != n(w) {
+				t.Error(f, "differs", len(n(o)), len(n(w)))
+			}
+		}
 	}
 }

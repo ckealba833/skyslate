@@ -194,7 +194,14 @@ func put(fam, dst string, on bool) ([]string, error) {
 	if !atDst && exists(dst) && !(inCom && linkTo(dst) != "" && (link != "" && same(link, dst) || !isDir(dst))) {
 		return nil, fmt.Errorf("A folder named %s is already in %s, but it is not the SkySlate in use. Move it away first", filepath.Base(dst), filepath.Dir(dst))
 	}
-	files, notes, e := build(fam)
+	var files map[string][]byte
+	var notes []string
+	var e error
+	if cur != "" && !atDst { // moving keeps the version that is installed
+		files, e = readAll(cur)
+	} else {
+		files, notes, e = build(fam)
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -259,18 +266,36 @@ func put(fam, dst string, on bool) ([]string, error) {
 	libAt = time.Time{}
 	return notes, nil
 }
+func readAll(dir string) (map[string][]byte, error) {
+	o := map[string][]byte{}
+	e := filepath.WalkDir(dir, func(p string, d os.DirEntry, e error) error {
+		if e != nil || d.IsDir() {
+			return e
+		}
+		b, e := os.ReadFile(p)
+		r, _ := filepath.Rel(dir, p)
+		o[filepath.ToSlash(r)] = b
+		return e
+	})
+	return o, e
+}
 func install(fam string) ([]string, error) {
 	if packages() == "" {
 		return nil, errors.New("Choose your MSFS packages folder first")
 	}
-	if cur, link := locate(fam); cur != "" { // stay where it is, and stay off if it was switched off
-		return put(fam, cur, isOn(cur, link))
+	cur, link := locate(fam)
+	on := cur == "" || isOn(cur, link) // stay where it is, and stay off if it was switched off
+	if cur == "" {
+		var e error
+		if cur, e = newHome(fam); e != nil {
+			return nil, e
+		}
 	}
-	dst, e := newHome(fam)
-	if e != nil {
-		return nil, e
+	notes, e := put(fam, cur, on)
+	if e == nil && on && fam == "dc6" {
+		notes = append(notes, dc6Retire()...)
 	}
-	return put(fam, dst, true)
+	return notes, e
 }
 func uninstall(fam string) error {
 	cur, link := locate(fam)
@@ -314,7 +339,7 @@ func setHome(d string) error {
 			_ = os.RemoveAll(t)
 		}
 	}
-	for _, fam := range []string{"777", "737"} {
+	for _, fam := range families {
 		cur, link := locate(fam)
 		if cur == "" {
 			continue
@@ -327,7 +352,7 @@ func setHome(d string) error {
 			continue
 		}
 		if _, e := put(fam, to, isOn(cur, link)); e != nil {
-			return fmt.Errorf("PMDG %s: %w", fam, e)
+			return fmt.Errorf("PMDG %s: %w", label(fam), e)
 		}
 	}
 	s := loadSettings()

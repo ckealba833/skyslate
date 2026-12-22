@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -88,6 +89,12 @@ func handler(tok, host string) http.Handler {
 			_, _ = w.Write(b)
 			return
 		}
+		if r.URL.Path == "/preview" && good(r.URL.Query().Get("t")) && slices.Contains(families, r.URL.Query().Get("f")) {
+			b, _ := assets.ReadFile("assets/previews/" + r.URL.Query().Get("f") + ".jpg")
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write(b)
+			return
+		}
 		if r.URL.Path == "/pic" && good(r.URL.Query().Get("t")) {
 			ws, _ := walls()
 			for _, x := range ws {
@@ -158,7 +165,11 @@ func state() map[string]any {
 	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate}
 	if packages() != "" {
 		s["community"], s["roots"], s["dir"] = community(), managerRoots(), loadSettings().Dir
-		s["families"] = []Family{family("777"), family("737")}
+		fs := []Family{}
+		for _, f := range families {
+			fs = append(fs, family(f))
+		}
+		s["families"] = fs
 	}
 	return s
 }
@@ -181,7 +192,7 @@ func api(a string, q map[string]string) (any, error) {
 		return nil
 	}
 	fam := q["family"]
-	if fam != "" && fam != "737" && fam != "777" {
+	if fam != "" && !slices.Contains(families, fam) {
 		return nil, errors.New("Unknown aircraft")
 	}
 	switch a {
@@ -239,20 +250,17 @@ func api(a string, q map[string]string) (any, error) {
 		livCache = nil
 		var notes []string
 		n := 0
-		for _, f := range []string{"777", "737"} {
-			if readMarker(f) != nil {
+		for _, f := range families {
+			if family(f).Apply { // a tablet with an update waiting gets these files with the update
 				x, e := install(f)
 				if e != nil {
-					return nil, fmt.Errorf("PMDG %s: %w", f, e)
+					return nil, fmt.Errorf("PMDG %s: %w", label(f), e)
 				}
 				n++
 				if n == 1 {
 					notes = x
 				}
 			}
-		}
-		if n == 0 {
-			return nil, errors.New("Install SkySlate on an aircraft first")
 		}
 		return notes, nil
 	case "liveries":

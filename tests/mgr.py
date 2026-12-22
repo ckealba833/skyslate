@@ -12,7 +12,7 @@ try:
     with sync_playwright() as p:
         b=p.chromium.launch(); pg=b.new_page(viewport=dict(width=1180,height=820),color_scheme='dark'); er=[]; pg.on('pageerror',lambda e:er.append(str(e))); pg.on('console',lambda m:er.append(m.text) if m.type=='error' else None)
         pg.goto(url); pg.wait_for_timeout(700); pg.screenshot(path='m0.png')
-        pg.locator('#p').fill('/tmp/ms/Files/Community'); pg.get_by_text('Save',exact=True).click(); pg.wait_for_timeout(1500); pg.screenshot(path='m1.png'); ok('8 variants found',sum(len(f['variants']) for f in api('state')['data']['families'])==8)
+        pg.locator('#p').fill('/tmp/ms/Files/Community'); pg.get_by_text('Save',exact=True).click(); pg.wait_for_timeout(1500); pg.screenshot(path='m1.png'); ok('8 airliners and 2 DC-6 found',sum(len(f['variants']) for f in api('state')['data']['families'])==10)
         pg.get_by_text('Install on 777').click(); pg.wait_for_timeout(2500); pg.screenshot(path='m2.png'); ok('777 installed',os.path.exists(C+'skyslate-777/manifest.json')); ok('737 untouched',not os.path.exists(C+'skyslate-737'))
         lay=json.load(open(C+'skyslate-777/layout.json'))['content']; ok('layout lists right files',all(os.path.getsize(C+'skyslate-777/'+e['path'])==e['size'] for e in lay) and {e['path'] for e in lay}|{'layout.json','manifest.json','skyslate.json'}=={os.path.relpath(os.path.join(d,f),C+'skyslate-777') for d,_,fs in os.walk(C+'skyslate-777') for f in fs})
         ok('no BOM',all(open(C+'skyslate-777/'+f,'rb').read(1)==b'{' for f in('manifest.json','layout.json'))); ok('only 777 tablets',set(os.listdir(C+'skyslate-777/html_ui/Pages/VCockpit/Instruments/PMDGTablet'))=={'pmdg-777-200ER','pmdg-777-200LR','pmdg-777-300ER','pmdg-777F'})

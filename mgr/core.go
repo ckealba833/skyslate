@@ -21,7 +21,34 @@ import (
 	"unicode/utf16"
 )
 
-const version = "2.0.0"
+const version = "3.0.0"
+
+/* every aircraft SkySlate can go on, in the order they are shown */
+var families = []string{"777", "737", "dc6"}
+
+func label(fam string) string {
+	if fam == "dc6" {
+		return "DC-6"
+	}
+	return fam
+}
+
+/* each tablet has its own version and its own list of what changed */
+type News struct {
+	V     string   `json:"v"`
+	Items []string `json:"items"`
+}
+type Tablet struct {
+	Version string `json:"version"`
+	News    []News `json:"news"`
+}
+
+func tablet(fam string) Tablet {
+	b, _ := assets.ReadFile("assets/tablets.json")
+	m := map[string]Tablet{}
+	_ = json.Unmarshal(b, &m)
+	return m[fam]
+}
 
 //go:embed assets ui.html
 var assets embed.FS
@@ -153,6 +180,9 @@ func fold(d, name string) string { return filepath.Join(d, filepath.FromSlash(na
 
 /* every PMDG tablet of one family, plus any other add-on that replaces it */
 func scan(fam string) (vs []Variant, others []string) {
+	if fam == "dc6" {
+		return scanDC6()
+	}
 	seen := map[string]bool{}
 	pkgs, on := allPackages()
 	for i, dir := range pkgs {
@@ -182,18 +212,29 @@ func scan(fam string) (vs []Variant, others []string) {
 				continue
 			}
 			seen[v] = true
-			var mf struct {
-				V string `json:"package_version"`
-			}
-			b, _ := os.ReadFile(filepath.Join(dir, "manifest.json"))
-			_ = json.Unmarshal(noBOM(b), &mf)
-			vs = append(vs, Variant{v, pkg, d, mf.V})
+			vs = append(vs, Variant{v, pkg, d, manifestVersion(dir)})
 		}
 	}
 	sort.Slice(vs, func(i, j int) bool { return vs[i].Name < vs[j].Name })
 	return
 }
 
+func manifestVersion(dir string) string {
+	var mf struct {
+		V string `json:"package_version"`
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	_ = json.Unmarshal(noBOM(b), &mf)
+	return mf.V
+}
+
+/* PMDG's files that a tablet is made from */
+func loaders(fam, variant string) []string {
+	if fam == "dc6" {
+		return dc6Files(variant)
+	}
+	return []string{"PMDGTabletCA.html", "PMDGTabletFO.html"}
+}
 func pkgName(fam string) string { return "skyslate-" + fam }
 func noBOM(b []byte) []byte     { return bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")) }
 func hash(b []byte) string      { h := sha256.Sum256(b); return hex.EncodeToString(h[:12]) }
@@ -313,21 +354,28 @@ func checklists() (o []List) {
 	}
 	return
 }
-func coreStamp() string {
+func coreStamp(fam string) string {
 	var b bytes.Buffer
-	for _, d := range []string{"assets", "assets/wallpapers", "assets/icons", "assets/fonts"} {
-		es, _ := assets.ReadDir(d)
-		for _, e := range es {
-			if e.IsDir() || e.Name() == "pdf.mjs" || e.Name() == "pdf.worker.mjs" || e.Name() == "icons.json" {
-				continue
-			}
-			x, _ := assets.ReadFile(d + "/" + e.Name())
-			fmt.Fprintln(&b, e.Name(), hash(x))
+	if fam == "dc6" {
+		dirStamp(&b, "assets/dc6")
+	} else {
+		for _, f := range []string{"core.js", fam + ".txt"} {
+			x, _ := assets.ReadFile("assets/" + f)
+			fmt.Fprintln(&b, f, hash(x))
+		}
+		for _, d := range []string{"wallpapers", "icons", "fonts"} {
+			dirStamp(&b, "assets/"+d)
 		}
 	}
+	fmt.Fprintln(&b, tablet(fam).Version)
 	return hash(b.Bytes())
 }
-func userStamp() string {
+
+/* the user's own files. The DC-6 has none */
+func userStamp(fam string) string {
+	if fam == "dc6" {
+		return ""
+	}
 	var b bytes.Buffer
 	ws, _ := walls()
 	for _, w := range ws {
@@ -588,13 +636,20 @@ func filetime(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 
 func build(fam string) (map[string][]byte, []string, error) {
 	vs, others := scan(fam)
 	if len(vs) == 0 {
-		return nil, nil, fmt.Errorf("No PMDG %s was found in your MSFS folder", fam)
+		return nil, nil, fmt.Errorf("No PMDG %s was found in your MSFS folder", label(fam))
 	}
 	if len(others) > 0 {
 		return nil, nil, fmt.Errorf("%s also replaces the PMDG tablet. Uninstall it first, because only one can be active", strings.Join(others, ", "))
 	}
 	files := map[string][]byte{}
-	mk := Marker{App: "SkySlate", Version: version, Family: fam, Loaders: map[string]string{}, Files: map[string]string{}, Core: coreStamp(), User: userStamp()}
+	mk := Marker{App: "SkySlate", Version: tablet(fam).Version, Family: fam, Loaders: map[string]string{}, Files: map[string]string{}, Core: coreStamp(fam), User: userStamp(fam)}
+	if fam == "dc6" {
+		notes, e := dc6Build(vs, files, &mk)
+		if e != nil {
+			return nil, nil, e
+		}
+		return finish(fam, files, &mk), notes, nil
+	}
 	for _, v := range vs {
 		for _, f := range []string{"PMDGTabletCA.html", "PMDGTabletFO.html"} {
 			src, e := os.ReadFile(filepath.Join(v.Dir, f))
@@ -667,6 +722,11 @@ func build(fam string) (map[string][]byte, []string, error) {
 		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(builtin)}}) +
 		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n"
 	files[base+"skyslate.js"] = append([]byte(js), core...)
+	return finish(fam, files, &mk), notes, nil
+}
+
+/* the lists MSFS needs, and our own marker */
+func finish(fam string, files map[string][]byte, mk *Marker) map[string][]byte {
 	type entry struct {
 		Path string `json:"path"`
 		Size int    `json:"size"`
@@ -683,19 +743,23 @@ func build(fam string) (map[string][]byte, []string, error) {
 	sort.Slice(es2, func(i, k int) bool { return es2[i].Path < es2[k].Path })
 	pretty := func(v any) []byte { b, _ := json.MarshalIndent(v, "", "  "); return b }
 	files["layout.json"] = pretty(map[string]any{"content": es2})
-	/* an empty order hint sorts after PMDG's own, so this loader is the one the sim uses */
+	/* an empty order hint sorts after PMDG's own, so this loader is the one the sim uses. The DC-6 has model files, which use MSFS's own hint for changes to an aircraft */
+	hint, game, compat := "", "1.2.7", "2.6.0.17"
+	if fam == "dc6" {
+		hint, game, compat = "CUSTOM_SIMOBJECTS_PATCH", "1.7.27", "7.26.0.214"
+	}
 	files["manifest.json"] = []byte(fmt.Sprintf(`{
   "dependencies": [],
   "content_type": "AIRCRAFT",
-  "title": "SkySlate for PMDG %s",
+  "title": "SkySlate EFB for PMDG %s",
   "manufacturer": "",
   "creator": "Ridgeback",
   "package_version": "%s",
-  "minimum_game_version": "1.2.7",
-  "minimum_compatibility_version": "2.6.0.17",
+  "minimum_game_version": "%s",
+  "minimum_compatibility_version": "%s",
   "export_type": "Community",
   "builder": "Microsoft Flight Simulator 2024",
-  "package_order_hint": "",
+  "package_order_hint": "%s",
   "release_notes": {
     "neutral": {
       "LastUpdate": "",
@@ -703,9 +767,9 @@ func build(fam string) (map[string][]byte, []string, error) {
     }
   },
   "total_package_size": "%020d"
-}`, fam, version, total))
+}`, label(fam), mk.Version, game, compat, hint, total))
 	files["skyslate.json"] = pretty(mk)
-	return files, notes, nil
+	return files
 }
 func ascii(s string) string {
 	var b strings.Builder
@@ -732,11 +796,21 @@ type Family struct {
 	New      bool      `json:"new"` // only SkySlate itself changed
 	Off      bool      `json:"off"` // installed, but not in Community right now
 	Dir      string    `json:"dir"` // the folder it is installed in
+	Label    string    `json:"label"`
+	Latest   string    `json:"latest"`
+	News     []News    `json:"news"`
+	Olds     []string  `json:"olds"` // older add-ons this one replaces
 }
 
 func family(fam string) Family {
 	vs, others := scan(fam)
-	f := Family{Family: fam, Variants: vs, Others: others, Status: "none"}
+	t := tablet(fam)
+	f := Family{Family: fam, Variants: vs, Others: others, Status: "none", Label: label(fam), Latest: t.Version, News: t.News}
+	if fam == "dc6" {
+		for _, n := range dc6Olds() {
+			f.Olds = append(f.Olds, n)
+		}
+	}
 	dst, link := locate(fam)
 	if dst == "" {
 		return f
@@ -754,32 +828,32 @@ func family(fam string) Family {
 	}
 	have := map[string]bool{}
 	for _, v := range vs {
-		for _, n := range []string{"PMDGTabletCA.html", "PMDGTabletFO.html"} {
-			b, e := os.ReadFile(filepath.Join(v.Dir, n))
+		for _, n := range loaders(fam, v.Name) {
+			b, e := os.ReadFile(fold(v.Dir, n))
 			if e != nil {
 				continue
 			}
 			k := v.Name + "/" + n
 			have[k] = true
 			if m.Loaders[k] == "" {
-				f.Status, f.Detail = "update", v.Name+" was added since SkySlate was installed"
+				f.Status, f.Detail = "update", "The "+strings.TrimPrefix(v.Name, "pmdg-")+" was added since SkySlate was installed"
 				return f
 			} else if m.Loaders[k] != hash(b) {
-				f.Status, f.Detail = "update", "PMDG updated the tablet of "+v.Name
+				f.Status, f.Detail = "update", "PMDG updated the "+strings.TrimPrefix(v.Name, "pmdg-")+", so SkySlate has to be put on again"
 				return f
 			}
 		}
 	}
 	for k := range m.Loaders {
 		if !have[k] {
-			f.Status, f.Detail = "update", strings.Split(k, "/")[0]+" is no longer installed"
+			f.Status, f.Detail = "update", "The "+strings.TrimPrefix(strings.Split(k, "/")[0], "pmdg-")+" is no longer installed"
 			return f
 		}
 	}
-	if m.Core != coreStamp() {
-		f.Status, f.Detail, f.New = "new", "A new SkySlate version is ready for this tablet", true
+	if m.Core != coreStamp(fam) {
+		f.Status, f.Detail, f.New = "new", "", true
 		return f
 	}
-	f.Status, f.Apply = "ok", m.User != userStamp()
+	f.Status, f.Apply = "ok", m.User != userStamp(fam)
 	return f
 }

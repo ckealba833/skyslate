@@ -1,0 +1,9 @@
+// Joins the coastline pieces into closed outlines, so the map can colour the land. Run once: node stitch.js old.js mapdata.js
+const fs=require('fs'),vm=require('vm');const s=fs.readFileSync(process.argv[2],'utf8'),c={window:{}};vm.createContext(c);vm.runInContext(s,c);
+const dec=t=>{const p=[];let i=0,x=0,y=0;const n=()=>{let v=0,k=0,u;do{u=t.charCodeAt(i++)-63;v|=(u&31)<<k;k+=5}while(u>=32);return v&1?~(v>>1):v>>1};while(i<t.length){x+=n();y+=n();p.push([x,y])}return p};
+const enc=p=>{let o='',x=0,y=0;const e=v=>{v=v<0?~(v<<1):v<<1;while(v>=32){o+=String.fromCharCode((32|v&31)+63);v>>=5}o+=String.fromCharCode(v+63)};p.forEach(q=>{e(q[0]-x);e(q[1]-y);x=q[0];y=q[1]});return o};
+let R=c.window.DC6_MAP.coast.map(dec),done=[];const k=q=>Math.round(q[0]/2)+','+Math.round(q[1]/2),near=(a,b)=>Math.abs(a[0]-b[0])<=2&&Math.abs(a[1]-b[1])<=2;
+const closed=p=>p.length>2&&near(p[0],p[p.length-1]);let open=R.filter(p=>!closed(p));done=R.filter(closed);console.log('pieces',R.length,'closed',done.length,'open',open.length);
+while(open.length){let p=open.pop(),go=true;while(go&&!closed(p)){go=false;for(let i=0;i<open.length;i++){const q=open[i],e=p[p.length-1],h=p[0],z=q[q.length-1];let n=null;if(near(e,q[0]))n=p.concat(q.slice(1));else if(near(e,z))n=p.concat(q.slice().reverse().slice(1));else if(near(h,z))n=q.concat(p.slice(1));else if(near(h,q[0]))n=q.slice().reverse().concat(p.slice(1));if(n){p=n;open.splice(i,1);go=true;break}}}done.push(p)}
+const bad=done.filter(p=>!closed(p));console.log('rings',done.length,'still open',bad.length,bad.slice(0,12).map(p=>p.length+':'+p[0].map(v=>v/500)+'>'+p[p.length-1].map(v=>v/500)));console.log('longest',done.map(p=>p.length).sort((a,b)=>b-a).slice(0,5));
+const nav=s.slice(s.indexOf('window.DC6_NAVAIDS'));fs.writeFileSync(process.argv[3],s.split('\n')[0]+'\nwindow.DC6_MAP = '+JSON.stringify({coast:done.map(enc),border:c.window.DC6_MAP.border})+';\n'+nav);

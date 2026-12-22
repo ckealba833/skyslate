@@ -19,7 +19,7 @@ font=''.join("@font-face{font-family:'SkySlate';font-weight:%d;src:url(data:font
 js='window.SKYSLATE_ICONS='+json.dumps(ic,separators=(',',':'))+';\n(function(){\n"use strict";\nif(window.__SKYSLATE__){return;}window.__SKYSLATE__=true;\n'+src+'})();\n'
 os.makedirs(R+'mgr/assets/wallpapers',exist_ok=True); os.makedirs(R+'mgr/assets/fonts',exist_ok=True)
 os.makedirs(R+'mgr/assets/icons',exist_ok=True)
-for f in glob.glob(R+'art/icons/*.jpg'): shutil.copy(f,R+'mgr/assets/icons/')
+for f in glob.glob(R+'art/icons/*.*'): shutil.copy(f,R+'mgr/assets/icons/')
 for f in glob.glob(R+'fonts/*.ttf'): shutil.copy(f,R+'mgr/assets/fonts/')
 open(R+'mgr/assets/core.js','w').write(re.sub(r'[^\x00-\x7f]',lambda m:'\\u%04x'%ord(m.group()),js))
 for f in glob.glob(R+'wall/*.jpg'): shutil.copy(f,R+'mgr/assets/wallpapers/')
@@ -33,3 +33,22 @@ for fam in('737','777'):
     open(d+'/skyslate.js','w').write(re.sub(r'[^\x00-\x7f]',lambda m:'\\u%04x'%ord(m.group()),js))
     for f in glob.glob(R+'wall/*.jpg'): shutil.copy(f,d+'/wallpapers/')
 print(len(js))
+
+# ---------- DC-6: the paper tablet ----------
+# core.js and paper.js name each colour by its old day value. These two tables turn them into the paper look, day and night.
+DAY={'#ede4cc':'#e7e7e3','#f7f1e1':'#f3f3f0','#1f2d3a':'#212326','#97301c':'#b32f35','#1f4f7a':'#3b45b4','#80602a':'#3e4044','#4b5358':'#55585c','#a99d80':'#a9abaa','#5d6468':'#66696c','#dfe8d6':'#cfe0d2','#efd98a':'#ede36a','#e0a04e':'#dc9552','#b9cfe0':'#c3caee','#24603c':'#2c5f43','#cfc5a9':'#d6d6d1','#ddd2b4':'#9aa6d0','#6a5f45':'#3c4570','#4f6f7c':'#5e6b49','#a08e66':'#6f7550','#7a3b63':'#8a3b6b','#35485a':'#3a3d42','#f3ecd9':'#f2f2ee'}
+NIGHT={'#161c22':'#1d1b17','#212a32':'#28251f','#3b4a57':'#4a4437','#77746a':'#6b6454','#3b4347':'#45403a','#8bbbe2':'#9aa3f0','#7fb0d8':'#9aa3f0','#5d95c4':'#7c86e0','#2d628f':'#4a52a6','#26313b':'#34302a','#0c1115':'#12110e','#2b5a80':'#4a52a6','#a8432c':'#9c3f38','#d9694c':'#d06a5c','#f08c70':'#e58a7c','#e07a5f':'#e58a7c','#d3b271':'#d9cdb2','#b3ab96':'#a39a84','#10161b':'#14130f','#2b343c':'#33406a','#8a8470':'#8f9bd0','#6f97a8':'#7d8a62','#434a4e':'#45403a','#d9cdae':'#d9cdb2','#e6dcc0':'#d9cdb2'}
+PAL=re.compile('|'.join(list(DAY)+list(NIGHT)),re.I)
+def paint(t): return PAL.sub(lambda m:{**DAY,**NIGHT}[m.group().lower()],t)
+V=json.load(open(R+'mgr/assets/tablets.json'))
+c=open(R+'dc6/core.js').read().replace('__VERSION__',V['dc6']['version'])
+# colours that only the paper pages use, for the night page
+c=c.replace('const DC6_DARK = {"FG": {','const DC6_DARK = {"FG": {"#24603c": "#8fc9a4", "#ffffff": "#ffffff", ').replace('"BD": {','"BD": {"#5d6468": "#8f8a78", "#24603c": "#2c7048", ').replace('"BG": {','"BG": {"#c9cdeb": "#2c2f4a", "#ffffff": "#ffffff", ')
+c=c.replace('const DC6_NIGHT = {','const DC6_NIGHT = {')
+c=paint(c.replace('/*PAPER*/',open(R+'dc6/paper.js').read())).replace('Jost','Paper').replace('26px CourierPrime','500 25px Paper').replace('24px CourierPrime','500 24px Paper').replace('600 ','700 ')
+D=R+'mgr/assets/dc6'; shutil.rmtree(D,ignore_errors=True); os.makedirs(D+'/fonts')
+open(D+'/dc6.js','w').write(re.sub(r'[^\x00-\x7f]',lambda m:'\\u%04x'%ord(m.group()),c)); open(D+'/dc6.css','w').write(paint(open(R+'dc6/paper.css').read()))
+shutil.copy(R+'dc6/page.html',D+'/dc6.html')
+for f in('airports.js','mapdata.js','photo.jpg','grain.png','grain-night.png','LICENSE.txt','smoke.xml'): shutil.copy(R+'dc6/'+f,D)
+for f in glob.glob(R+'dc6/fonts/*.ttf'): shutil.copy(f,D+'/fonts/')
+print('dc6',os.path.getsize(D+'/dc6.js'))
