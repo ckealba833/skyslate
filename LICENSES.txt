@@ -120,7 +120,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    Courier Prime, Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime):
    SIL Open Font License 1.1, the same licence as under 2.
    Airports, runways and radio aids: OurAirports, public domain. Coastlines and borders: Natural Earth, public domain.
-   Photo: "The Independence", US National Archives (NARA 200294), public domain, recoloured.
+   Aircraft drawing: our own (art/dc6.py).
 
 7. QR Code Generator by Kazuhiko Arase, MIT License: http://www.opensource.org/licenses/mit-license.php
 

@@ -125,29 +125,35 @@
 .x-title{position:absolute;left:150px;top:14px;height:96px;line-height:92px;font-size:88px;font-weight:800;letter-spacing:-4px;white-space:nowrap}
 .x-trip{position:absolute;right:96px;top:30px;height:60px;line-height:60px;font-size:36px;font-weight:700;text-align:right;white-space:nowrap}
 #xInk{position:absolute;left:0;top:0;width:2048px;height:1502px;overflow:hidden;pointer-events:none}
-#xPens{position:absolute;right:0;top:500px;width:240px;height:580px;pointer-events:none}
-.x-pen,.x-wipe{pointer-events:auto}
+#xPens{position:absolute;right:0;top:700px;width:300px;height:690px;pointer-events:none}
+.x-pen,.x-wipe,.x-pens{pointer-events:auto}
+.x-pens{position:absolute;right:0;top:0;width:60px;height:88px;padding:6px 0 0 2px;border-radius:22px 0 0 22px;background:#cfcfc9;overflow:hidden}
+.x-pens svg{position:absolute;left:-8px;top:6px;pointer-events:none}
+.x-pens.on{width:96px;background:#212326}
+.x-pens.on svg{left:10px}
+.night .x-pens{background:#35312a}
+.night .x-pens.on{background:#4a4437}
 .x-root,.x-root div{-webkit-user-select:none;user-select:none}
-.x-pen{position:absolute;right:0;width:50px;height:96px;overflow:hidden}
+.x-pen{position:absolute;right:0;width:74px;height:96px;overflow:hidden}
 .x-pen.on{width:96px}
 .x-pen svg{position:absolute;left:0;top:0;pointer-events:none}
-.x-wipe{position:absolute;right:16px;top:500px;height:64px;line-height:62px;padding:0 24px;font-size:30px;font-weight:700;white-space:nowrap;background:#212326;color:#f3f3f0;border-radius:32px}
+.x-wipe{position:absolute;right:16px;top:600px;height:64px;line-height:62px;padding:0 24px;font-size:30px;font-weight:700;white-space:nowrap;background:#212326;color:#f3f3f0;border-radius:32px}
 .night .x-wipe{background:#4a4437;color:#f2ead6}
 .x-cover{position:absolute;left:0;top:0;width:198px;height:180px;border-radius:30px;overflow:hidden}
-.x-photo{border-radius:30px;background:#8d93d8 url("/Pages/VCockpit/Instruments/SkySlateDC6/photo.jpg") 50% 60%/906px auto no-repeat}
-.night .x-photo{opacity:.75}
+.x-photo{background:url("/Pages/VCockpit/Instruments/SkySlateDC6/home-day.png") 0 0/906px 470px no-repeat}
+.night .x-photo{background-image:url("/Pages/VCockpit/Instruments/SkySlateDC6/home-night.png")}
 @keyframes turnin{from{opacity:0;transform:translateX(70px)}to{opacity:1;transform:translateX(0)}}
 @keyframes turnback{from{opacity:0;transform:translateX(-70px)}to{opacity:1;transform:translateX(0)}}
 .x-pad.turn{animation:turnin .22s ease-out}
 .x-pad.back{animation:turnback .22s ease-out}
-#xSplash{position:absolute;left:0;top:0;width:2048px;height:1502px;background:#8d93d8 url("/Pages/VCockpit/Instruments/SkySlateDC6/photo.jpg") 0 0/2048px 1502px no-repeat;color:#212326}
-#xSplash.night{background-color:#1d1b17}
+#xSplash{position:absolute;left:0;top:0;width:2048px;height:1502px;background:#e7e7e3 url("/Pages/VCockpit/Instruments/SkySlateDC6/cover-day.png") 0 0/2048px 1502px no-repeat;color:#212326}
+#xSplash.night{background:#1d1b17 url("/Pages/VCockpit/Instruments/SkySlateDC6/cover-night.png") 0 0/2048px 1502px no-repeat;color:#e9e1cd}
 #xCover{position:absolute;left:0;top:0;width:2048px;height:1502px}
 .c-time{position:absolute;left:104px;top:70px;font-size:230px;line-height:230px;font-weight:800;letter-spacing:-10px}
 .c-trip{position:absolute;right:104px;top:96px;font-size:62px;line-height:76px;font-weight:800;text-align:right}
 .c-next{position:absolute;right:104px;top:176px;font-size:40px;line-height:52px;font-weight:700;text-align:right}
-.c-tap{position:absolute;left:0;right:0;bottom:70px;text-align:center;font-size:44px;line-height:60px;font-weight:800;color:#fff}
-#xBar{position:absolute;left:104px;right:104px;bottom:92px;height:12px;border-radius:6px;background:rgba(255,255,255,.35)}
-#xBoot{height:12px;width:0;border-radius:6px;background:#fff}
+.c-tap{position:absolute;left:0;right:0;bottom:70px;text-align:center;font-size:44px;line-height:60px;font-weight:800}
+#xBar{position:absolute;left:104px;right:104px;bottom:92px;height:12px;border-radius:6px;background:rgba(128,128,124,.35)}
+#xBoot{height:12px;width:0;border-radius:6px;background:#3b45b4}
 
 .x-root.eco *{animation:none!important;transition:none!important}

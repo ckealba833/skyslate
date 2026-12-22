@@ -23,5 +23,4 @@ Data: airports, runways and radio aids from OurAirports (ourairports.com) and
 coastlines, lakes and borders from Natural Earth (naturalearthdata.com), both
 public domain. Weather is fetched live from metar.vatsim.net.
 
-Start-up photo: "The Independence", a DC-6, US National Archives (NARA 200294),
-public domain; cropped, cleaned and toned.
+Aircraft drawing on the front page and start-up screen: SkySlate's own.

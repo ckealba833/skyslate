@@ -31,7 +31,7 @@ for f in('737','777'):
 D=fresh('tablets/dc6')
 write('tablets/dc6/dc6.js',ascii_(''.join(read(f)+'\n' for f in('dc6/core.js','dc6/nonnormal.js','dc6/paper.js','dc6/extra.js','link/link.js','dc6/start.js')).replace('__VERSION__',V['dc6']['version'])))
 for a,b in(('page.html','dc6.html'),('paper.css','dc6.css')): shutil.copy(R+'dc6/'+a,D+b)
-for f in('airports.js','mapdata.js','photo.jpg','grain.png','grain-night.png','LICENSE.txt','smoke.xml'): shutil.copy(R+'dc6/'+f,D)
+for f in('airports.js','mapdata.js','cover-day.png','cover-night.png','home-day.png','home-night.png','grain.png','grain-night.png','LICENSE.txt','smoke.xml'): shutil.copy(R+'dc6/'+f,D)
 shutil.copytree(R+'dc6/fonts',D+'fonts')
 
 # ---------- the installer's own icons ----------
