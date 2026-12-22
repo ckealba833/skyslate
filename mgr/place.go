@@ -187,7 +187,7 @@ func switchOn(fam, dir string) error {
 }
 
 /* write the package to dst. If it was somewhere else, it moves. on = show it in Community */
-func put(fam, dst string, on bool) ([]string, error) {
+func put(fam, dst, ver string, on bool) ([]string, error) {
 	cur, link := locate(fam)
 	inCom := same(filepath.Dir(dst), community())
 	atDst := cur != "" && same(cur, dst)
@@ -200,7 +200,7 @@ func put(fam, dst string, on bool) ([]string, error) {
 	if cur != "" && !atDst { // moving keeps the version that is installed
 		files, e = readAll(cur)
 	} else {
-		files, notes, e = build(fam)
+		files, notes, e = build(fam, ver)
 	}
 	if e != nil {
 		return nil, e
@@ -279,19 +279,37 @@ func readAll(dir string) (map[string][]byte, error) {
 	})
 	return o, e
 }
-func install(fam string) ([]string, error) {
+
+/* A reinstall keeps the tablet's version. update puts on the newest one */
+func install(fam string, update bool) ([]string, error) {
 	if packages() == "" {
 		return nil, errors.New("Choose your MSFS packages folder first")
 	}
 	cur, link := locate(fam)
 	on := cur == "" || isOn(cur, link) // stay where it is, and stay off if it was switched off
+	if tablet(fam).Version == "" {     // first use, or GitHub was out of reach until now
+		check(exePath(), false)
+		for i := 0; i < 60 && getUp().State == "checking"; i++ {
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+	t := tablet(fam)
+	ver := t.Version
+	if m := markerAt(cur, fam); cur != "" && m != nil && !update && kept(fam, m.Version) {
+		ver = m.Version
+	} else if ver != "" && compare(version, t.App) < 0 {
+		return nil, fmt.Errorf("The new %s tablet needs a newer SkySlate EFB. Open Settings and click Check now", label(fam))
+	}
 	if cur == "" {
 		var e error
 		if cur, e = newHome(fam); e != nil {
 			return nil, e
 		}
 	}
-	notes, e := put(fam, cur, on)
+	notes, e := put(fam, cur, ver, on)
+	if e == nil {
+		prune(fam, ver)
+	}
 	if e == nil && on && fam == "dc6" {
 		notes = append(notes, dc6Retire()...)
 	}
@@ -351,7 +369,7 @@ func setHome(d string) error {
 		if same(cur, to) {
 			continue
 		}
-		if _, e := put(fam, to, isOn(cur, link)); e != nil {
+		if _, e := put(fam, to, "", isOn(cur, link)); e != nil {
 			return fmt.Errorf("PMDG %s: %w", label(fam), e)
 		}
 	}

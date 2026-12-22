@@ -13,7 +13,7 @@ import (
 )
 
 func alert(s string) {
-	t, _ := syscall.UTF16PtrFromString("SkySlate")
+	t, _ := syscall.UTF16PtrFromString(appName)
 	m, _ := syscall.UTF16PtrFromString(s)
 	syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
 }

@@ -1,6 +1,6 @@
-# Builds SkySlate.exe on a Windows machine in GitHub's cloud and publishes it
-# on the Releases page as "Latest build". The app updates itself from there.
-name: Build Windows app
+# Builds SkySlate.exe and packs the tablets on a Windows machine in GitHub's cloud, then publishes what changed
+# on the Releases page as "Latest build". The app and each tablet update themselves from there, on their own.
+name: Build SkySlate
 
 on:
   push:
@@ -18,43 +18,62 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: mgr
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: mgr/go.mod
           cache: false
 
+      - name: What is on the Releases page now
+        run: |
+          mkdir -p now out
+          gh release view latest --json body,assets > now/release.json || echo '{"body":"","assets":[]}' > now/release.json
+          gh release download latest --pattern tablets.json --dir now || echo "No list of tablets yet"
+          # the app only changes when something in mgr/ does
+          APP=$(git log -1 --format=%h --abbrev=7 -- mgr)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          if grep -q "App build $APP" now/release.json; then echo "SAME=1" >> "$GITHUB_ENV"; fi
+
+      - name: Pack the tablets
+        run: python pack.py out now/tablets.json
+
       - name: Test
+        working-directory: mgr
         run: go vet . && go test .
 
       - name: Build the app
-        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui -X main.buildID=${GITHUB_SHA::7}" -o ../SkySlate.exe .
+        if: env.SAME != '1'
+        working-directory: mgr
+        run: CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.buildID=$APP" -o ../out/SkySlate.exe .
 
-      - name: Publish as "Latest build" on the Releases page
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Publish what changed
         run: |
           {
-            echo "Built automatically from commit ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo "App build $APP, published on $(date -u '+%Y-%m-%d %H:%M UTC')."
             echo
-            echo "What's new: $(git log -1 --pretty=%s)"
+            echo "What's new: $(git log -1 --format=%s -- mgr)"
             echo
-            echo "Download **SkySlate.exe** below. Windows may show 'Windows protected your PC' the first time: click More info, then Run anyway. The app updates itself after that."
+            python -c "import json;[print('* PMDG '+k.upper().replace('DC6','DC-6')+' tablet: version '+t['version']) for k,t in json.load(open('out/tablets.json'))['tablets'].items()]"
+            echo
+            echo "Download **SkySlate.exe** below. That is all you need: it downloads the tablets by itself. Windows may show 'Windows protected your PC' the first time: click More info, then Run anyway."
           } > notes.md
           git tag -f latest
+          # new tablets first, then the list that points to them, then the app
           for attempt in 1 2 3; do
-            if git push -f origin refs/tags/latest && {
-                 if gh release view latest >/dev/null 2>&1; then
-                   gh release edit latest --title "Latest build" --notes-file notes.md --latest &&
-                   gh release upload latest SkySlate.exe LICENSES.txt --clobber
-                 else
-                   gh release create latest SkySlate.exe LICENSES.txt --title "Latest build" --notes-file notes.md --latest
-                 fi
-               }; then
+            if git push -f origin refs/tags/latest &&
+               { gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes-file notes.md --latest; } &&
+               { ! ls out/*.zip >/dev/null 2>&1 || gh release upload latest out/*.zip --clobber; } &&
+               gh release upload latest out/tablets.json LICENSES.txt --clobber &&
+               { [ ! -f out/SkySlate.exe ] || gh release upload latest out/SkySlate.exe --clobber; } &&
+               gh release edit latest --title "Latest build" --notes-file notes.md --latest; then
+              # downloads that nothing points to any more
+              python -c "import json;keep={t['file'] for t in json.load(open('out/tablets.json'))['tablets'].values()};[print(a['name']) for a in json.load(open('now/release.json'))['assets'] if a['name'].endswith('.zip') and a['name'] not in keep]" | tr -d '\r' | while read -r f; do gh release delete-asset latest "$f" -y || true; done
               exit 0
             fi
             echo "Publishing failed (attempt $attempt), trying again in 20 s"

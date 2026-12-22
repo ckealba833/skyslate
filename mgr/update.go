@@ -22,6 +22,7 @@ var buildID = "dev"
 const appFile = "SkySlate.exe"
 
 var releaseURL = "https://api.github.com/repos/ckealba833/skyslate/releases/tags/latest"
+var downloadURL = "https://github.com/ckealba833/skyslate/releases/download/latest/"
 
 type Update struct {
 	State string `json:"state"` // "", checking, current, ready, error
@@ -47,91 +48,131 @@ func fileSum(p string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-/* the newest build on GitHub replaces this file; it takes over at the next start */
-func updateApp(exe string) {
-	if getUp().State == "checking" || getUp().State == "ready" {
+/* one look at GitHub: which tablets there are, and whether this app itself is the newest */
+func check(exe string, self bool) {
+	if st := getUp().State; st == "checking" || st == "ready" {
 		return
 	}
 	setUp("checking", "")
-	note, changed, e := fetchUpdate(exe)
-	switch {
-	case e != nil:
+	var rel *release
+	var e error
+	if localTablets() == "" {
+		rel, e = getRelease()
+	}
+	if e == nil {
+		e = refreshIndex(rel)
+	}
+	if rel != nil && self && buildID != "dev" { // the app can still update when the tablet list is broken
+		note, changed, e2 := fetchUpdate(rel, exe)
+		if changed {
+			setUp("ready", note)
+			return
+		}
+		if e == nil {
+			e = e2
+		}
+	}
+	if e != nil {
 		setUp("error", e.Error())
-	case changed:
-		setUp("ready", note)
-	default:
-		setUp("current", "")
+		return
+	}
+	setUp("current", "")
+}
+
+type release struct {
+	Body   string
+	Assets []struct {
+		Name, Digest string
+		Size         int64
+		URL          string `json:"browser_download_url"`
 	}
 }
-func fetchUpdate(exe string) (string, bool, error) {
+
+func fetch(u string) (io.ReadCloser, error) {
 	c := http.Client{Timeout: 5 * time.Minute}
-	get := func(u string) (*http.Response, error) {
-		q, e := http.NewRequest("GET", u, nil)
-		if e != nil {
-			return nil, e
-		}
-		q.Header.Set("User-Agent", "SkySlate")
-		r, e := c.Do(q)
-		if e != nil {
-			return nil, errors.New("GitHub could not be reached")
-		}
-		if r.StatusCode != 200 {
-			r.Body.Close()
-			return nil, fmt.Errorf("GitHub answered with code %d", r.StatusCode)
-		}
-		return r, nil
+	q, e := http.NewRequest("GET", u, nil)
+	if e != nil {
+		return nil, e
 	}
-	r, e := get(releaseURL)
+	q.Header.Set("User-Agent", "SkySlate")
+	r, e := c.Do(q)
+	if e != nil {
+		return nil, errors.New("GitHub could not be reached. Check your internet connection")
+	}
+	if r.StatusCode != 200 {
+		r.Body.Close()
+		return nil, fmt.Errorf("GitHub answered with code %d", r.StatusCode)
+	}
+	return r.Body, nil
+}
+func download(u string, most int64) ([]byte, error) {
+	r, e := fetch(u)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	b, e := io.ReadAll(io.LimitReader(r, most))
+	if e != nil {
+		return nil, errors.New("The download was interrupted")
+	}
+	return b, nil
+}
+func getRelease() (*release, error) {
+	r, e := fetch(releaseURL)
 	if e != nil {
 		if strings.Contains(e.Error(), "404") {
 			e = errors.New("No version is on GitHub yet")
 		}
-		return "", false, e
+		return nil, e
 	}
-	defer r.Body.Close()
-	var rel struct {
-		Body   string
-		Assets []struct {
-			Name, Digest string
-			Size         int64
-			URL          string `json:"browser_download_url"`
-		}
+	defer r.Close()
+	rel := release{}
+	if e = json.NewDecoder(io.LimitReader(r, 1<<20)).Decode(&rel); e != nil {
+		return nil, errors.New("GitHub's answer could not be read")
 	}
-	if e = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&rel); e != nil {
-		return "", false, errors.New("GitHub's answer could not be read")
-	}
+	return &rel, nil
+}
+
+/* one file of the release, checked against GitHub's own sum */
+func (rel *release) asset(name string, most int64) ([]byte, error) {
 	for _, a := range rel.Assets {
-		if a.Name != appFile {
+		if a.Name != name {
 			continue
 		}
 		want := strings.TrimPrefix(a.Digest, "sha256:")
-		if len(want) != 64 || a.Size > 100<<20 {
-			return "", false, errors.New("The new version could not be verified")
+		if len(want) != 64 || a.Size > most {
+			break
 		}
-		if want == fileSum(exe) {
+		b, e := download(a.URL, most)
+		if e != nil {
+			return nil, e
+		}
+		if sum(b) != want {
+			break
+		}
+		return b, nil
+	}
+	return nil, errors.New("The new version could not be verified. Try again in a minute")
+}
+
+/* the newest build of this app replaces this file; it takes over at the next start */
+func fetchUpdate(rel *release, exe string) (string, bool, error) {
+	for _, a := range rel.Assets {
+		if a.Name == appFile && strings.TrimPrefix(a.Digest, "sha256:") == fileSum(exe) {
 			return "", false, nil
 		}
-		d, e := get(a.URL)
-		if e != nil {
-			return "", false, e
-		}
-		defer d.Body.Close()
-		b, e := io.ReadAll(io.LimitReader(d.Body, 100<<20))
-		if e != nil {
-			return "", false, errors.New("The download was interrupted")
-		}
-		if s := sha256.Sum256(b); hex.EncodeToString(s[:]) != want {
-			return "", false, errors.New("The new version could not be verified")
-		}
-		note := ""
-		for _, l := range strings.Split(rel.Body, "\n") {
-			if t, ok := strings.CutPrefix(strings.TrimSpace(l), "What's new: "); ok {
-				note = t
-			}
-		}
-		return note, true, swap(exe, b)
 	}
-	return "", false, errors.New("No app was found on the Releases page")
+	b, e := rel.asset(appFile, 100<<20)
+	if e != nil {
+		return "", false, e
+	}
+	note := ""
+	for _, l := range strings.Split(rel.Body, "\n") {
+		if t, ok := strings.CutPrefix(strings.TrimSpace(l), "What's new: "); ok {
+			note = t
+		}
+	}
+	return note, true, swap(exe, b)
 }
 
 /* Windows lets a running program be renamed, but not overwritten */

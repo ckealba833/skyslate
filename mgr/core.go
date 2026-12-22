@@ -21,7 +21,8 @@ import (
 	"unicode/utf16"
 )
 
-const version = "3.0.0"
+const version = "4.0.0"
+const appName = "SkySlate EFB"
 
 /* every aircraft SkySlate can go on, in the order they are shown */
 var families = []string{"777", "737", "dc6"}
@@ -31,23 +32,6 @@ func label(fam string) string {
 		return "DC-6"
 	}
 	return fam
-}
-
-/* each tablet has its own version and its own list of what changed */
-type News struct {
-	V     string   `json:"v"`
-	Items []string `json:"items"`
-}
-type Tablet struct {
-	Version string `json:"version"`
-	News    []News `json:"news"`
-}
-
-func tablet(fam string) Tablet {
-	b, _ := assets.ReadFile("assets/tablets.json")
-	m := map[string]Tablet{}
-	_ = json.Unmarshal(b, &m)
-	return m[fam]
 }
 
 //go:embed assets ui.html
@@ -65,7 +49,6 @@ type Marker struct {
 	Family  string            `json:"family"`
 	Loaders map[string]string `json:"loaders"` // variant/file -> hash of PMDG's loader when installed
 	Files   map[string]string `json:"files"`   // our files -> hash
-	Core    string            `json:"core"`    // hash of the tablet code and pictures that come with this app
 	User    string            `json:"user"`    // hash of wallpapers, checklists and liveries
 }
 type Settings struct {
@@ -73,6 +56,7 @@ type Settings struct {
 	Liveries map[string]string `json:"liveries"`
 	NoUpdate bool              `json:"noUpdate"`
 	Dir      string            `json:"installDir"` // "" = Community
+	Key      string            `json:"backupKey"`
 }
 
 /* ---------- places ---------- */
@@ -354,29 +338,14 @@ func checklists() (o []List) {
 	}
 	return
 }
-func coreStamp(fam string) string {
-	var b bytes.Buffer
-	if fam == "dc6" {
-		dirStamp(&b, "assets/dc6")
-	} else {
-		for _, f := range []string{"core.js", fam + ".txt"} {
-			x, _ := assets.ReadFile("assets/" + f)
-			fmt.Fprintln(&b, f, hash(x))
-		}
-		for _, d := range []string{"wallpapers", "icons", "fonts"} {
-			dirStamp(&b, "assets/"+d)
-		}
-	}
-	fmt.Fprintln(&b, tablet(fam).Version)
-	return hash(b.Bytes())
-}
 
-/* the user's own files. The DC-6 has none */
+/* the user's own files. The DC-6 has none, only the backup link */
 func userStamp(fam string) string {
-	if fam == "dc6" {
-		return ""
-	}
 	var b bytes.Buffer
+	fmt.Fprintln(&b, linkStamp(fam))
+	if fam == "dc6" {
+		return hash(b.Bytes())
+	}
 	ws, _ := walls()
 	for _, w := range ws {
 		if s, e := os.Stat(w.src); e == nil {
@@ -425,7 +394,7 @@ func picture(p string) ([]byte, int, error) {
 	}
 	b := im.Bounds()
 	w, h := b.Dx(), b.Dy()
-	k := math.Min(1, 2048/float64(max(w, h)))
+	k := math.Min(1, 1440/float64(max(w, h)))
 	nw, nh := max(1, int(float64(w)*k+.5)), max(1, int(float64(h)*k+.5))
 	out := image.NewRGBA(image.Rect(0, 0, nw, nh))
 	var bins [36]float64
@@ -633,7 +602,7 @@ func readMarker(fam string) *Marker {
 func filetime(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 }
 
 /* everything the package holds, built in memory first so a problem never leaves half an install */
-func build(fam string) (map[string][]byte, []string, error) {
+func build(fam, ver string) (map[string][]byte, []string, error) {
 	vs, others := scan(fam)
 	if len(vs) == 0 {
 		return nil, nil, fmt.Errorf("No PMDG %s was found in your MSFS folder", label(fam))
@@ -641,10 +610,14 @@ func build(fam string) (map[string][]byte, []string, error) {
 	if len(others) > 0 {
 		return nil, nil, fmt.Errorf("%s also replaces the PMDG tablet. Uninstall it first, because only one can be active", strings.Join(others, ", "))
 	}
+	pl, e := payload(fam, ver)
+	if e != nil {
+		return nil, nil, e
+	}
 	files := map[string][]byte{}
-	mk := Marker{App: "SkySlate", Version: tablet(fam).Version, Family: fam, Loaders: map[string]string{}, Files: map[string]string{}, Core: coreStamp(fam), User: userStamp(fam)}
+	mk := Marker{App: "SkySlate", Version: ver, Family: fam, Loaders: map[string]string{}, Files: map[string]string{}, User: userStamp(fam)}
 	if fam == "dc6" {
-		notes, e := dc6Build(vs, files, &mk)
+		notes, e := dc6Build(vs, pl, files, &mk)
 		if e != nil {
 			return nil, nil, e
 		}
@@ -668,11 +641,9 @@ func build(fam string) (map[string][]byte, []string, error) {
 		}
 	}
 	base := instr + "/SkySlate" + fam + "/"
-	for _, d := range []string{"wallpapers", "icons", "fonts"} {
-		es, _ := assets.ReadDir("assets/" + d)
-		for _, e := range es {
-			b, _ := assets.ReadFile("assets/" + d + "/" + e.Name())
-			files[base+d+"/"+e.Name()] = b
+	for p, b := range pl {
+		if strings.Contains(p, "/") { // wallpapers, icons and fonts
+			files[base+p] = b
 		}
 	}
 	ws, bad := walls()
@@ -715,13 +686,12 @@ func build(fam string) (map[string][]byte, []string, error) {
 	if cl == nil {
 		cl = []List{}
 	}
-	builtin, _ := assets.ReadFile("assets/" + fam + ".txt")
 	j := func(v any) string { b, _ := json.Marshal(v); return ascii(string(b)) }
-	core, _ := assets.ReadFile("assets/core.js")
 	js := "window.SKYSLATE_CONFIG=" + j(map[string]string{"family": fam, "base": "/Pages/VCockpit/Instruments/SkySlate" + fam}) +
-		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(builtin)}}) +
-		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n"
-	files[base+"skyslate.js"] = append([]byte(js), core...)
+		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(pl["checklist.txt"])}}) +
+		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) +
+		";\nwindow.SKYSLATE_LINK=" + j(link(fam)) + ";\n"
+	files[base+"skyslate.js"] = append([]byte(js), pl["core.js"]...)
 	return finish(fam, files, &mk), notes, nil
 }
 
@@ -793,19 +763,23 @@ type Family struct {
 	Detail   string    `json:"detail"`
 	Version  string    `json:"version"`
 	Apply    bool      `json:"apply"`
-	New      bool      `json:"new"` // only SkySlate itself changed
 	Off      bool      `json:"off"` // installed, but not in Community right now
 	Dir      string    `json:"dir"` // the folder it is installed in
 	Label    string    `json:"label"`
 	Latest   string    `json:"latest"`
 	News     []News    `json:"news"`
-	Olds     []string  `json:"olds"` // older add-ons this one replaces
+	Olds     []string  `json:"olds"`    // older add-ons this one replaces
+	NeedApp  bool      `json:"needApp"` // the newest tablet needs a newer version of this app
+	Size     int64     `json:"size"`    // what the next click downloads, 0 = already here
 }
 
 func family(fam string) Family {
 	vs, others := scan(fam)
 	t := tablet(fam)
-	f := Family{Family: fam, Variants: vs, Others: others, Status: "none", Label: label(fam), Latest: t.Version, News: t.News}
+	f := Family{Family: fam, Variants: vs, Others: others, Status: "none", Label: label(fam), Latest: t.Version, News: t.News, NeedApp: compare(version, t.App) < 0}
+	if t.Version != "" && !kept(fam, t.Version) {
+		f.Size = t.Size
+	}
 	if fam == "dc6" {
 		for _, n := range dc6Olds() {
 			f.Olds = append(f.Olds, n)
@@ -850,10 +824,11 @@ func family(fam string) Family {
 			return f
 		}
 	}
-	if m.Core != coreStamp(fam) {
-		f.Status, f.Detail, f.New = "new", "", true
-		return f
+	/* files the user changed can go on without updating the tablet, as long as its own version is still here */
+	f.Apply = m.User != userStamp(fam) && (kept(fam, m.Version) || t.Version == m.Version)
+	f.Status = "ok"
+	if t.Version != "" && compare(m.Version, t.Version) < 0 {
+		f.Status = "new"
 	}
-	f.Status, f.Apply = "ok", m.User != userStamp(fam)
 	return f
 }

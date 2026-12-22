@@ -1,6 +1,8 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -31,6 +33,15 @@ func tree(t *testing.T) string {
 	if e := setup(); e != nil {
 		t.Fatal(e)
 	}
+	t.Setenv("SKYSLATE_BACKUP", filepath.Join(root, "Tools", "SkySlate backup"))
+	t.Setenv("SKYSLATE_TABLETS", filepath.Join(root, "github"))
+	setUp("", "")
+	ixMu.Lock()
+	ix = nil
+	ixMu.Unlock()
+	plFiles = nil
+	publish(t, map[string]string{"777": "1.0.0", "737": "1.0.0", "dc6": "1.0.0"}, "1.0.0")
+	check("", false)
 	if e := setPackages(filepath.Join(root, "Files", "Community")); e != nil {
 		t.Fatal(e)
 	}
@@ -38,7 +49,7 @@ func tree(t *testing.T) string {
 }
 func TestInstallIsSeparateAndReversible(t *testing.T) {
 	com := tree(t)
-	if _, e := install("777"); e != nil {
+	if _, e := install("777", false); e != nil {
 		t.Fatal(e)
 	}
 	if s := family("777").Status; s != "ok" {
@@ -47,7 +58,7 @@ func TestInstallIsSeparateAndReversible(t *testing.T) {
 	if isDir(filepath.Join(com, "skyslate-737")) {
 		t.Fatal("737 was touched")
 	}
-	if _, e := install("737"); e != nil {
+	if _, e := install("737", false); e != nil {
 		t.Fatal(e)
 	}
 	b, _ := os.ReadFile(filepath.Join(com, "skyslate-777", "html_ui", "Pages", "VCockpit", "Instruments", "PMDGTablet", "pmdg-777-300ER", "PMDGTabletCA.html"))
@@ -90,7 +101,7 @@ func TestCustomFolder(t *testing.T) {
 		}
 	}
 	/* a normal install, as before, moves into the library when that is chosen */
-	_, e := install("777")
+	_, e := install("777", false)
 	must(e)
 	must(setHome(lib))
 	want("moved to library", false, lib)
@@ -98,13 +109,13 @@ func TestCustomFolder(t *testing.T) {
 		t.Fatal("no link", linkTo(on))
 	}
 	/* a reinstall keeps the link, and a switched off tablet stays off */
-	_, e = install("777")
+	_, e = install("777", false)
 	must(e)
 	want("reinstalled", false, lib)
 	must(os.Remove(on))
 	libAt = time.Time{}
 	want("switched off", true, lib)
-	_, e = install("777")
+	_, e = install("777", false)
 	must(e)
 	want("updated while off", true, lib)
 	/* sorted into another library folder with MSFS Addon Manager */
@@ -112,7 +123,7 @@ func TestCustomFolder(t *testing.T) {
 	libAt = time.Time{}
 	must(switchOn("777", ac))
 	want("sorted", false, filepath.Join(lib, "Aircraft"))
-	_, e = install("777")
+	_, e = install("777", false)
 	must(e)
 	want("reinstalled there", false, filepath.Join(lib, "Aircraft"))
 	must(setHome(""))
@@ -134,28 +145,169 @@ func TestCustomFolder(t *testing.T) {
 	}
 	/* never replace a folder SkySlate did not make */
 	must(os.Mkdir(in, 0o755))
-	if _, e = install("777"); e == nil {
+	if _, e = install("777", false); e == nil {
 		t.Fatal("foreign folder replaced")
 	}
 	must(os.Remove(in))
 	must(os.Mkdir(on, 0o755))
-	if _, e = install("777"); e == nil || exists(in) {
+	if _, e = install("777", false); e == nil || exists(in) {
 		t.Fatal("half an install was left behind")
 	}
 	if setHome(filepath.Join(com, "pmdg-aircraft-738")) == nil || setHome("relative") == nil {
 		t.Fatal("bad folder accepted")
 	}
 }
-func TestTabletUpdateIsOffered(t *testing.T) {
+
+/* made-up tablets, published the way GitHub does it */
+func publish(t *testing.T, vs map[string]string, app string) {
+	d := localTablets()
+	_ = os.MkdirAll(d, 0o755)
+	x := Index{map[string]Tablet{}}
+	for f, v := range vs {
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		fs := map[string]string{"core.js": "/* " + v + " */", "checklist.txt": "[A]\n", "icons/a.jpg": "i"}
+		if f == "dc6" {
+			fs = map[string]string{"dc6.js": "/* " + v + " */", "dc6.html": "p", "smoke.xml": "<!-- DC6_RS_SMOKE_ENG4 -->", "fonts/a.ttf": "f"}
+		}
+		for n, c := range fs {
+			w, _ := z.Create(n)
+			_, _ = w.Write([]byte(c))
+		}
+		_ = z.Close()
+		x.Tablets[f] = Tablet{v, []News{{v, []string{"New in " + v}}}, app, zipName(f, v), int64(b.Len()), sum(b.Bytes())}
+		_ = os.WriteFile(filepath.Join(d, zipName(f, v)), b.Bytes(), 0o644)
+	}
+	b, _ := json.Marshal(x)
+	_ = os.WriteFile(filepath.Join(d, indexFile), b, 0o644)
+	setUp("", "")
+}
+func TestTabletsUpdateOnTheirOwn(t *testing.T) {
 	com := tree(t)
-	if _, e := install("777"); e != nil {
+	dc6Tree(t, com)
+	for _, f := range families {
+		if _, e := install(f, false); e != nil {
+			t.Fatal(e)
+		}
+	}
+	read := func(p string) string {
+		b, _ := os.ReadFile(filepath.Join(com, filepath.FromSlash(p)))
+		return string(b)
+	}
+	st := func(what, a, b, c string) {
+		t.Helper()
+		for i, w := range []string{a, b, c} {
+			if s := family(families[i]).Status; s != w {
+				t.Fatal(what, families[i], s, w)
+			}
+		}
+	}
+	st("installed", "ok", "ok", "ok")
+	was := read("skyslate-777/layout.json") + read("skyslate-737/layout.json")
+	/* only the DC-6 has something new */
+	publish(t, map[string]string{"777": "1.0.0", "737": "1.0.0", "dc6": "1.10.0"}, "1.0.0")
+	check("", false)
+	st("published", "ok", "ok", "new")
+	if f := family("dc6"); f.Size == 0 || f.News[0].V != "1.10.0" {
+		t.Fatal(f)
+	}
+	/* a plain reinstall stays on the version it had, even with GitHub out of reach */
+	gh := localTablets()
+	t.Setenv("SKYSLATE_TABLETS", filepath.Join(gh, "gone"))
+	plFiles = nil
+	if _, e := install("dc6", false); e != nil || family("dc6").Version != "1.0.0" {
 		t.Fatal(e)
 	}
-	p := filepath.Join(com, "skyslate-777", "skyslate.json")
-	b, _ := os.ReadFile(p)
-	_ = os.WriteFile(p, []byte(strings.Replace(string(b), coreStamp("777"), "older", 1)), 0o644)
-	if f := family("777"); !f.New {
-		t.Fatal(f.Status)
+	if _, e := install("dc6", true); e == nil || family("dc6").Version != "1.0.0" {
+		t.Fatal("an update without a download")
+	}
+	t.Setenv("SKYSLATE_TABLETS", gh)
+	if _, e := install("dc6", true); e != nil {
+		t.Fatal(e)
+	}
+	st("updated", "ok", "ok", "ok")
+	if !strings.Contains(read("skyslate-dc6/"+instr+"/SkySlateDC6/dc6.js"), "1.10.0") || was != read("skyslate-777/layout.json")+read("skyslate-737/layout.json") {
+		t.Fatal("the other tablets were touched")
+	}
+	if kept("dc6", "1.0.0") || !kept("dc6", "1.10.0") || !kept("777", "1.0.0") {
+		t.Fatal("downloads kept")
+	}
+	/* a changed download is refused, and what is installed stays */
+	publish(t, map[string]string{"777": "2.0.0", "737": "1.0.0", "dc6": "1.10.0"}, "1.0.0")
+	check("", false)
+	_ = os.WriteFile(filepath.Join(gh, zipName("777", "2.0.0")), []byte("x"), 0o644)
+	if _, e := install("777", true); e == nil || family("777").Version != "1.0.0" {
+		t.Fatal("a wrong download was accepted")
+	}
+	/* a tablet that needs a newer app says so */
+	publish(t, map[string]string{"777": "2.0.0", "737": "1.0.0", "dc6": "1.10.0"}, "99.0.0")
+	check("", false)
+	if _, e := install("777", true); e == nil || !family("777").NeedApp {
+		t.Fatal("too old an app")
+	}
+}
+func TestBackup(t *testing.T) {
+	com := tree(t)
+	dc6Tree(t, com)
+	s := httptest.NewServer(http.HandlerFunc(backupHandler))
+	defer s.Close()
+	send := func(key, fam string, n int, data string) int {
+		r, e := http.Post(s.URL+"/backup", "text/plain", strings.NewReader(fmt.Sprintf(`{"key":"%s","family":"%s","flights":%d,"data":%s}`, key, fam, n, data)))
+		if e != nil {
+			t.Fatal(e)
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	if send("wrong", "777", 1, `{"book":[1]}`) != 403 || send(backupKey(), "777", 1, `{"../x":1}`) != 403 || len(backups()) != 0 {
+		t.Fatal("anyone can write")
+	}
+	if send(backupKey(), "777", 14, `{"book":[1,2],"theme":"day"}`) != 200 || send(backupKey(), "dc6", 3, `{"LOG":"[[1]]"}`) != 200 {
+		t.Fatal("refused")
+	}
+	/* a tablet that lost everything must not wipe out the good copy */
+	if send(backupKey(), "777", 0, `{"theme":"day"}`) != 200 {
+		t.Fatal("refused")
+	}
+	l := backups()
+	var good string
+	for _, b := range l {
+		if b.Family == "777" && b.Flights == 14 && b.Older {
+			good = b.File
+		}
+	}
+	if len(l) != 3 || good == "" {
+		t.Fatal(l)
+	}
+	if _, e := restore(good); e == nil {
+		t.Fatal("restored to an aircraft without a tablet")
+	}
+	if _, e := install("777", false); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := restore("../settings.json"); e == nil {
+		t.Fatal("path")
+	}
+	if n, e := restore(good); e != nil || n != "777" || family("777").Apply {
+		t.Fatal(e)
+	}
+	b, _ := os.ReadFile(filepath.Join(com, "skyslate-777", filepath.FromSlash(instr), "SkySlate777", "skyslate.js"))
+	if !strings.Contains(string(b), `"restore":{"data":{"book":[1,2]`) || !strings.Contains(string(b), backupKey()) {
+		t.Fatal("not in the tablet")
+	}
+	/* the app's own files */
+	_ = os.WriteFile(filepath.Join(listDir(), "Mine.txt"), []byte("x"), 0o644)
+	c := loadSettings()
+	c.Liveries["my jet"] = "PAL"
+	_ = saveSettings(c)
+	if e := backupApp(); e != nil {
+		t.Fatal(e)
+	}
+	_ = os.Remove(filepath.Join(listDir(), "Mine.txt"))
+	delete(c.Liveries, "my jet")
+	_ = saveSettings(c)
+	if restoreApp() != nil || loadSettings().Liveries["my jet"] != "PAL" || !isFile(filepath.Join(listDir(), "Mine.txt")) {
+		t.Fatal("app settings")
 	}
 }
 func TestSelfUpdate(t *testing.T) {
@@ -176,15 +328,22 @@ func TestSelfUpdate(t *testing.T) {
 	releaseURL = s.URL
 	good := sum
 	sum = strings.Repeat("0", 64)
-	if _, _, e := fetchUpdate(exe); e == nil || fileSum(exe) == good {
+	up := func() (string, bool, error) {
+		r, e := getRelease()
+		if e != nil {
+			t.Fatal(e)
+		}
+		return fetchUpdate(r, exe)
+	}
+	if _, _, e := up(); e == nil || fileSum(exe) == good {
 		t.Fatal("a wrong download was accepted")
 	}
 	sum = good
-	n, ch, e := fetchUpdate(exe)
+	n, ch, e := up()
 	if e != nil || !ch || n != "Better maps" || fileSum(exe) != good {
 		t.Fatal(n, ch, e)
 	}
-	if _, ch, e = fetchUpdate(exe); ch || e != nil {
+	if _, ch, e = up(); ch || e != nil {
 		t.Fatal("updated twice")
 	}
 }
@@ -233,7 +392,7 @@ func TestDC6(t *testing.T) {
 	if f := family("dc6"); len(f.Variants) != 2 || len(f.Olds) != 1 || len(f.Others) != 0 {
 		t.Fatal(f)
 	}
-	if n, e := install("dc6"); e != nil || len(n) != 0 {
+	if n, e := install("dc6", false); e != nil || len(n) != 0 {
 		t.Fatal(e, n)
 	}
 	if f := family("dc6"); f.Status != "ok" || f.Version != tablet("dc6").Version || f.Apply {
@@ -256,7 +415,7 @@ func TestDC6(t *testing.T) {
 	if f := family("dc6"); f.Status != "update" {
 		t.Fatal(f.Status)
 	}
-	if _, e := install("dc6"); e == nil || rd("skyslate.json") == "" {
+	if _, e := install("dc6", false); e == nil || rd("skyslate.json") == "" {
 		t.Fatal("a changed cockpit was accepted")
 	}
 	if e := uninstall("dc6"); e != nil || exists(filepath.Join(com, "skyslate-dc6")) {
@@ -270,13 +429,14 @@ func TestDC6Real(t *testing.T) {
 	if src == "" {
 		t.Skip("no PMDG files here")
 	}
+	smoke, _ := os.ReadFile("../dc6/smoke.xml")
 	for _, v := range []string{"DC-6A", "DC-6B"} {
 		for _, f := range dc6Files(v) {
 			b, e := os.ReadFile(fold(src, f))
 			if e != nil {
 				t.Fatal(e)
 			}
-			o, _, e := dc6Patch(f, b)
+			o, _, e := dc6Patch(f, b, smoke)
 			if e != nil {
 				t.Fatal(f, e)
 			}

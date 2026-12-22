@@ -5,7 +5,7 @@ package main
    Nothing of PMDG's is shipped, and PMDG's folder is only read. */
 
 import (
-	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -118,7 +118,7 @@ func swapOnce(s, a, b, what string) (string, error) {
 }
 
 /* one changed copy. fatal is false for a file SkySlate can do without */
-func dc6Patch(f string, src []byte) (out []byte, fatal bool, err error) {
+func dc6Patch(f string, src, smoke []byte) (out []byte, fatal bool, err error) {
 	s := string(src)
 	switch {
 	case strings.HasSuffix(f, "panel.cfg"):
@@ -132,7 +132,6 @@ func dc6Patch(f string, src []byte) (out []byte, fatal bool, err error) {
 		s, err = dc6Cockpit(s)
 		return []byte(s), true, err
 	}
-	smoke, _ := assets.ReadFile("assets/dc6/smoke.xml")
 	inc := "<Include ModelBehaviorFile=\"ASOBO_EX1\\ExteriorDefs.xml\"/>"
 	if s, err = swapOnce(s, inc, inc+"\n\t\t<Include ModelBehaviorFile=\"ASOBO_EX1\\Common\\Exterior\\Templates\\VFX.xml\"/>", "the outside of the aircraft"); err != nil {
 		return nil, false, err
@@ -211,7 +210,7 @@ func wellFormed(s string) error {
 }
 
 /* everything in the DC-6 package except the lists */
-func dc6Build(vs []Variant, files map[string][]byte, mk *Marker) (notes []string, err error) {
+func dc6Build(vs []Variant, pl, files map[string][]byte, mk *Marker) (notes []string, err error) {
 	smoke := true
 	for _, v := range vs {
 		for _, f := range dc6Files(v.Name) {
@@ -222,7 +221,7 @@ func dc6Build(vs []Variant, files map[string][]byte, mk *Marker) (notes []string
 				return nil, e
 			}
 			mk.Loaders[v.Name+"/"+f] = hash(src)
-			out, fatal, e := dc6Patch(f, src)
+			out, fatal, e := dc6Patch(f, src, pl["smoke.xml"])
 			if e != nil && fatal {
 				return nil, fmt.Errorf("%s: %w", v.Name, e)
 			} else if e != nil {
@@ -235,31 +234,13 @@ func dc6Build(vs []Variant, files map[string][]byte, mk *Marker) (notes []string
 	if !smoke {
 		notes = append(notes, "PMDG changed the outside of the aircraft, so the engine smoke is left out until SkySlate is updated")
 	}
-	base := instr + "/SkySlateDC6"
-	var walk func(d string)
-	walk = func(d string) {
-		es, _ := assets.ReadDir(d)
-		for _, e := range es {
-			p := d + "/" + e.Name()
-			if e.IsDir() {
-				walk(p)
-			} else if e.Name() != "smoke.xml" {
-				b, _ := assets.ReadFile(p)
-				files[base+strings.TrimPrefix(p, "assets/dc6")] = b
-			}
+	base := instr + "/SkySlateDC6/"
+	for p, b := range pl {
+		if p != "smoke.xml" {
+			files[base+p] = b
 		}
 	}
-	walk("assets/dc6")
+	l, _ := json.Marshal(link("dc6"))
+	files[base+"link.js"] = []byte("window.SKYSLATE_LINK=" + ascii(string(l)) + ";\n")
 	return notes, nil
-}
-func dirStamp(b *bytes.Buffer, d string) {
-	es, _ := assets.ReadDir(d)
-	for _, e := range es {
-		if e.IsDir() {
-			dirStamp(b, d+"/"+e.Name())
-			continue
-		}
-		x, _ := assets.ReadFile(d + "/" + e.Name())
-		fmt.Fprintln(b, d, e.Name(), hash(x))
-	}
 }

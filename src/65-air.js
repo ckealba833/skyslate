@@ -1,0 +1,93 @@
+/* ================= Diversion plan, holding, cold weather ================= */
+function magVar() { return Sim.n('MAGVAR', 'degrees') || 0; }
+/* fuel used in an hour: the plan's trip average, and holding, which is what the 30 minute final reserve is made for */
+function burnHour() { var p = Plan.p; return p && p.fuel.trip && p.on && p.off ? p.fuel.trip / ((p.on - p.off) / 3600) : (CFG.family === '737' ? 2500 : 7500); }
+function holdHour() { var p = Plan.p, r = p && p.fuel.res; return r > 500 ? r * 2 : (CFG.family === '737' ? 2300 : 6200); }
+
+Object.assign(SKY.apps.divert, {
+    sel: null, m: null,
+    list: SKY.apps.divert.draw,
+    draw: function (el) { if (this.m) { this.m.show(false); this.m = null; } if (this.sel) { this.plan(el); } else { this.list(el); } },
+    /* time, fuel and the best runway for one airport, from where the aircraft is now */
+    calc: function (a) {
+        var d = Sim.d, h, c = null, best = ''; a.d = Geo.dist(d.lat, d.lon, a.lat, a.lon); h = a.d / Math.max(d.gs || 0, 380) + 0.12;
+        a.rw.forEach(function (r) { var q = a.w && a.w.spd !== undefined ? Wx.comp(a.w, r.h) : null; if (!c || (q && c.q && q.head > c.q.head) || (!q && r.len > c.r.len)) { c = { r: r, q: q }; best = r.id; } });
+        return { b: Geo.brg(d.lat, d.lon, a.lat, a.lon), h: h, f: d.fuel === null ? null : d.fuel - h * burnHour(), c: c, best: best };
+    },
+    plan: function (el) {
+        var s = this, a = this.sel, w = a.w, g = null;
+        el.innerHTML = H('<div class="hdr"><div class="row"><button class="ib" data-act="back" style="margin-right:10px">' + ic('arrow_back', 30) + '</button><h1>Divert to ' + esc(a.icao) + '</h1><span class="k">' + esc(a.name) + '</span></div><div class="a">' + btn('Open charts', 'charts', { c: 'pri', i: 'map' }) + '</div></div><div class="row f1" style="align-items:stretch"><div class="scroll" style="width:560px;flex:none;padding:0 14px 8px 28px"><div id="dp-t"></div><div class="card"><div class="sb"><h2>Weather</h2><span class="b" style="color:' + (w && Wx.color[w.cat] || 'inherit') + '">' + esc(w && w.cat || '') + '</span></div>' + (w && w.raw ? kv('Wind', esc(w.wind || 'Calm')) + kv('Visibility', w.vis >= 9999 ? '10 km or more' : w.vis >= 5000 ? Math.round(w.vis / 1000) + ' km' : Math.round(w.vis) + ' m') + kv('Cloud', esc(w.cloud)) + kv('Temperature', U.temp(w.t)) + kv('QNH', U.pres(w.q)) + '<div style="background:var(--c2);border-radius:12px;padding:12px 16px;margin-top:14px">' + esc(w.raw) + '</div>' : '<p class="k" style="margin-top:10px">No report from this airport</p>') + '</div><div class="card"><h2>Runways</h2><div id="dp-r"></div></div><div class="card"><h2>Frequencies</h2>' + (a.fq.length ? a.fq.map(function (f) { return '<div class="li" style="min-height:48px"><span>' + esc(f.n) + '</span><span class="b">' + f.f + '</span></div>'; }).join('') : '<p class="k" style="margin-top:10px">No frequencies listed</p>') + '</div></div><div class="f1" style="position:relative;border-radius:28px 0 0 28px;overflow:hidden"><div id="dp-m" style="position:absolute;left:0;top:0;width:100%;height:100%"></div></div></div>');
+        var m = this.m = new SkyMap($('dp-m')); if (m.style.indexOf('ng') === 0) { m.style = 'dark'; } m.extra = [{ lat: a.lat, lon: a.lon, t: a.icao, c: '#FFC66B', b: true }]; m.to_ = a; m.show(true); m.fit([a, { lat: Sim.d.lat, lon: Sim.d.lon }]); this.tick();
+    },
+    tick: function () {
+        if (!this.l) { return; } if (!this.sel) { this.rows(); return; } if (!$('dp-t')) { return; } if (this.m) { this.m.tick(); }
+        var a = this.sel, x = this.calc(a), d = Sim.d, p = Plan.p, res = p && p.fuel.res || holdHour() / 2, left = x.f === null ? null : x.f - res, bad = left !== null && left < 0;
+        set('dp-t', '<div class="card ' + (bad ? '' : 'hi') + '"' + (bad ? ' style="background:var(--wc);color:var(--owc)"' : '') + '><div class="k"' + (bad ? ' style="color:inherit"' : '') + '>Fuel when you land</div><div style="font-size:50px;font-weight:500">' + U.wt(x.f) + '</div><div class="b" style="font-size:19px">' + (left === null ? '' : bad ? U.wt(-left) + ' below your final reserve' : U.wt(left) + ' above your final reserve') + '</div></div><div class="card">' + kv('Fly', deg3(x.b - magVar()) + '°, ' + U.dist(a.d)) + kv('Landing in', dur(x.h * 3600)) + kv('Landing at', hm(d.zulu + x.h * 3600) + 'Z') + (x.best ? kv('Best runway', esc(x.best) + (x.c.q ? ', ' + Math.abs(x.c.q.head) + ' kt ' + (x.c.q.head >= 0 ? 'headwind' : 'tailwind') : '')) : '') + '</div>');
+        set('dp-r', a.rw.slice().sort(function (q, r) { return a.w && a.w.spd !== undefined ? ((Wx.comp(a.w, r.h) || { head: 0 }).head - (Wx.comp(a.w, q.h) || { head: 0 }).head) || r.len - q.len : r.len - q.len; }).map(function (r) { var c = a.w && a.w.spd !== undefined ? Wx.comp(a.w, r.h) : null; return '<div class="li"><div><span class="b" style="font-size:22px">' + esc(r.id) + '</span><br><span class="k">' + U.len(r.len) + (r.ils ? ', ILS ' + r.ils : '') + '</span></div>' + (c ? '<div style="text-align:right"><span class="b ' + (c.head < -5 ? 'bad' : c.head >= 0 ? 'good' : 'warn') + '">' + Math.abs(c.head) + ' kt ' + (c.head >= 0 ? 'headwind' : 'tailwind') + '</span><br><span class="k">' + c.cross + ' kt crosswind</span></div>' : '') + '</div>'; }).join('') || '<p class="k" style="margin-top:10px">No runway data</p>');
+    },
+    hide: function () { if (this.m) { this.m.show(false); } }
+});
+Object.assign(SKY.apps.divert.act, {
+    see: function (i) { this.sel = (this.l || []).filter(function (a) { return a.icao === i; })[0] || null; SKY.redraw(); }, back: function () { this.sel = null; SKY.redraw(); },
+    charts: function () { var c = SKY.apps.charts; c.want = this.sel.icao; c.cat = 'APT'; c.icao = null; SKY.open('charts'); }
+});
+
+/* ----- cold air: the altimeter reads too high, so published altitudes need a correction (ICAO Doc 8168) ----- */
+var Cold = {
+    /* feet to add at this height above the airport */
+    add: function (h, t, el) { var t0 = t + 0.00198 * el; return h > 0 && t0 < 15 ? h * (15 - t0) / (273 + t0 - 0.5 * 0.00198 * (h + el)) : 0; },
+    fix: function (alt, t, el, min) { var c = this.add(alt - el, t, el), s = min ? 10 : 100; return Math.ceil((alt + c - 0.5) / s) * s; },
+    dlg: function (icao, t, el) {
+        this.t = t; this.el = Math.round(el || 0); var row = function (i, n, ex) { return '<div class="row" style="margin-top:12px"><span class="f1 b" style="font-size:20px">' + n + '</span><input class="fld" data-in="cold" data-num="1" data-i="' + i + '" id="cw-' + i + '" placeholder="' + ex + '" style="width:190px"><span id="cw-o' + i + '" class="b" style="width:210px;text-align:right;font-size:26px">--</span></div>'; }, e = this.el, r = function (h) { return Math.round((e + h) / 100) * 100; };
+        showDlg('<h2>Cold weather altitudes at ' + esc(icao) + '</h2><p class="k" style="margin:4px 0 6px">It is ' + U.temp(t) + ', so you are lower than your altimeter shows. Type an altitude from the chart to see what to fly. Tell ATC when you use these.</p><div class="row k" style="margin-top:14px"><span class="f1">Elevation ' + e.toLocaleString('en-US') + ' ft</span><span style="width:190px">On the chart, ft</span><span style="width:210px;text-align:right">Fly, ft</span></div>' + row(0, 'Minimums (DA or MDA)', r(200)) + row(1, 'Final approach fix', r(2000)) + row(2, 'Step down or intermediate', r(3000)) + row(3, 'Missed approach', r(4000)) + '<div class="row" style="justify-content:flex-end;margin-top:22px">' + btn('Close', 'dlgclose', { c: 'pri' }) + '</div>');
+    },
+    inp: function (v, k, e) { var i = e.getAttribute('data-i'), a = parseFloat(v), o = $('cw-o' + i); if (o) { o.textContent = isFinite(a) && a > Cold.el ? Cold.fix(a, Cold.t, Cold.el, i === '0').toLocaleString('en-US') : '--'; } }
+};
+SKY.apps.airports.inp.cold = Cold.inp;
+SKY.apps.airports.act.cold = function () { var c = this.cw; if (c) { Cold.dlg(c[0], c[1], c[2]); } };
+
+/* ================= Holding ================= */
+app('hold', {
+    n: 'Holding', i: 'autorenew', s: null,
+    st: function () { if (!this.s) { this.s = { turn: 'R' }; } return this.s; },
+    /* everything the page shows, worked out from the fix and the inbound course */
+    calc: function () {
+        var s = this.st(), d = Sim.d, p = Plan.p, n = Plan.now, mv = magVar(), i, fx = p && p.fx, k = null, o = {};
+        if (fx) { if (s.fix) { for (i = 0; i < fx.length; i++) { if (fx[i].id === s.fix) { k = i; break; } } } else if (!s.typed) { k = n && n.fly ? Math.min(n.leg + 1, fx.length - 1) : null; if (k === null) { for (i = 1; i < fx.length; i++) { if (fx[i].st === 'STAR' && fx[i].k === 'fix') { k = i; break; } } } if (k === null) { k = Math.min(1, fx.length - 1); } } }
+        var f = k !== null ? fx[k] : null, pv = f && k > 0 ? fx[k - 1] : null, far = f && d.lat ? Geo.dist(d.lat, d.lon, f.lat, f.lon) : null; o.name = f ? f.id : s.typed || 'the fix'; o.f = f;
+        o.trk = pv && (d.ground || far > 40 || (n && n.fly && n.leg + 1 === k)) ? Geo.brg(pv.lat, pv.lon, f.lat, f.lon) - mv : f && far > 3 ? Geo.brg(d.lat, d.lon, f.lat, f.lon) - mv : (d.hdg || 0) - mv; o.trk = (o.trk + 360) % 360;
+        o.in_ = s.crs !== undefined ? s.crs : Math.round(o.trk) || 360; o.out = (o.in_ + 180) % 360 || 360; o.R = s.turn === 'R'; var hdg = s.hdg !== undefined ? s.hdg : o.trk; o.hdg = hdg;
+        /* where the outbound course lies from the nose: 70 degrees on the holding side is a teardrop, 110 on the other is parallel */
+        var x = ((o.out - hdg + 540) % 360) - 180; if (!o.R) { x = -x; } o.e = x >= 0 && x <= 70 ? 'Teardrop' : x < 0 && x >= -110 ? 'Parallel' : 'Direct';
+        o.alt = s.alt !== undefined ? s.alt : d.ground || !(d.alt > 1000) ? (f && f.alt > 1000 ? f.alt : 10000) : Math.round(d.alt / 100) * 100; o.min = o.alt > 14000 ? 1.5 : 1; o.max = o.alt <= 14000 ? '230 kt' : o.alt <= 20000 ? '240 kt' : o.alt <= 34000 ? '265 kt' : 'Mach 0.83';
+        var wd = d.ground && f && f.ws ? f.wd : d.wdir, ws = d.ground && f && f.ws ? f.ws : d.wspd || 0, tas = 220 * (1 + o.alt / 1000 * 0.017), a = ((wd || 0) - (o.in_ + mv)) * Geo.r, hw = ws * Math.cos(a), xw = ws * Math.sin(a), wca = Math.asin(clamp(xw / tas, -0.6, 0.6)) / Geo.r;
+        o.wind = ws > 3 ? deg3(wd) + ' at ' + Math.round(ws) + ' kt' : 'Calm'; o.hIn = o.in_ + wca; o.hOut = o.out - clamp(3 * wca, -30, 30); o.sec = clamp(o.min * 60 * (tas - hw) / Math.max(60, tas + hw), 30, 180);
+        o.spare = n && n.fly ? n.margin / holdHour() * 3600 : null; o.arr = n && n.fly && f && k > n.leg ? (f.d - n.d) / Math.max(d.gs, 150) * 3600 : 0; return o;
+    },
+    draw: function (el) {
+        el.innerHTML = H('<div class="hdr"><div class="row"><h1>Holding</h1><span class="k" id="hd-n"></span></div><div class="a">' + btn('Start over', 'reset', { c: 'out', i: 'restart_alt' }) + '</div></div><div class="body f1 row" style="align-items:stretch"><div class="scroll" style="width:470px;flex:none;margin-right:14px"><div class="card" id="hd-i"></div><div id="hd-f"></div></div><div class="col f1"><div id="hd-e"></div><div class="card f1" id="hd-p" style="margin:0;display:flex;align-items:center;justify-content:center"></div></div></div>'); this.tick();
+    },
+    tick: function () {
+        if (!$('hd-i')) { return; } var o = this.calc(), s = this.st(), li = function (t, v, act) { return '<button class="li" style="width:100%;text-align:left;min-height:68px" data-act="' + act + '"><span class="k" style="font-size:20px">' + t + '</span><span class="b" style="font-size:24px">' + v + '</span></button>'; };
+        set('hd-n', o.f || s.typed ? 'at ' + esc(o.name) : '');
+        set('hd-i', '<h2 style="margin-bottom:6px">The hold</h2>' + li('Fix', esc(o.f || s.typed ? o.name : 'Choose'), 'fix') + li('Inbound course', deg3(o.in_) + '°', 'crs') + '<div class="li" style="min-height:76px"><span class="k" style="font-size:20px">Turns</span>' + seg([['L', 'Left'], ['R', 'Right']], s.turn, 'turn') + '</div>' + li('Altitude', o.alt.toLocaleString('en-US') + ' ft', 'alt') + li('You arrive on heading', deg3(o.hdg) + '°', 'hdg'));
+        set('hd-f', '<div class="card">' + kv('Outbound time', Math.floor(o.sec / 60) + ':' + pad(Math.round(o.sec % 60))) + kv('Outbound heading', deg3(o.hOut) + '°') + kv('Inbound heading', deg3(o.hIn) + '°') + kv('Highest speed', o.max) + kv('Wind', o.wind) + '</div>' + (o.spare === null ? '<div class="card"><h2>Fuel for holding</h2><p class="k" style="margin-top:8px">' + (Plan.p ? 'Shows after takeoff.' : 'Load a SimBrief plan to see how long you can hold.') + '</p></div>' : '<div class="card ' + (o.spare > 300 ? 'hi' : '') + '"' + (o.spare > 300 ? '' : ' style="background:var(--wc);color:var(--owc)"') + '><div class="k"' + (o.spare > 300 ? '' : ' style="color:inherit"') + '>Your fuel lets you hold for</div><div style="font-size:46px;font-weight:500">' + (o.spare > 0 ? dur(o.spare) : 'No time') + '</div><div class="b" style="font-size:18px">' + (o.spare > 0 ? 'Leave by ' + hm(Sim.d.zulu + o.arr + o.spare) + 'Z to land with your reserves' : 'You would land below your reserves') + '</div></div>'));
+        var side = o.R ? 'right' : 'left', other = o.R ? 'left' : 'right', td = deg3(o.out + (o.R ? -30 : 30)), mn = o.min === 1 ? '1 minute' : '1 minute 30';
+        set('hd-e', '<div class="card hi" style="margin-bottom:14px"><div class="k">Entry</div><div style="font-size:40px;font-weight:500">' + o.e + '</div><p style="font-size:21px;margin-top:4px">' + { Direct: 'Cross ' + esc(o.name) + ', then turn ' + side + ' to ' + deg3(o.hOut) + '° and start the hold.', Teardrop: 'Cross ' + esc(o.name) + ', then fly ' + td + '° for ' + mn + '. Turn ' + side + ' to join the inbound course.', Parallel: 'Cross ' + esc(o.name) + ', then fly ' + deg3(o.out) + '° for ' + mn + '. Turn ' + other + ' to go back to the fix.' }[o.e] + '</p></div>');
+        set('hd-p', this.pic(o));
+    },
+    /* north is up */
+    pic: function (o) {
+        var L = 210, w = 130, r = w / 2, t = o.in_ * Geo.r, m = o.R ? 1 : -1, cx = 400, cy = 270, mx = m * w / 2, my = L / 2, fx = cx - (mx * Math.cos(t) - my * Math.sin(t)), fy = cy - (mx * Math.sin(t) + my * Math.cos(t)), h = o.hdg * Geo.r, P = 'var(--p)', G = function (inn) { return '<g transform="translate(' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ') rotate(' + o.in_ + ') scale(' + m + ' 1)">' + inn + '</g>'; }, ar = function (x, y, up) { return '<path d="M' + (x - 11) + ' ' + (y + (up ? 9 : -9)) + ' L' + x + ' ' + (y + (up ? -9 : 9)) + ' L' + (x + 11) + ' ' + (y + (up ? 9 : -9)) + '" fill="none" stroke="var(--on)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'; };
+        var e = { Direct: '', Teardrop: '<path d="M0 0 L' + (L * Math.tan(30 * Geo.r)).toFixed(0) + ' ' + L + ' A 64 64 0 0 1 0 ' + (L + 8) + '" fill="none" stroke="var(--warn)" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round"/>', Parallel: '<path d="M0 0 L-26 40 L-26 ' + (L - 20) + ' A 60 60 0 0 0 70 ' + (L - 10) + ' L0 70" fill="none" stroke="var(--warn)" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round" stroke-linejoin="round"/>' }[o.e], ax = fx - Math.sin(h) * 190, ay = fy + Math.cos(h) * 190, tx = function (x, y, s, c, a) { return '<text x="' + x.toFixed(0) + '" y="' + y.toFixed(0) + '" font-size="24" font-weight="700" text-anchor="' + (a || 'middle') + '" fill="' + (c || 'var(--on)') + '">' + s + '</text>'; }, lx = fx + Math.sin(t) * 40, ly = fy - Math.cos(t) * 40 + 8;
+        return '<svg viewBox="0 0 800 540" style="width:100%;height:100%;font-family:SkySlate,Inter,sans-serif">' + '<path d="M' + ax.toFixed(1) + ' ' + ay.toFixed(1) + ' L' + fx.toFixed(1) + ' ' + fy.toFixed(1) + '" stroke="' + P + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 15"/><g transform="translate(' + ax.toFixed(1) + ' ' + ay.toFixed(1) + ') rotate(' + o.hdg.toFixed(0) + ') scale(2.6) translate(-12 -12)"><path d="' + PLANE + '" fill="' + P + '"/></g>' + G('<path d="M0 ' + L + ' L0 0 A ' + r + ' ' + r + ' 0 0 1 ' + w + ' 0 L' + w + ' ' + L + ' A ' + r + ' ' + r + ' 0 0 1 0 ' + L + '" fill="none" stroke="var(--on)" stroke-width="7"/>' + e + ar(0, L / 2, true) + ar(w, L / 2, false)) + '<circle cx="' + fx.toFixed(1) + '" cy="' + fy.toFixed(1) + '" r="12" fill="var(--warn)" stroke="var(--c1)" stroke-width="4"/>' + tx(lx, ly, esc(o.name === 'the fix' ? 'Fix' : o.name), 'var(--warn)', Math.sin(t) > 0.35 ? 'start' : Math.sin(t) < -0.35 ? 'end' : 'middle') + '<g transform="translate(752 60)"><path d="M0 26 V-14 M-10 -3 L0 -15 L10 -3" stroke="var(--ov)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' + tx(0, -22, 'N', 'var(--ov)') + '</g></svg>';
+    },
+    num: function (t, v, lo, hi, cb) { this.cb = function (x) { if (x === '') { cb(undefined); } else if (isFinite(+x) && +x >= lo && +x <= hi) { cb(+x); } else { toast('Use a number from ' + lo + ' to ' + hi, 'warning'); return; } hideDlg(); SKY.apps.hold.tick(); }; showDlg('<h2>' + t + '</h2><input class="fld" id="hd-v" data-num="1" style="margin-top:12px" placeholder="' + (v === '' ? 'Automatic' : v) + '"><p class="k" style="margin-top:10px">Leave it empty to let the tablet choose.</p><div class="row" style="justify-content:flex-end;margin-top:22px"><span style="margin-right:12px">' + btn('Cancel', 'dlgclose', { c: 'out' }) + '</span>' + btn('Set', 'ok', { c: 'pri' }) + '</div>'); },
+    act: {
+        ok: function () { this.cb($('hd-v').value.trim()); }, reset: function () { this.s = null; this.tick(); }, turn: function (a) { this.st().turn = a; this.tick(); },
+        fix: function () { var s = this.st(), t = this, p = Plan.p, l = p ? p.fx.filter(function (f) { return f.k === 'fix'; }) : [], n = Plan.now; if (n && n.fly) { l = p.fx.slice(n.leg + 1).filter(function (f) { return f.k === 'fix'; }); } if (!l.length) { toast('Load a SimBrief plan to choose a fix, or just set the inbound course', 'info'); return; } pick('Hold where?', l.map(function (f) { return [f.id, f.id + (f.n && f.n !== f.id ? '   ' + f.n : '')]; }), s.fix || '', function (v) { t.s = { turn: s.turn, fix: v }; t.tick(); }); },
+        crs: function () { var s = this.st(); this.num('Inbound course, magnetic', s.crs === undefined ? '' : s.crs, 1, 360, function (v) { if (v === undefined) { delete s.crs; } else { s.crs = v; } }); },
+        alt: function () { var s = this.st(); this.num('Altitude in feet', s.alt === undefined ? '' : s.alt, 1000, 45000, function (v) { if (v === undefined) { delete s.alt; } else { s.alt = v; } }); },
+        hdg: function () { var s = this.st(); this.num('Heading when you reach the fix', s.hdg === undefined ? '' : s.hdg, 1, 360, function (v) { if (v === undefined) { delete s.hdg; } else { s.hdg = v; } }); }
+    }
+});

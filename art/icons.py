@@ -25,6 +25,7 @@ I['documents']=B('#5ab8ff','#1573e6'),'<path d="M92 168a28 28 0 0128-28h84a28 28
 g=''.join(f'<rect x="232" y="88" width="48" height="74" rx="14" transform="rotate({k*45} 256 256)"/>' for k in range(8))
 I['settings']=B('#aab4c0','#67727f'),f'<g filter="url(#s)" fill="#fff">{g}<path fill-rule="evenodd" d="M256 134a122 122 0 110 244 122 122 0 010-244zm0 66a56 56 0 100 112 56 56 0 000-112z"/></g>'
 I['ready']=B('#4fdc8b','#0fa256'),'<g filter="url(#s)"><path d="M256 84l138 48v112c0 92-56 150-138 184-82-34-138-92-138-184V132z" fill="#fff"/></g><path d="M192 254l46 48 84-98" fill="none" stroke="#14aa5b" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>'
+I['hold']=B('#a48bff','#6a3be0'),'<g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" filter="url(#s)"><path d="M176 348V196a80 80 0 01160 0v120a80 80 0 01-64 78" stroke-width="36"/><path d="M122 302l54 54 54-54" stroke-width="36"/></g>'
 def svg(k): d,b=I[k]; return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>{D}{d}</defs><rect width="512" height="512" fill="url(#bg)"/>{b}</svg>'
 if __name__=='__main__':
     with sync_playwright() as p:

@@ -35,12 +35,13 @@ Object.assign(DC6Efb.prototype, {
 
     /* ----- the cover: shown when the tablet comes on, and from the front page's corner ----- */
     lock(on, boot) {
+        this.next = 0;
         const s = this.el("xSplash"); this.locked = !!on; s.style.display = on || boot ? "block" : "none"; s.className = this.dark ? "night" : ""; this.el("xBar").style.display = boot ? "block" : "none"; const h = this.el("xCover"); h.textContent = ""; this.coverAt = 0;
         if (on) { s.setAttribute("data-act", "unlock"); } else { s.removeAttribute("data-act"); } this.cover();
     },
     cover() {
         if (!this.locked && !this.boot || Date.now() - (this.coverAt || 0) < 2000) { return; } this.coverAt = Date.now(); const h = this.el("xCover"), z = this.sim("E:LOCAL TIME", "seconds"), two = (n) => ("0" + Math.floor(n)).slice(-2), nx = this.nextStep(), d = this.dep(), a = this.arr(); h.textContent = "";
-        dc6Add(h, dc6El("c-time", isFinite(z) ? two(z / 3600) + ":" + two(z % 3600 / 60) : ""), dc6El("c-trip", d && a ? d + " to " + a : this.cargoPlane() ? "DC-6A" : "DC-6B"), dc6El("c-next", this.locked ? nx ? "Next: " + nx[0].charAt(0).toLowerCase() + nx[0].slice(1) : "" : "SkySlate EFB for PMDG"), dc6El("c-tap", this.locked ? "Tap to open" : ""));
+        dc6Add(h, dc6El("c-time", isFinite(z) ? two(z / 3600) + ":" + two(z % 3600 / 60) : ""), dc6El("c-trip", d && a ? d + " to " + a : this.cargoPlane() ? "DC-6A" : "DC-6B"), dc6El("c-next", this.locked ? nx ? "Next: " + nx[0].charAt(0).toLowerCase() + nx[0].slice(1) : "" : "SkySlate EFB"), dc6El("c-tap", this.locked ? "Tap to open" : ""));
     },
 
     /* ----- front page ----- */

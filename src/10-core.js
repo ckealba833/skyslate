@@ -1,7 +1,7 @@
-/* SkySlate EFB for PMDG, the 737 and 777 tablet - by Ridgeback.
+/* SkySlate EFB, the 737 and 777 tablet - by Ridgeback.
  * Adds apps to PMDG's own tablet at run time. Contains no PMDG code.
  * LIDO chart access and georeferencing adapted from EFB+ by tomwhoca (MIT License). */
-var SKY = { v: '2.1.0', apps: {}, order: [], S: 1, gs: {} };
+var SKY = { v: '2.2.0', apps: {}, order: [], S: 1, gs: {} };
 var CFG = window.SKYSLATE_CONFIG || { family: '777', base: '/Pages/VCockpit/Instruments/SkySlate777' };
 var USER = window.SKYSLATE_USER || { wallpapers: [], checklists: [], liveries: {} };
 SKY.cfg = CFG;
@@ -141,7 +141,7 @@ var Plan = {
         var no = misfit(o); if (no) { dialog('Wrong aircraft', no); return; }
         var np; try { np = this.build(o); } catch (e) { log('plan failed', e && e.stack || e); toast('This SimBrief plan could not be read.', 'warning'); return; }
         var same = this.p && this.p.key === np.key; this.ofp = o; this.p = np;
-        if (!same) { this.log = {}; this.leg = 0; Store.set('log', {}); Store.set('leg', 0); Store.set('notes', {}); this.warned = {}; }
+        if (!same) { this.log = {}; this.leg = 0; Store.set('log', {}); Store.set('leg', 0); Store.set('notes', {}); Store.set('tr', []); this.warned = {}; }
         Store.setBig('plan', np);
         if (np.xml) { var r = Store.get('recent', []).filter(function (x) { return x.xml !== np.xml; }); r.unshift({ xml: np.xml, t: np.dep.icao + ' to ' + np.arr.icao, no: np.no, gen: np.gen }); Store.set('recent', r.slice(0, 8)); }
         this.progress(); emit('plan'); toast(np.dep.icao + ' to ' + np.arr.icao + ' loaded', 'check_circle');
@@ -175,15 +175,26 @@ var Plan = {
         var z = d.zulu, pt = mix('t'), pf = mix('f'), self = this, fly = !d.ground && this.log[0], base = fly ? z - pt : (p.off !== null ? p.off % 86400 : z), tod = null;
         for (i = 1; i < fx.length; i++) { if (fx[i].k === 'tod') { tod = fx[i]; } }
         if (!tod) { tod = { d: p.dist - ((p.fl || 35000) - p.arr.elev) / 318 - 8 }; tod.t = null; for (i = 1; i < fx.length; i++) { if (fx[i].d >= tod.d) { a = fx[i - 1]; b = fx[i]; tod.t = a.t + (b.t - a.t) * (tod.d - a.d) / Math.max(.1, b.d - a.d); break; } } }
-        var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : 0, res = (p.fuel.alt || 0) + (p.fuel.res || 0), land = fx[fx.length - 1].f + dF;
+        var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : 0, res = (p.fuel.alt || 0) + (p.fuel.res || 0), K = fly ? this.trend(pf) : 1, land = fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[fx.length - 1].f) * K : fx[fx.length - 1].f + dF;
         this.now = {
-            leg: best.i, f: best.f, off: best.off, d: best.d, togo: Math.max(0, p.dist - best.d), next: fb, nextD: Math.max(0, fb.d - best.d), nextT: Math.max(0, fb.t - pt), fly: !!fly, dF: dF, land: land, res: res, margin: land - res, planLand: fx[fx.length - 1].f, pf: pf,
+            leg: best.i, f: best.f, off: best.off, d: best.d, togo: Math.max(0, p.dist - best.d), next: fb, nextD: Math.max(0, fb.d - best.d), nextT: Math.max(0, fb.t - pt), fly: !!fly, dF: dF, k: K, land: land, res: res, margin: land - res, planLand: fx[fx.length - 1].f, pf: pf,
             eta: base + fx[fx.length - 1].t, tod: tod, todD: tod.d - best.d, todT: tod.t - pt, late: fly && p.off !== null ? wrap(base - p.off % 86400) : 0,
-            etaAt: function (j) { return base + fx[j].t; }, efob: function (j) { return fx[j].f + dF; }
+            etaAt: function (j) { return base + fx[j].t; }, efob: function (j) { return fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[j].f) * K : fx[j].f + dF; }
         };
-        /* how the aircraft sits against a 3 degree path */
-        var td = this.now.togo; this.now.path = (d.alt || 0) - Math.min(p.fl || 60000, p.arr.elev + td * 318); this.now.need = td > 1 && d.gs > 60 ? -((d.alt || 0) - p.arr.elev - 50) / (td / d.gs * 60) : 0;
+        /* the descent, with the wind on the way down */
+        var N = this.now, td = N.togo, D = Desc.get(p, d, fly, tod), a0 = d.alt || 0, to = td > 24 ? td - 12 : 0;
+        N.todD = td - D.tod; N.wind = D.tail; N.shift = D.tod - D.still; if (fly) { N.todT = N.todD / Math.max(d.gs, 200) * 3600; }
+        N.path = a0 - Math.min(D.top, Desc.alt(td)); N.need = td > 1 && d.gs > 60 ? Math.min(0, (Desc.alt(to) - a0) / ((td - to) / d.gs * 60)) : 0;
         return this.now;
+    },
+    /* how fast fuel really goes down against the plan, over about the last sixth of the trip. 1.03 = 3% more */
+    trend: function (pf) {
+        var p = this.p, d = Sim.d, l0 = this.log[0], L = Store.get('tr', []), trip = p.fuel.trip || 0; if (!l0 || l0.f === null || l0.f === undefined || d.fuel === null || pf === null || !(trip > 0)) { return 1; }
+        var u = l0.f - d.fuel, q = p.fx[0].f - pf, z = L[L.length - 1], ref = [0, 0], i;
+        if (z && u < z[1] - trip * 0.02) { L = []; Store.set('tr', L); l0.f = d.fuel + q; Store.set('log', this.log); return 1; } // fuel was added in the air
+        if (!z || q > z[0] + trip * 0.015) { L = L.concat([[Math.round(q), Math.round(u)]]).slice(-80); Store.set('tr', L); }
+        for (i = 0; i < L.length && L[i][0] <= q - trip * 0.16; i++) { ref = L[i]; }
+        var dq = q - ref[0]; return dq < trip * 0.06 ? 1 : 1 + (clamp((u - ref[1]) / dq, 0.75, 1.35) - 1) * Math.min(1, dq / (trip * 0.15));
     },
     rec: function (i, t, f) { this.log[i] = { t: Math.round(t), f: f }; Store.set('log', this.log); },
     tick: function () {
@@ -194,11 +205,37 @@ var Plan = {
         if (n.fly && n.leg > this.leg && n.off < 60) { if (Store.get('auto', true)) { for (i = this.leg + 1; i <= n.leg; i++) { if (!this.log[i]) { this.rec(i, d.zulu, d.fuel); } } } this.leg = n.leg; Store.set('leg', this.leg); emit('log'); }
         if (n.fly) {
             this.once('tod', n.todT > 0 && n.todT < 600, 'Top of descent in 10 minutes', 'flight_land');
-            this.once('res', n.margin < 0, 'Fuel at landing is below your reserves', 'warning');
-            this.once('low', n.margin >= 0 && n.dF < -0.05 * (p.fuel.trip || 1e9), 'You are burning more than planned', 'local_gas_station');
+            this.once('res', n.margin < 0, 'At this rate you land ' + U.wt(-n.margin) + ' below your reserves', 'warning');
+            this.once('low', n.margin >= 0 && (n.dF < -0.05 * (p.fuel.trip || 1e9) || n.k > 1.06), 'You are burning more fuel than planned', 'local_gas_station');
+            this.once('cold', Home.w && Home.w.t <= 0 && n.todT < 1800, 'It is ' + U.temp(Home.w && Home.w.t) + ' at ' + p.arr.icao + '. Check your approach altitudes in Airports', 'ac_unit');
         }
     },
     once: function (k, c, m, i) { if (c && !this.warned[k]) { this.warned[k] = 1; notify(m, i); } }
+};
+/* An idle descent gives about 318 ft for each mile through the air. A tailwind stretches it over the ground, a headwind shortens it.
+   The table holds the altitude every two miles out from the runway. */
+var Desc = {
+    t: 0, k: '', T: [], r: null,
+    /* wind along the track at an altitude: from the aircraft now, the plan's points on the way down, and the airport's report */
+    winds: function (p, d, fly, tod) {
+        var o = [], add = function (h, dir, s) { if (h !== null && dir !== null && dir !== undefined && s !== null && s !== undefined && isFinite(h)) { o.push([h, s * Math.sin(dir * Geo.r), s * Math.cos(dir * Geo.r)]); } }, w = Home.w, top = fly && d.alt > 3000 ? d.alt : 1e9;
+        p.fx.forEach(function (f) { if (f.d >= tod.d - 1 && f.ws && f.alt < top - 1500) { add(f.alt, f.wd, f.ws); } }); if (fly && d.alt > 3000) { add(d.alt, d.wdir, d.wspd); } if (w && w.spd !== undefined && w.dir !== null) { add(p.arr.elev, w.dir, w.spd); } return o.sort(function (a, b) { return a[0] - b[0]; });
+    },
+    at: function (W, h) { var n = W.length, i; if (!n) { return [0, 0]; } if (h <= W[0][0]) { return [W[0][1], W[0][2]]; } for (i = 1; i < n; i++) { if (h <= W[i][0]) { var k = (h - W[i - 1][0]) / Math.max(1, W[i][0] - W[i - 1][0]); return [W[i - 1][1] + (W[i][1] - W[i - 1][1]) * k, W[i - 1][2] + (W[i][2] - W[i - 1][2]) * k]; } } return [W[n - 1][1], W[n - 1][2]]; },
+    run: function (p, W, top) {
+        var h = p.arr.elev + 50, T = [h], D = 0, i = p.fx.length - 1, sum = 0, n = 0, f = p.fx, tr = null, ti = -1;
+        while (D < 400 && h < 60000) {
+            var g = 318; if (W && D >= 8) { while (i > 1 && f[i - 1].d > p.dist - D) { i--; } if (ti !== i) { ti = i; tr = Geo.brg(f[i - 1].lat, f[i - 1].lon, f[i].lat, f[i].lon) * Geo.r; } var w = this.at(W, h), tail = -(w[0] * Math.sin(tr) + w[1] * Math.cos(tr)), tas = h < 10000 ? 250 * (1 + h * 0.000016) : Math.min(460, 290 * (1 + h * 0.000017)); g = 318 * tas / Math.max(120, tas + tail); if (h < top) { sum += tail; n++; } }
+            h += g * 2; D += 2; T.push(h);
+        }
+        return { T: T, tail: n ? sum / n : 0 };
+    },
+    out: function (T, h) { for (var i = 1; i < T.length; i++) { if (T[i] >= h) { return 2 * (i - 1) + 2 * (h - T[i - 1]) / (T[i] - T[i - 1]); } } return 2 * (T.length - 1); },
+    alt: function (D) { var T = this.T, i = Math.floor(clamp(D, 0, 1e4) / 2); return i >= T.length - 1 ? T[T.length - 1] : T[i] + (T[i + 1] - T[i]) * (D / 2 - i); },
+    get: function (p, d, fly, tod) {
+        var lvl = fly && Math.abs(d.vs) < 400 && d.alt > (p.fl || 35000) * 0.6, k = p.key + fly; if (this.r && this.k === k && Date.now() - this.t < 5000) { return this.r; } this.t = Date.now(); var top = lvl ? d.alt : this.k === k && this.r && fly ? this.r.top : p.fl || 35000; this.k = k;
+        var a = this.run(p, this.winds(p, d, fly, tod), top), s = this.run(p, null, top); this.T = a.T; return this.r = { top: top, tod: this.out(a.T, top), still: this.out(s.T, top), tail: a.tail };
+    }
 };
 function wrap(s) { s = ((s % 86400) + 86400) % 86400; return s > 43200 ? s - 86400 : s; }
 

@@ -1,7 +1,7 @@
 # Runs the DC-6 tablet on a made-up aircraft: python3 dc6.py [folder for pictures]
 import sys,os,json,re
 from playwright.sync_api import sync_playwright
-H=os.path.dirname(os.path.abspath(__file__));D=os.environ.get('DC6',H+'/../mgr/assets/dc6');O=(sys.argv[1] if len(sys.argv)>1 else '/tmp/dc6')+'/';os.makedirs(O,exist_ok=True)
+H=os.path.dirname(os.path.abspath(__file__));D=os.environ.get('DC6',H+'/../tablets/dc6');O=(sys.argv[1] if len(sys.argv)>1 else '/tmp/dc6')+'/';os.makedirs(O,exist_ok=True)
 SHIM=r'''
 window.S={'L:DC6Variant':0,'L:TabletOnOff':1,'L:TabletPower':0,'L:DC6EFB_LINK':1,'L:TabletMode':4,'L:GPSandRadioOptions':2,'L:TabletSensor':0.8,'SIM ON GROUND':1,'E:ZULU TIME':27660,'E:LOCAL TIME':56460,'E:TIME OF DAY':1,'E:ABSOLUTE TIME':63900000000,'E:SIMULATION RATE':1,
 'PLANE LATITUDE':14.509,'PLANE LONGITUDE':121.02,'PLANE HEADING DEGREES TRUE':61,'GROUND VELOCITY':0,'MAGVAR':-1,'EMPTY WEIGHT':57730,'MAX GROSS WEIGHT':102800,'PAYLOAD STATION COUNT':12,'FUEL WEIGHT PER GALLON':6,'PRESSURE ALTITUDE':75,'INDICATED ALTITUDE':75,'GROUND ALTITUDE':75,'AMBIENT TEMPERATURE':29,'SEA LEVEL PRESSURE':1010,'GEAR HANDLE POSITION':1,'GEAR TOTAL PCT EXTENDED':100,'BRAKE PARKING INDICATOR':1,'L:WheelChocks':1,'L:CockpitLighting':1};
@@ -29,9 +29,13 @@ def boot(p,store=None,setup=''):
         if u=='http://t.local/':return r.fulfill(body=doc,content_type='text/html')
         if 'metar.vatsim' in u:
             i=u.split('/')[-1];return r.fulfill(body=METAR.get(i,''),headers={'access-control-allow-origin':'*'})
+        if u.endswith('/link.js'):return r.fulfill(body='window.SKYSLATE_LINK={ports:[47831,47832],key:"k"}',content_type='text/javascript')
         if 'SkySlateDC6' in u:
             f=D+u.split('SkySlateDC6')[1]
             if os.path.exists(f):return r.fulfill(path=f)
+        if 'vatsim-data' in u:return r.fulfill(body=json.dumps({'controllers':[{'callsign':'RPLL_TWR','frequency':'118.100','facility':4},{'callsign':'RPLL_GND','frequency':'121.800','facility':3}],'atis':[{'callsign':'RPLL_ATIS','text_atis':['MANILA ATIS K','RUNWAY 06 IN USE']}]}),headers={'access-control-allow-origin':'*'})
+        if '127.0.0.1:4783' in u:
+            pg.back=json.loads(r.request.post_data);return r.fulfill(body='{}',headers={'access-control-allow-origin':'*'}) if ':47832' in u else r.abort()
         er.append('missing '+u);r.abort()
     pg.route('**/*',route);pg.goto('http://t.local/');return b,pg,er
 

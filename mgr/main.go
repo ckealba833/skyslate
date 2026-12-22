@@ -27,17 +27,18 @@ var lastSeen = time.Now()
 
 func main() {
 	if e := setup(); e != nil {
-		alert("SkySlate could not create its folder in Documents.\n\n" + e.Error())
+		alert(appName + " could not create its folder in Documents.\n\n" + e.Error())
 		return
 	}
 	exe := exePath()
+	backupKey() // made once, before anything else can touch the settings
 	go cleanOld(exe)
-	if buildID != "dev" && !loadSettings().NoUpdate {
-		go updateApp(exe)
-	}
+	go check(exe, !loadSettings().NoUpdate)
+	go func() { _ = backupApp() }()
+	go listenBackup()
 	l, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
-		alert("SkySlate could not start.\n\n" + e.Error())
+		alert(appName + " could not start.\n\n" + e.Error())
 		return
 	}
 	b := make([]byte, 16)
@@ -162,7 +163,7 @@ func state() map[string]any {
 	for _, d := range documents() {
 		docs = append(docs, map[string]any{"name": d.Name, "pages": d.Pages, "id": d.ID})
 	}
-	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate}
+	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate, "backups": backups(), "backupDir": backupDir(), "backupApp": isFile(filepath.Join(backupDir(), "App settings.json"))}
 	if packages() != "" {
 		s["community"], s["roots"], s["dir"] = community(), managerRoots(), loadSettings().Dir
 		fs := []Family{}
@@ -203,15 +204,22 @@ func api(a string, q map[string]string) (any, error) {
 	case "update":
 		return getUp(), nil
 	case "check":
-		if buildID == "dev" {
-			return nil, errors.New("This copy was not built by GitHub, so it does not update itself")
-		}
-		go updateApp(exePath())
+		go check(exePath(), true)
 		return nil, nil
 	case "auto":
 		s := loadSettings()
 		s.NoUpdate = q["on"] != "1"
 		return nil, saveSettings(s)
+	case "backup":
+		return nil, backupApp()
+	case "restore":
+		if e := needClosed(); e != nil {
+			return nil, e
+		}
+		livCache = nil
+		return restore(q["file"])
+	case "restoreapp":
+		return nil, restoreApp()
 	case "restart":
 		return nil, restart(exePath())
 	case "path":
@@ -222,7 +230,7 @@ func api(a string, q map[string]string) (any, error) {
 			return nil, e
 		}
 		livCache = nil
-		return install(fam)
+		return install(fam, q["update"] == "1")
 	case "home":
 		if e := needClosed(); e != nil {
 			return nil, e
@@ -252,7 +260,7 @@ func api(a string, q map[string]string) (any, error) {
 		n := 0
 		for _, f := range families {
 			if family(f).Apply { // a tablet with an update waiting gets these files with the update
-				x, e := install(f)
+				x, e := install(f, false)
 				if e != nil {
 					return nil, fmt.Errorf("PMDG %s: %w", label(f), e)
 				}
@@ -368,9 +376,12 @@ func api(a string, q map[string]string) (any, error) {
 		}
 		return nil, errors.New("That document is no longer there")
 	case "open":
-		p := map[string]string{"air": airDir(), "cust": custDir(), "list": listDir(), "docs": docDir(), "data": dataDir()}[q["what"]]
+		p := map[string]string{"air": airDir(), "cust": custDir(), "list": listDir(), "docs": docDir(), "data": dataDir(), "backup": backupDir()}[q["what"]]
 		if p == "" {
 			return nil, errors.New("Unknown folder")
+		}
+		if q["what"] == "backup" {
+			_ = os.MkdirAll(p, 0o755)
 		}
 		openFolder(p)
 		return nil, nil

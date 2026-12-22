@@ -150,3 +150,5 @@
 .c-tap{position:absolute;left:0;right:0;bottom:70px;text-align:center;font-size:44px;line-height:60px;font-weight:800;color:#fff}
 #xBar{position:absolute;left:104px;right:104px;bottom:92px;height:12px;border-radius:6px;background:rgba(255,255,255,.35)}
 #xBoot{height:12px;width:0;border-radius:6px;background:#fff}
+
+.x-root.eco *{animation:none!important;transition:none!important}

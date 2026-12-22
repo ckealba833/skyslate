@@ -19,7 +19,7 @@ var Look = {
             : { bg: '#101418', c1: '#1C2024', c2: '#272A2F', c3: '#363A40', on: '#E3E5EA', ov: '#C2C7CF', line: '#42474E', p: hsl(h, 92, 80), op: hsl(h, 95, 16), pc: hsl(h, 72, 26), opc: hsl(h, 95, 91), sc: hsl(h, 20, 29), osc: hsl(h, 60, 91), warn: '#FFC66B', wc: '#5C4200', owc: '#FFDEA8', good: '#8BD8A5', bad: '#FFB4AB' };
         this.v = v; Object.keys(v).forEach(function (k) { r.style.setProperty('--' + k, v[k]); });
         var im = $('sky-wall'), key = w.u || w.c; if (im.getAttribute('data-k') !== key) { im.setAttribute('data-k', key); im.style.backgroundColor = w.c || '#0F2C49'; im.innerHTML = w.u ? '<img src="' + esc(w.u) + '">' : ''; fit(im); }
-        $('sky-dim').style.opacity = Store.get('wpDim', true) ? 0.3 : 0; r.className = (d ? 'day' : 'night') + (r.className.indexOf(' pmdg') >= 0 ? ' pmdg' : ''); this.was = d; if (SKY.cur && $('sky-pill')) { $('sky-pill').className = d ? 'lt' : ''; }
+        $('sky-dim').style.opacity = Store.get('wpDim', true) ? 0.3 : 0; r.className = (d ? 'day' : 'night') + (r.className.indexOf(' pmdg') >= 0 ? ' pmdg' : ''); if (Store.get('eco', false)) { r.classList.add('eco'); } else { r.classList.remove('eco'); } this.was = d; if (SKY.cur && $('sky-pill')) { $('sky-pill').className = d ? 'lt' : ''; }
     }
 };
 /* object-fit is not dependable in the sim's browser, so cover is done by hand */
@@ -110,7 +110,7 @@ function fire(e, n) { var v; try { v = new Event(n, { bubbles: true }); } catch 
 var ACT = {
     loadplan: function () { Plan.fetch(); SKY.redraw(); }, toggle: function (a) { a = a.split('|'); Store.set(a[0], !Store.get(a[0], a[1] === '1')); Look.apply(); SKY.redraw(); }, dlgclose: hideDlg, picked: function (a) { var c = SKY.pick; hideDlg(); if (c) { c(a); } }, key: function (a) { KB.key(a); },
     homedone: function () { Home.done(); }, qclear: function () { notes = []; SKY.quick(true); }, qlock: function () { SKY.quick(false); Lock.show(); },
-    qtheme: function () { Store.set('theme', Look.day() ? 'night' : 'day'); Look.apply(); SKY.quick(true); if (SKY.cur) { SKY.redraw(); } }, qrestart: function () { location.reload(); },
+    qtheme: function () { Store.set('theme', Look.day() ? 'night' : 'day'); Look.apply(); SKY.quick(true); if (SKY.cur) { SKY.redraw(); } }, qrestart: function () { location.reload(); }, qeco: function () { Store.set('eco', !Store.get('eco', false)); Look.apply(); SKY.quick(true); },
     cruise: function (k) { var c = SKY.gs.autocruise || {}, d = {}; if (k === 'rate') { d.increment_sr = 'yes'; } else if (k === 'reset') { d.reset = 'yes'; } else { d[k] = c[k] === 1 ? 0 : 1; c[k] = d[k]; } plane({ data: d, message_tag: 'auto_cruise' }); SKY.query(); SKY.quick(true); },
     next: function (a) { Flow.go(a); }, skip: function (a) { Flow.skip(a); }, unlock: function () { Lock.hide(); }, setup: function (a) { Setup.go(a); }, unit: function (a) { a = a.split(':'); setUnit(a[0], a[1]); SKY.redraw(); }, turn: function () { Flow.turn(); }
 };
