@@ -6,14 +6,14 @@ var tries = 0, wait = setInterval(function () {
 }, 200);
 function start() {
     var W = $('FullScreen').clientWidth || window.innerWidth, Ht = $('FullScreen').clientHeight || window.innerHeight; SKY.S = Math.max(0.4, Math.min(W / 1440, Ht / 1080)); log('v' + SKY.v, CFG.family, side(), W + 'x' + Ht);
-    Keep.back(); Sim.read(); shell(); Plan.resume(); Look.apply();
+    Sim.read(); shell(); Plan.resume(); Look.apply();
     /* PMDG's own message box would open behind us, so show its text in ours */
     safe(function () { PMDGAlert.show = function () { var h = $('alert_card_heading'), m = $('alert_card_message'); if (h && /No Navigraph navigation data/i.test(h.textContent)) { return; } dialog(h ? h.textContent : 'Message', m ? m.innerHTML : ''); }; });
     var S = bus().getSubscriber();
     S.on('current_app').handle(function (a) { if (a === 'homescreen') { if (SKY.cur || $('sky').classList.contains('pmdg') || $('sky-home').style.display === 'none') { SKY.home(); } } else if (('' + a).indexOf('sky_') === 0) { if (SKY.cur !== a.substr(4)) { SKY.open(a.substr(4), true); } } else { SKY.leave(); $('sky').classList.add('pmdg'); $('sky-bar').className = 'in'; $('sky-pill').style.display = 'block'; $('sky-pill').className = ''; } });
     S.on('simbrief_data').handle(function (o) { if (o && Plan.ofp !== o) { Plan.load(o); } }); S.on('fmc_route').handle(function (m) { SKY.fmc = m && m.data; if (SKY.cur === 'briefing' && SKY.apps.briefing.tab === 'fmc') { SKY.redraw(); } }); S.on('fs_actions_state').handle(function (m) { var o = safe(function () { return JSON.parse(m); }); if (o) { SKY.gs = o; if (SKY.cur && ['ground', 'ready'].indexOf(SKY.cur) >= 0) { SKY.apps[SKY.cur].tick(); } } }); S.on('get_message').handle(function (m) { var o = safe(function () { return JSON.parse(m); }); if (o) { SKY.apps.performance.got(o); } });
     on('plan', function () { Home.wi = null; if (!SKY.cur) { Home.draw(); } else if (['flight', 'log', 'briefing', 'etops', 'charts', 'airports', 'ready', 'ground'].indexOf(SKY.cur) >= 0) { SKY.redraw(); } });
-    SKY.home(); Lock.show(); SKY.query(); setInterval(function () { Land.fast(); }, 100); setInterval(beat, 1000); beat(); var hb = 0; setInterval(function () { if (!SKY.cur || rest.v || (Store.get('eco', false) && ++hb % 6)) { return; } var m = SKY.apps[SKY.cur].m; if (m && m.follow) { Sim.pos(); m.tick(); } else if (SKY.cur === 'charts') { Sim.pos(); SKY.apps.charts.tick(); } }, 500); setInterval(function () { Keep.send(); }, 60000); setTimeout(function () { Keep.send(); }, 15000); window.SkySlate = SKY; SKY.Home = Home; SKY.Flow = Flow; SKY.Keep = Keep; log('ready');
+    SKY.home(); Lock.show(); SKY.query(); setInterval(function () { Land.fast(); }, 100); setInterval(beat, 1000); beat(); var hb = 0; setInterval(function () { if (!SKY.cur || rest.v || (Store.get('eco', false) && ++hb % 6)) { return; } var m = SKY.apps[SKY.cur].m; if (m && m.follow) { Sim.pos(); m.tick(); } else if (SKY.cur === 'charts') { Sim.pos(); SKY.apps.charts.tick(); } }, 500); window.SkySlate = SKY; SKY.Home = Home; SKY.Flow = Flow; log('ready');
 }
 function beat() {
     if (!$('sky')) { SKY.cur = null; Object.keys(SKY.apps).forEach(function (k) { SKY.apps[k].made = false; }); shell(); Look.apply(); SKY.home(); Lock.show(); return; }

@@ -21,7 +21,7 @@ import (
 	"unicode/utf16"
 )
 
-const version = "4.0.0"
+const version = "4.1.0"
 const appName = "SkySlate EFB"
 
 /* every aircraft SkySlate can go on, in the order they are shown */
@@ -56,7 +56,6 @@ type Settings struct {
 	Liveries map[string]string `json:"liveries"`
 	NoUpdate bool              `json:"noUpdate"`
 	Dir      string            `json:"installDir"` // "" = Community
-	Key      string            `json:"backupKey"`
 }
 
 /* ---------- places ---------- */
@@ -77,7 +76,7 @@ func listDir() string { return filepath.Join(dataDir(), "Checklists") }
 func docDir() string  { return filepath.Join(dataDir(), "Documents") }
 
 const wallHelp = "Airline folder: name each picture with the airline's ICAO code, like PAL.jpg or PAL.png.\r\nIt shows by itself on aircraft with that airline's livery.\r\n\r\nPAL_RETRO.jpg: a picture for one special livery. Choose that livery in the SkySlate manager, Liveries.\r\n\r\nCustom folder: any picture. Choose it on the tablet in Settings, Wallpaper.\r\n\r\nAfter adding pictures, open the SkySlate manager and click Apply, then start MSFS.\r\n"
-const listHelp = "AIRCRAFT: 777\r\nNAME: My checklist\r\n# Lines that start with # are ignored. AIRCRAFT can be 737, 777, 737-800, 777-300ER or ALL.\r\n\r\n[Before start]\r\nParking brake | Set | @brake\r\nBeacon | ON | @beacon\r\nDoors | Closed\r\n\r\n[After landing]\r\nFlaps | UP | @flaps_up\r\n\r\n# The part after the second line ticks the item by itself. You can leave it out.\r\n# Available: @brake @brake_off @beacon @beacon_off @strobe @landing_lights @landing_lights_off @taxi_light\r\n# @flaps @flaps_up @gear_down @gear_up @engines @engines_off @spoilers_armed @seatbelts @trim @fuel\r\n"
+const listHelp = "AIRCRAFT: 777\r\nNAME: My checklist\r\n# Lines that start with # are ignored. AIRCRAFT can be 737, 777, 737-800, 777-300ER or ALL.\r\n\r\n[Before start]\r\nParking brake | Set | @brake\r\nBeacon | ON | @beacon\r\nDoors | Closed\r\n\r\n[After landing]\r\nFlaps | UP | @flaps_up\r\n\r\n# For non-normal checklists, add a line TYPE: NON-NORMAL below NAME. They get their own page on the tablet.\r\n# There, a line without | is a heading, such as: If the light stays on. Start a warning with !\r\n# The part after the second line ticks the item by itself. You can leave it out.\r\n# Available: @brake @brake_off @beacon @beacon_off @strobe @landing_lights @landing_lights_off @taxi_light\r\n# @flaps @flaps_up @gear_down @gear_up @engines @engines_off @spoilers_armed @seatbelts @trim @fuel\r\n"
 
 func setup() error {
 	for _, d := range []string{airDir(), custDir(), listDir(), docDir()} {
@@ -339,13 +338,12 @@ func checklists() (o []List) {
 	return
 }
 
-/* the user's own files. The DC-6 has none, only the backup link */
+/* the user's own files. The DC-6 has none */
 func userStamp(fam string) string {
-	var b bytes.Buffer
-	fmt.Fprintln(&b, linkStamp(fam))
 	if fam == "dc6" {
-		return hash(b.Bytes())
+		return ""
 	}
+	var b bytes.Buffer
 	ws, _ := walls()
 	for _, w := range ws {
 		if s, e := os.Stat(w.src); e == nil {
@@ -592,13 +590,6 @@ func livMap() map[string]string {
 }
 
 /* ---------- install ---------- */
-func readMarker(fam string) *Marker {
-	d, _ := locate(fam)
-	if d == "" {
-		return nil
-	}
-	return markerAt(d, fam)
-}
 func filetime(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 }
 
 /* everything the package holds, built in memory first so a problem never leaves half an install */
@@ -689,8 +680,7 @@ func build(fam, ver string) (map[string][]byte, []string, error) {
 	j := func(v any) string { b, _ := json.Marshal(v); return ascii(string(b)) }
 	js := "window.SKYSLATE_CONFIG=" + j(map[string]string{"family": fam, "base": "/Pages/VCockpit/Instruments/SkySlate" + fam}) +
 		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(pl["checklist.txt"])}}) +
-		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) +
-		";\nwindow.SKYSLATE_LINK=" + j(link(fam)) + ";\n"
+		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n"
 	files[base+"skyslate.js"] = append([]byte(js), pl["core.js"]...)
 	return finish(fam, files, &mk), notes, nil
 }
@@ -824,11 +814,10 @@ func family(fam string) Family {
 			return f
 		}
 	}
-	/* files the user changed can go on without updating the tablet, as long as its own version is still here */
-	f.Apply = m.User != userStamp(fam) && (kept(fam, m.Version) || t.Version == m.Version)
-	f.Status = "ok"
 	if t.Version != "" && compare(m.Version, t.Version) < 0 {
-		f.Status = "new"
+		f.Status = "new" // files the user changed go on with the update
+		return f
 	}
+	f.Status, f.Apply = "ok", m.User != userStamp(fam)
 	return f
 }

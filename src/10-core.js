@@ -1,7 +1,7 @@
 /* SkySlate EFB, the 737 and 777 tablet - by Ridgeback.
  * Adds apps to PMDG's own tablet at run time. Contains no PMDG code.
  * LIDO chart access and georeferencing adapted from EFB+ by tomwhoca (MIT License). */
-var SKY = { v: '2.2.0', apps: {}, order: [], S: 1, gs: {} };
+var SKY = { v: '__VERSION__', apps: {}, order: [], S: 1, gs: {} };
 var CFG = window.SKYSLATE_CONFIG || { family: '777', base: '/Pages/VCockpit/Instruments/SkySlate777' };
 var USER = window.SKYSLATE_USER || { wallpapers: [], checklists: [], liveries: {} };
 SKY.cfg = CFG;

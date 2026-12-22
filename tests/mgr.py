@@ -1,7 +1,7 @@
 import subprocess,os,json,urllib.request,io,re,hashlib,time
 from PIL import Image
 from playwright.sync_api import sync_playwright
-env=dict(os.environ,SKYSLATE_DATA='/tmp/sd',SKYSLATE_PRINT='1',SKYSLATE_TABLETS='/tmp/gh',SKYSLATE_BACKUP='/tmp/skybackup',APPDATA='/none',LOCALAPPDATA='/none')
+env=dict(os.environ,SKYSLATE_DATA='/tmp/sd',SKYSLATE_PRINT='1',SKYSLATE_TABLETS='/tmp/gh',APPDATA='/none',LOCALAPPDATA='/none')
 P=subprocess.Popen(['/tmp/ssm'],env=env,stdout=subprocess.PIPE,text=True); url=P.stdout.readline().strip(); base,t=url.split('/?t=')
 def api(a,**q):
     r=urllib.request.Request(base+'/api/'+a,json.dumps(q).encode(),{'X-SkySlate':t}); return json.load(urllib.request.urlopen(r))

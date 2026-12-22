@@ -5,7 +5,7 @@ for d in(L+'/Aircraft',R+'/Other add-ons',R+'/r/MSFS Addon Manager'):os.makedirs
 json.dump({'library_roots':[L]},open(R+'/r/MSFS Addon Manager/config.json','w'))
 for f in('skyslate-777','skyslate-737'):
     p=C+f; os.path.islink(p) and os.remove(p); shutil.rmtree(p,1)
-os.makedirs(R+'/sd');env=dict(os.environ,SKYSLATE_DATA=R+'/sd',SKYSLATE_PRINT='1',SKYSLATE_TABLETS='/tmp/gh',SKYSLATE_BACKUP='/tmp/skybackup',APPDATA=R+'/r',LOCALAPPDATA='/none',SKYSLATE_BROWSE=R+'/Other add-ons')
+os.makedirs(R+'/sd');env=dict(os.environ,SKYSLATE_DATA=R+'/sd',SKYSLATE_PRINT='1',SKYSLATE_TABLETS='/tmp/gh',APPDATA=R+'/r',LOCALAPPDATA='/none',SKYSLATE_BROWSE=R+'/Other add-ons')
 P=subprocess.Popen(['/tmp/ssm'],env=env,stdout=subprocess.PIPE,text=True);url=P.stdout.readline().strip()
 def ok(x,c):print('PASS' if c else 'FAIL',x)
 try:

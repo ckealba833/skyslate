@@ -1,12 +1,11 @@
-# Fuel trend, descent with wind, diversion plan, holding, cold weather, battery saver, rest and backup: python3 air.py 777
+# Fuel trend, descent with wind, diversion plan, holding, cold weather, battery saver and rest: python3 air.py 777
 import sys,json
 from run import *
 import run
 R=[];out=f'n{FAM}'
 def ok(n,c,x=''): R.append(bool(c)); print('PASS' if c else 'FAIL',n,x)
 with sync_playwright() as p:
-    b,pg=boot(p); pg.set_default_timeout(3000); got=[]
-    pg.route('http://127.0.0.1:4783*/**',lambda r:(got.append(json.loads(r.request.post_data)),r.fulfill(body='{}',headers={'Access-Control-Allow-Origin':'*'})) if '47832' in r.request.url else r.abort())
+    b,pg=boot(p); pg.set_default_timeout(3000)
     w=pg.wait_for_timeout; J=pg.evaluate; w(5500); J(open(T+'patch.js').read()); sh=lambda n:pg.screenshot(path=f'{out}_{n}.png'); txt=lambda s:J("s=>{const e=document.querySelector(s);return e?e.textContent:''}",s)
     J("[['weight_unit','kg'],['pressure_unit','hpa'],['length_unit','m'],['simbrief_id','x']].forEach(k=>Settings.updateSetting(k[0],k[1]))")
     pg.mouse.click(W/2,H/2); w(500)
@@ -45,9 +44,6 @@ with sync_playwright() as p:
     # rest
     tap('flight'); J("(()=>{window.D=0;const m=SkySlate.apps.flight.m,o=m.over;m.over=function(){D++;return o.call(this)};SkySlate.apps.flight.m.follow=true})()"); w(3000); a=J("D"); J("window.SO=ScreenManager.isScreenOn;ScreenManager.isScreenOn=()=>false;0"); w(1500); J("D=0"); w(3000); ok('map rests when the screen is off',a>4 and J("D")==0,(a,J("D"))); J("ScreenManager.isScreenOn=SO;0"); w(1500); pg.mouse.click(W/2,H/2); w(1500); J("D=0"); w(2000); ok('and wakes up',J("D")>2 and J("SkySlate.apps.flight.m.on"))
     pg.mouse.click(W/2,12); w(300); pg.locator('#sky-quick').get_by_text('Battery saver').click(); w(300); sh('eco'); J("SkySlate.quick(false);D=0"); w(6000); ok('battery saver is slower',0<J("D")<=5 and J("document.getElementById('sky').classList.contains('eco')"),J("D"))
-    # backup
-    J("window.SKYSLATE_LINK={ports:[47831,47832],key:'abc',family:'%s'}"%FAM); 
-    J("SkySlate.Keep.send()"); w(1200); ok('backup sent',len(got)==1 and got[0]['key']=='abc' and got[0]['data']['pmdg']['simbrief_id']=='x' and 'hoppie' not in json.dumps(got[0])); print(list(got[0]['data']) if got else '')
-    J("SkySlate.Keep.send()"); w(600); ok('not twice',len(got)==1)
-    J("(()=>{SKYSLATE_LINK.restore={id:'r1',data:{theme:'day',book:[{day:[2026,1,2],out:100,a:'RPLL',to:'VHHH',fpm:120,off:200,on:300,inn:400,gt:{}}]}};SkySlate.Keep.back()})()"); w(300); tap('logbook'); ok('restored','120' in txt('#app-logbook')); J("SkySlate.Keep.back()")
+    # non-normal lists appear once there is one
+    tap('checklists'); ok('no empty page','Non-normal' not in txt('#app-checklists')); J("SKYSLATE_CHECKLISTS.push({name:'x',text:'AIRCRAFT: %s\\nNAME: My non-normals\\nTYPE: NON-NORMAL\\n[Test light on]\\nSwitch | OFF\\nIf the light stays on\\n! Do not reset it\\nLand | Soon'})"%FAM); tap('checklists'); pg.locator('#app-checklists').get_by_text('Non-normal',exact=True).click(); w(400); pg.locator('#ck-b [data-act=tick]').first.click(); w(300); sh('nn'); t=txt('#app-checklists'); ok('non-normal page','If the light stays on' in t and '1/2' in t and 'Before start' not in t); pg.locator('#app-checklists').get_by_text('Normal',exact=True).click(); w(300); ok('normal lists unchanged','Before start' in txt('#app-checklists') and '1/2' not in txt('#app-checklists'))
     bad=[l for l in pg.log if ('PAGEERR' in l and 'innerText' not in l and 'PMDGTablet' not in l) or ('[SkySlate]' in l and re.search('app |action|beat|event|failed',l))]; ok('no SkySlate errors',not bad); print(bad[:6]); print(sum(R),'of',len(R)); b.close()

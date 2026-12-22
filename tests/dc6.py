@@ -29,13 +29,10 @@ def boot(p,store=None,setup=''):
         if u=='http://t.local/':return r.fulfill(body=doc,content_type='text/html')
         if 'metar.vatsim' in u:
             i=u.split('/')[-1];return r.fulfill(body=METAR.get(i,''),headers={'access-control-allow-origin':'*'})
-        if u.endswith('/link.js'):return r.fulfill(body='window.SKYSLATE_LINK={ports:[47831,47832],key:"k"}',content_type='text/javascript')
         if 'SkySlateDC6' in u:
             f=D+u.split('SkySlateDC6')[1]
             if os.path.exists(f):return r.fulfill(path=f)
         if 'vatsim-data' in u:return r.fulfill(body=json.dumps({'controllers':[{'callsign':'RPLL_TWR','frequency':'118.100','facility':4},{'callsign':'RPLL_GND','frequency':'121.800','facility':3}],'atis':[{'callsign':'RPLL_ATIS','text_atis':['MANILA ATIS K','RUNWAY 06 IN USE']}]}),headers={'access-control-allow-origin':'*'})
-        if '127.0.0.1:4783' in u:
-            pg.back=json.loads(r.request.post_data);return r.fulfill(body='{}',headers={'access-control-allow-origin':'*'}) if ':47832' in u else r.abort()
         er.append('missing '+u);r.abort()
     pg.route('**/*',route);pg.goto('http://t.local/');return b,pg,er
 
@@ -53,7 +50,7 @@ def main():
             tap('tab:lists')
             for i in range(11):
                 if J(f"!(T.ck.done['0.{i}']>0)"):tap(f'tick:{i}')
-            ok('list completes','List complete' in txt());home()
+            ok('list completes','List complete' in txt());tap('tab:nn');tap('nn:open,engfire');tap('nn:tick,0');tap('nn:back');tap('nn:open,tofail');tap('nn:open,feather');tap('nn:back');ok('non-normal lists',J("T.nn.id==='tofail'&&T.nn.done.engfire[0]"));home()
             tap('tab:maps');w(400);tap('pen:red');pg.mouse.move(700,700);pg.mouse.down();[pg.mouse.move(700+i*10,700+i*4) for i in range(30)];pg.mouse.up();w(200);a=J("document.querySelector('#xInk path').getAttribute('d')");tap('pen:red');tap('mzoom:in');w(300);ok('map marks move with the map',J("document.querySelector('#xInk path').getAttribute('d')")!=a);tap('tab:charts');home()
             tap('tab:note');tap('note:squawk');key('4521');ok('notes','4521' in txt());home();tap('tab:ground');tap('ramp:chocks');w(300);ok('chocks command',J("SENT.length>5"));tap('tab:upkeep');s('upkeep');home();tap('tab:eng');tap('tab:engines');s('engines');home()
             # fly

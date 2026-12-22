@@ -4,7 +4,7 @@
  * The LIDO chart access (DC6Charts, dc6Lcc, dc6Georef) is adapted from
  * "EFB+ for PMDG 737 & 777" by tomwhoca, MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.1.0";
+const DC6_VERSION = "1.2.0";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -480,7 +480,7 @@ const DC6_GROUPS = {
     perf: [["pto", "Takeoff", (t) => t.ground()], ["power", "Power settings"]],
     fly: [["fuelf", "Fuel in flight", (t) => !t.ground()], ["descent", "Descent"], ["power", "Power settings"], ["nlog", "Navigation log"]],
     land: [["pld", "Landing"], ["descent", "Descent"]],
-    lists: [["checks", "Checklists"]],
+    lists: [["checks", "Normal"], ["nn", "Non-normal"]],
     maps: [["map", "Map"], ["charts", "Charts"]],
     wx: [["weather", "Weather"], ["atc", "Controllers"]],
     note: [["notes", "Notes"]],
@@ -489,7 +489,7 @@ const DC6_GROUPS = {
     book: [["log", "Flight log"]]
 };
 const DC6_LIVE = { home: 1, ramp: 1, load: 1, engineer: 1, upkeep: 1, engines: 1, options: 1, pto: 1, pld: 1, power: 1, checks: 1, weather: 1, route: 1, notes: 1, fuelf: 1, descent: 1, log: 1, nlog: 1, atc: 1, health: 1 };
-const DC6_PAGES = { home: "pIndex", ramp: "pRamp", load: "pLoad", engineer: "pEngineer", upkeep: "pUpkeep", engines: "pEngines", options: "pOptions", summary: "pFlight", route: "pRoute", ofp: "pFlight", map: "pFlight", charts: "drawCharts", weather: "pWeather", pto: "pPerf", pld: "pPerf", power: "pPower", checks: "pChecks", notes: "pNotes", fuelf: "pFuelF", descent: "pDescent", log: "pLog", nlog: "pNlog", atc: "pAtc", health: "pHealth" };
+const DC6_PAGES = { home: "pIndex", ramp: "pRamp", load: "pLoad", engineer: "pEngineer", upkeep: "pUpkeep", engines: "pEngines", options: "pOptions", summary: "pFlight", route: "pRoute", ofp: "pFlight", map: "pFlight", charts: "drawCharts", weather: "pWeather", pto: "pPerf", pld: "pPerf", power: "pPower", checks: "pChecks", notes: "pNotes", fuelf: "pFuelF", descent: "pDescent", log: "pLog", nlog: "pNlog", atc: "pAtc", health: "pHealth", nn: "pNn" };
 
 class DC6Efb extends BaseInstrument {
     get templateID() { return "DC6EFB_APP"; }
@@ -501,7 +501,7 @@ class DC6Efb extends BaseInstrument {
         this.fl = {}; this.extra = []; DC6Online.changed = () => { this.next = 0; }; this.eco = DC6Store.get("ECO") === "ON"; this.net = DC6Store.get("NET") === "IVAO" ? "IVAO" : "VATSIM";
         DC6Files.done = (n) => { if (n === "airports") { Object.keys(DC6Data.rw).forEach((i) => { if (!DC6Data.rw[i].list.length) { delete DC6Data.rw[i]; } }); this.hereAt = 0; } else { this.vrTried = ""; } this.next = 0; if (this.tab === "map" && !this.kb) { this.mapFor = ""; this.render(); } };
         DC6Data.changed = () => { this.next = 0; if (this.tab === "map" && !this.kb && this.mapFor !== this.dep() + this.arr()) { this.render(); } };
-        this.ck = { phase: 0, done: {} };
+        this.ck = { phase: 0, done: {} }; this.nn = { id: "", back: [], done: {} };
         this.pf = { side: "to", pick: false, to: { slush: false }, ld: { mode: "f50" } };
         this.units = DC6Store.get("UNITS") === "kg" ? "kg" : "lb";
         this.sbId = DC6Store.get("SIMBRIEF");
@@ -643,7 +643,7 @@ class DC6Efb extends BaseInstrument {
         else if (k === "slow") { this.slowAct(a); }
         else if (k === "theme") { this.theme = a; this.save("THEME", a); this.themeCheck(); }
         else if (k === "logclear") { const o = this.logs; this.logs = []; DC6Store.set("LOG", "[]"); this.toast("Flight log cleared.", 10000, () => { this.logs = o; DC6Store.set("LOG", JSON.stringify(o)); }); }
-        else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes]; this.strokes = {}; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.mapFor = ""; }); }
+        else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.mapFor = ""; }); }
         else if (k === "ofpz") { const z = this.ofpZ = a === "fit" ? 1 : Math.max(0.6, Math.min(3, (this.ofpZ || 1) * (a === "in" ? 1.2 : 1 / 1.2))), n = this.el("xScroll"), t = this.el("xOfp"); if (t) { const f = n.scrollTop / Math.max(1, n.scrollHeight), x = n.scrollLeft / Math.max(1, n.scrollWidth); this.ofpSize(t, z); n.scrollTop = f * n.scrollHeight; n.scrollLeft = x * n.scrollWidth; this.scrollPos.ofp = n.scrollTop; this.scrollPos.ofpX = n.scrollLeft; this.paintInk(); } return; }
         else if (k === "night") { c.night = !c.night; this.showPage(c.page); }
         else if (k === "key") { this.key(a); return; }
@@ -675,6 +675,7 @@ class DC6Efb extends BaseInstrument {
         else if (k === "rate") { this.simRate(Number(a)); }
         else if (k === "full") { c.full = !c.full; this.html = ""; this.render(); this.fitChart(); return; }
         else if (k === "wx") { this.weatherAct(a); }
+        else if (k === "nn") { this.nnAct(a); }
         else if (k === "net") { this.netAct(a); }
         else if (k === "nl") { this.nlAct(a); }
         else if (k === "eco") { this.eco = !this.eco; this.save("ECO", this.eco ? "ON" : "OFF"); this.rootClass(); }
@@ -1305,7 +1306,7 @@ class DC6Efb extends BaseInstrument {
         const mag = this.sim("MAGVAR", "degrees") || 0, dir = live ? this.sim("AMBIENT WIND DIRECTION", "degrees") : m.dir, kt = live ? this.sim("AMBIENT WIND VELOCITY", "knots") : m.kt;
         /* A variable wind counts as no headwind. */
         const along = (h) => !isFinite(kt) ? NaN : kt < 0.5 || !isFinite(dir) ? 0 : kt * Math.cos((dir - h) * Math.PI / 180), norm = (x) => { const t = String(x || "").toUpperCase().match(/^(\d{1,2})([LRC]?)$/); return t ? ("0" + t[1]).slice(-2) + t[2] : ""; }, find = (x) => q.list.filter((r) => r.id === norm(x))[0];
-        q.along = along; q.gust = live ? NaN : m.gst; q.vrb = kt >= 0.5 && !isFinite(dir);
+        q.along = along; q.vrb = kt >= 0.5 && !isFinite(dir);
         /* Crosswind, from the right when positive. Gusts count in full. */
         const across = (h, v) => !isFinite(v) || !isFinite(dir) ? NaN : v * Math.sin((dir - h) * Math.PI / 180); q.across = (h) => { const a = across(h, kt), b = across(h, m.gst); return !live && Math.abs(b) > Math.abs(a) ? b : kt < 0.5 ? 0 : a; };
         const max = q.list.reduce((a, r) => Math.max(a, r.len), 0), best = q.list.filter((r) => r.len >= max * 0.7).sort((a, b) => Math.round(along(b.hdg) || 0) - Math.round(along(a.hdg) || 0) || b.len - a.len)[0], sb = mine ? norm(dc6Str(mine.plan_rwy)) : "";
@@ -2383,7 +2384,7 @@ class DC6Efb extends BaseInstrument {
     Update() {
         super.Update();
         if (!this.ch) { return; }
-        this.saveAgain(); if (Date.now() - (this.openAt = this.openAt || Date.now()) > 4000) { this.putBack(); this.backUp(); }
+        this.saveAgain();
         if (Date.now() - (this.restAt || 0) > 2000 && !(this.restN > 15)) { this.restAt = Date.now(); this.restN = (this.restN || 0) + 1; this.restore(); }
         this.wcTick();
         /* Start-up screen. PMDG's own timer needs about ten seconds and sits in its hidden Ramp page, so finish the start-up here. */
@@ -2417,6 +2418,146 @@ class DC6Efb extends BaseInstrument {
         else if (this.tab === "map") { this.paintMap(); }
     }
 }
+
+/* ---------- non-normal checklists: short steps based on Section VI of the DC-6 operation manual ----------
+ * A row is [item, action]. "?" starts a branch, "!" is a warning, "-" a note, ">" opens another list, and "=" repeats another list's rows. */
+const DC6_NN = [
+    ["Fire and smoke", [
+        ["engfire", "Engine fire in flight", "The engine's fire handle and both CO2 handles light up.", [
+            ["Propeller master control", "Manual"], ["Propeller, failed engine", "Feather"], ["Mixture, failed engine", "Idle cut-off"], ["Lit fire handle", "Pull fully out"],
+            ["!", "Everything above comes first, before the rest."],
+            ["Crew oxygen masks", "On, 100%"], ["One CO2 handle", "Pull fully out"],
+            ["Cowl flaps", "Open until the fire is out"], ["Gear and flaps", "Check"], ["Fuel booster pump", "Off"], ["Generator", "Off"], ["Ignition", "Off"], ["Fuel selector", "Off"], ["Crossfeed", "Off"], ["Carburetor heat", "Cold"],
+            ["?", "The fire is still burning, or comes back"], ["!", "Use the second CO2 only when the first has clearly not worked."], ["Same fire handle", "Pull fully out again"], ["Other CO2 handle", "Pull fully out"],
+            ["?", "Then"], ["Landing", "As soon as practicable"], ["!", "Never restart this engine. Leave gear and flaps up until the last possible moment before landing."]]],
+        ["startfire", "Fire during engine start", "Fuel burns in the intake while starting.", [
+            ["Engine", "Keep it turning"], ["-", "Keep turning until the burning fuel is drawn in or the fire is out."]]],
+        ["prelim", "Smoke or fire, first steps", "Any smoke or fire in the cabin, cockpit or holds. Do these before you fight the fire.", [
+            ["Crew oxygen masks", "On, 100%"], ["All combustion heaters", "Off"], ["Cockpit temperature control", "Normal"], ["Windshield heat", "Off"], ["Cooling turbine", "Off"], ["Cabin temperature control", "Fully counterclockwise"], ["Fuel booster pumps", "Off"], ["Alcohol system", "Off"], ["Fuel crossfeed", "Off"], ["Hydraulic system", "Off, bypassed"], ["Passenger oxygen", "Off"],
+            ["?", "Then choose what you found"], [">", "underfire"], [">", "undersmoke"], [">", "heaterfire"], [">", "elec"], [">", "vent"], [">", "evac"]]],
+        ["underfire", "Fire below the floor", "A hold or compartment fire handle and both CO2 handles light up.", [
+            [">", "prelim", "Do the first steps before this"], ["=", "down"], ["Cabin superchargers", "Declutch"], ["Cabin pressure relief valve", "Fully open"], ["!", "If this valve stays closed, a dangerous amount of CO2 gets into the cockpit and cabin."],
+            ["Passengers", "Sit upright, first three rows move aft"], ["Lit fire handle", "Pull out"], ["One CO2 handle", "Pull out"], ["Compartment", "Inspect"], ["-", "CO2 vapor looks like smoke, so look carefully."],
+            ["!", "Don't use the second CO2 bank unless you can see that the fire is still burning. Both banks together can be dangerous to breathe."],
+            ["?", "The fire is not under control"], ["Landing", "As soon as possible"], ["?", "The fire is out"], ["Landing", "As soon as practicable"], ["Cabin superchargers", "Leave declutched"]]],
+        ["undersmoke", "Smoke warning below the floor", "Only the smoke light is on for a compartment.", [
+            [">", "prelim", "Do the first steps before this"], ["Smoke reset button", "Push"], ["-", "If the light stays off, it was probably a false warning. Look anyway."], ["Compartment", "Inspect through the floor viewer"], ["Compartments beside it", "Inspect if needed"],
+            ["?", "You see fire"], ["Viewer", "Remove, close and latch the cover"], [">", "underfire"], ["?", "You see no fire"], [">", "evac"]]],
+        ["heaterfire", "Cabin heater fire", "The cabin heater fire light is on.", [
+            ["-", "If the heater compartment fire handle and the CO2 handles are lit too, use the main CO2 system instead of the heater panel."],
+            [">", "prelim", "Do the first steps before this"], ["=", "down"], ["Cabin superchargers", "Declutch"], ["Cabin pressure relief valve", "Fully open"], ["!", "If this valve stays closed, a dangerous amount of CO2 gets into the cockpit and cabin."],
+            ["Cabin heater selector, under the cover", "Press"], ["Wait", "5 to 10 seconds"], ["CO2 discharge button", "Push"], ["Compartment", "Inspect"],
+            ["?", "It needs more CO2"], ["Heater compartment fire handle", "Pull fully out"], ["One CO2 handle", "Pull"], ["Compartment", "Inspect again"],
+            ["?", "The fire is not under control"], ["Landing", "As soon as possible"], ["?", "The fire is out"], ["Landing", "As soon as practicable"], ["Cabin heater", "Leave off"], ["Cabin superchargers", "Leave declutched"], ["-", "The airfoil heaters may be used again, but not with heater fuel crossfeed."]]],
+        ["airfoilfire", "Airfoil heater fire", "A wing or tail heater fire light is on.", [
+            ["Crew oxygen masks", "On if the main CO2 is used"], ["Airfoil and cabin heater masters", "Off, with the gang bar"], ["Heater selector by the light", "Press"], ["Wait", "5 to 10 seconds"], ["CO2 discharge button", "Push, hold about 2 seconds"], ["Tail compartment, for a tail fire", "Inspect"],
+            ["?", "It needs more CO2, from the main system"], ["CO2 cylinder selector", "Other bank"], ["CO2 discharge button", "Push again"], ["CO2 handle of each used bank", "Pull, to show it is empty"],
+            ["?", "The fire is not under control"], ["Landing", "As soon as possible"], ["?", "The fire is out"], ["Landing", "As soon as practicable"], ["Airfoil heaters", "Leave all off"], ["-", "The cabin heater may be used if needed, but not with heater fuel crossfeed."]]],
+        ["elec", "Electrical fire", "Smoke or fire that is clearly electrical.", [
+            [">", "prelim", "Do the first steps before this"],
+            ["?", "You know where it comes from"], ["Emergency instrument power and lights", "On"], ["Battery and generators", "Off"], ["Hand fire extinguisher", "Use"], ["!", "The gas from this extinguisher on hot surfaces is very poisonous. Don't breathe it."], ["Circuit breaker of the burned circuit", "Check it is out"], ["Power", "Restore"],
+            ["?", "You don't know where it comes from"], ["All circuit breakers", "Out"], ["Generators and field breakers", "Set, one at a time"], ["Battery", "On"], ["One inverter", "On"], ["Voltage regulator blower", "On"], ["Other circuit breakers", "Set, one at a time"], ["Circuit that smokes", "Leave off"]]],
+        ["vent", "Smoke from the air vents", "Smoke or vapor in the ventilation.", [
+            [">", "prelim", "Do the first steps before this"], ["-", "Those steps turn off the heaters and the cooling turbine. Go on only if the smoke continues."], ["=", "down"], ["Cabin superchargers", "Declutch"], ["Cabin pressure relief valve", "Fully open"], ["Compartments below the floor", "Inspect"], ["Landing", "As soon as practicable"]]],
+        ["evac", "Clear heavy smoke", "Thick smoke in the cabin or cockpit.", [
+            ["=", "down"], ["Cabin superchargers", "Declutch"], ["Cabin pressure relief valve", "Fully open"], ["Cockpit door", "Closed"], ["Side windows and clear view panels", "Closed"], ["-", "A clear view panel may be opened for a moment to help the pressure out."],
+            ["?", "Smoke is still thick, and the cabin has no pressure"], ["Door or hatch nearest the smoke", "Open to the detent"], ["!", "Be very careful. An outside door can jump open two or three feet in flight."]]]]],
+    ["Engines and propellers", [
+        ["tofail", "Engine failure on takeoff", "", [
+            ["?", "Below V1"], ["All throttles", "Closed"], ["Airplane", "Stop"],
+            ["?", "Above V1"], ["Gear, once safely airborne", "Up"], ["Propeller, failed engine", "Feather at once"], ["Cowl flaps, failed engine", "Closed"], ["Climb", "Straight ahead, takeoff power"], ["Flaps, at a safe altitude", "Up"], ["Power, other engines", "Reduce to rated (METO)"], [">", "feather", "Then finish securing the engine"]]],
+        ["feather", "Shut down an engine", "For a failed or damaged engine without fire.", [
+            ["-", "If engine 2 or 3 is the one to feather, first put the propeller synchronizer on the other inboard engine."],
+            ["Propeller master control", "Manual"], ["Propeller, failed engine", "Feather"], ["Mixture, failed engine", "Idle cut-off"], ["Fire handle, after it feathers", "Pull fully out"], ["!", "Everything above comes first, before the rest."],
+            ["Cowl flaps", "Closed"], ["Gear and flaps", "Check"], ["Fuel booster pump", "Off"], ["Generator", "Off"], ["Ignition", "Off"], ["Fuel selector", "Off"], ["Crossfeed", "Off"],
+            ["?", "It will not feather and keeps turning, with no fire"], ["Fire handle", "Push half way in, to the oil-on detent"], ["-", "This lets oil reach the engine so it doesn't seize. Fuel and hydraulic fluid stay shut off."]]],
+        ["unfeather", "Unfeather and restart", "Never after an engine fire.", [
+            ["Booster pump", "Low"], ["Generator", "On"], ["Ignition", "Both"], ["Cowl flaps", "As needed"], ["Fire handle", "Fully in"], ["Fuel selector and crossfeed", "As needed"], ["Airspeed", "135 kt or less"], ["Throttle", "Closed"],
+            ["Propeller governor", "Lowest RPM, light on"], ["Feathering button", "Pull 2 seconds at most, release"], ["!", "Never hold it longer than 2 seconds, or the propeller can go into reverse."], ["Wait", "10 seconds, watch it turn"], ["Governor", "Let it take over at low RPM"],
+            ["Mixture", "Auto rich"], ["Engine", "Warm up slowly"], ["Throttle and propeller", "Set"]]],
+        ["overspeed", "Propeller overspeed", "", [
+            ["All throttles", "Closed"], ["Airspeed", "Below 139 kt, quickly"], ["Mixture, that engine", "Idle cut-off"], ["Propeller, that engine", "Feather"], ["Speed, once the propeller stops", "As needed"],
+            ["?", "It keeps turning fast"], ["Passengers", "Move aft of the propellers"], ["Altitude", "Descend, it slows down lower"]]],
+        ["sync", "Propellers out of step", "", [
+            ["?", "One propeller is out of step"], ["Resynchronizing button", "Push"], ["Its propeller switch, if needed", "Bring it back in step"], ["Synchronizer, if it drifts again", "Other inboard engine, push button"], ["Synchronizer, if that fails", "Manual, set each one"],
+            ["?", "All engines hunt or surge"], ["Synchronizer", "Other inboard engine"], ["If it continues", "Manual"]]],
+        ["fuelpress", "Low fuel pressure", "Also when an engine stops for lack of fuel.", [
+            ["Fuel in that engine's tank", "Check"], ["Throttle", "Retard"], ["Booster pump for that tank", "Low"], ["?", "Crossfeed was in use"], ["Good engine on that side", "Its own tank"], ["!", "Don't use fuel from the failed side."],
+            ["?", "Pressure doesn't come back"], [">", "feather"],
+            ["?", "Pressure drops to zero with the light on, but the engine runs smoothly"], ["!", "A fuel line may be broken and spraying fuel. Shut the engine down at once."], [">", "feather"],
+            ["?", "Pressure reads wrong, but there is no light and fuel flow is normal"], ["-", "It is probably only the gauge."]]],
+        ["surge", "Engine surging", "Fuel pressure and flow swing up and down.", [
+            ["Booster pump", "Low"], ["-", "This clears vapor in the fuel line."], ["?", "It still surges"], ["Mixture", "Auto rich"], ["Carburetor heat", "On for a few minutes"], ["Carburetor temperature", "Back to normal"]]],
+        ["carbice", "Carburetor icing", "Manifold pressure and fuel flow drop for no reason.", [
+            ["Carburetor heat", "On for a short time"], ["-", "Manifold pressure drops more at first. A slow rise after that means ice is melting."], ["?", "It was ice"], ["Carburetor heat", "Leave on until clear of icing"], ["Manifold pressure and temperatures", "Watch closely"], ["Carburetor temperature, when clear", "Back to normal"], ["?", "Heat doesn't remove it"], ["Carburetor alcohol", "On until the engine runs well"]]],
+        ["deton", "Detonation or rough engine", "Hot cylinders, too much power, or a bad spark plug.", [
+            ["Manifold pressure", "Reduce"], ["RPM", "Increase"], ["Mixture", "Richer"], ["Cowl flaps", "Open as needed"], ["Carburetor air", "Below 15 C in high blower, 40 C in low"], ["!", "Don't add manifold pressure to win back lost power."]]],
+        ["oil", "Low oil pressure", "", [
+            ["Oil temperature and warning light", "Check"], ["?", "Temperature is normal and the light is off"], ["-", "It is probably only the gauge."], ["?", "The light is on, but temperature is normal"], ["!", "The oil line to the gauge may be broken and pumping oil into the nacelle, which can start a fire."], ["-", "Shutting the engine down removes the danger."], [">", "feather"], ["?", "Pressure falls and temperature rises"], ["-", "The engine may be about to fail."], [">", "feather"]]]]],
+    ["Gear, brakes and hydraulics", [
+        ["gearlock", "Gear will not lock", "Or will not come down.", [
+            ["?", "A main gear is down, but not locked"], ["Gear lever", "Neutral for a moment"], ["Auxiliary hydraulic pump", "On"], ["Gear lever", "Down"], ["-", "If it still isn't locked, land normally and get the nose wheel down quickly."],
+            ["?", "The gear will not release"], ["Gear lever", "Down"], ["Auxiliary hydraulic pump", "On, full pressure"], ["-", "The gear falls by its own weight without pressure. Pulling G will not free it."],
+            ["?", "The nose gear is down, but not locked"], ["Landing", "Hold the nose wheel off as long as possible"], ["Brakes", "Use little, use the whole runway"],
+            ["?", "One main gear will not come down"], ["Gear", "Up again"], [">", "belly"], ["?", "Only the nose gear stays up"], [">", "noseup"]]],
+        ["belly", "All gear up landing", "", [["Gear", "All up"], ["Flaps", "Full"], ["-", "If only one main gear fails to come down, retract the others and land this way."]]],
+        ["noseup", "Nose gear up landing", "", [
+            ["Passengers", "Move aft, balance about 33%"], ["-", "Two people from the middle to the rear move it about 1%. Past 35%, the tail can settle on the ground."], ["Seat belts", "Fastened"], ["Touchdown", "Normal, tail slightly low"], ["Elevator", "Hold the airplane level until it runs out"], ["Fuel selectors, while rolling", "Off"], ["Mixtures", "Idle cut-off"], ["Ignition", "Off"], ["Battery", "Off"], ["Brakes", "As little as possible"],
+            ["?", "It stops with the tail on the ground"], ["!", "Keep everyone in their seats until the ground crew supports the airplane."]]],
+        ["tire", "Flat tire", "", [
+            ["?", "Nose wheel"], ["Passengers", "Move aft, balance 33%"], ["Nose wheel", "Hold off as long as possible"], ["Brakes", "Use little"],
+            ["?", "Main gear"], ["Nose wheel", "Down quickly"], ["Direction", "Brake on the good side, steer with the nose wheel"], ["Control column", "Forward"], ["Outboard engine, flat side", "A little power if needed"], ["Taxi", "Slowly"]]],
+        ["shimmy", "Nose wheel shimmy", "", [["?", "On takeoff"], ["Nose wheel", "Lift off as soon as possible"], ["?", "On landing"], ["Speed", "Slow down gradually"], ["?", "You know about it before landing"], ["Nose wheel", "Hold off as long as possible"]]],
+        ["hyd", "Losing hydraulic fluid", "The quantity gauge is going down.", [
+            ["Gear lever", "Neutral"], ["Flap lever", "5 degrees"], ["Windshield wipers", "Off"], ["Brakes", "Off"], ["Bypass valve", "Closed, let pressure build"], ["-", "Too fast means a drop from 3,000 to 2,700 psi in under a minute."], ["Pressure drop", "Check"], ["Gear lever", "Up, check the drop"], ["Flap lever", "Up, check the drop"], ["Gear, below 168 kt", "Down, check the drop"], ["Brakes", "Hold on, check the drop"],
+            ["?", "The leak is in the gear-down line"], ["Gear lever", "Neutral at once"], ["Flaps, before landing", "Down first"], ["Gear lever", "Down after the flaps"],
+            ["?", "The main fluid is gone"], ["-", "Nose wheel steering will not work."], ["Auxiliary pump selector", "Brake system, forward"], ["Auxiliary pump, just before touchdown", "Hold on"], ["-", "There is enough for full flaps and normal braking."], [">", "airbrake", "No brake pressure"],
+            ["?", "Pressure or temperature is too high"], ["Bypass valve", "Open until you need hydraulics"]]],
+        ["airbrake", "Stop with the air brakes", "No hydraulic pressure for the brakes.", [["Nose wheel", "On the ground first"], ["Speed", "Let it roll and slow down"], ["Air brakes", "Slowly, on and off, then more"], ["!", "Don't apply them suddenly, or before the nose wheel is down."]]]]],
+    ["Flight and landing", [
+        ["descent", "Emergency descent", "", [["=", "down"]]],
+        ["ga4", "Go-around, four engines", "", [["Power", "Takeoff"], ["Airspeed", "Best climb"], ["Gear", "Up"], ["Flaps", "20 degrees"], ["Airspeed", "139 kt"], ["Then", "As a normal takeoff"]]],
+        ["ga3", "Go-around, three engines", "", [["Power", "Takeoff"], ["Airspeed", "Best climb"], ["Gear", "Up"], ["Flaps, at the same time", "20 degrees"], ["Airspeed", "139 kt"], ["!", "Stay above the minimum engine-out control speed."]]],
+        ["dump", "Dump fuel", "To get down to landing weight.", [
+            ["Attitude", "Level"], ["Airspeed", "191 kt or less"], ["Gear and flaps", "Up"], ["Fuel quantity", "Check"], ["Dump handles, under the floor plate", "Fully aft, note the time"], ["-", "Dumping everything takes about 6 to 7 minutes, and leaves fuel for about 45 minutes at 75% power."],
+            ["When done, dump handles", "Forward to drain"], ["Wait", "5 minutes"], ["Chutes, from the aft cabin", "Check no fuel runs out"], ["Dump handles", "Closed, fully forward"]]],
+        ["ditch", "Ditching", "", [
+            ["Cabin and airfoil heaters", "Off"], ["Cabin superchargers", "Declutch"], ["Cabin pressure relief valve", "Open"], ["Relief valve, when pressure is gone", "Closed"], ["Loose items", "Secured"], ["Doors and windows", "Closed and latched"], ["Life rafts", "Out, and secured"], ["Extra fuel", "Dump, then close and retract"], ["Passengers", "Belts on, heads down, braced"],
+            ["Gear", "Up"], ["Flaps", "Full"], ["-", "Ditch while you still have power."], ["Direction, calm sea", "Into the wind"], ["Direction, heavy sea", "Along the swells, on the back of one"], ["Approach", "Flat, power on, just above the stall"], ["Nose at touchdown", "5 to 10 degrees up"], ["!", "Never stall it in from a steep approach. Stay braced for a second, harder impact."],
+            ["?", "Both engines are out on one side"], ["Power", "Only the good inboard engine"], ["?", "Any engine is out"], ["Airspeed", "Well above the stall until the flare"], ["?", "After it stops"], ["Lights", "Leave on"], ["Everyone", "Out into the rafts"]]]]],
+    ["Electrical and autopilot", [
+        ["genout", "Generator shows no load", "One ammeter reads zero, the others are normal.", [
+            ["Its voltage", "Check, about 28"], ["Generator switch", "Off, watch the other ammeters"], ["?", "The other ammeters go up"], ["-", "Only the ammeter has failed."], ["Generator switch", "On, leave it on"],
+            ["?", "Its voltage is zero"], ["Field circuit breaker", "Reset once"], ["If it trips again", "Leave it out, generator off"], ["Reverse-current breaker, junction box", "Check"], ["If it shows orange", "Generator off, use three"]]],
+        ["genhigh", "Generator voltage too high", "One ammeter at full scale, others at zero, lights too bright.", [["Generator with the high reading", "Off"], ["Its field circuit breaker", "Out"], ["-", "It can't be repaired in flight."]]],
+        ["inv", "Inverter failure", "The inverter light is on.", [["Inverter", "Other one"], ["-", "With one generator out, use only one inverter for takeoff and landing."]]],
+        ["cb", "Circuit breaker out", "", [["Circuit breaker", "Reset once"], ["?", "It opens again"], ["Circuit", "Leave it off"], ["!", "Hold a breaker in only for a booster pump or feathering, and only if safety depends on it. It can start a fire."]]],
+        ["vreg", "Voltage regulator too hot", "The red light on the overhead panel is on.", [["Auxiliary blower", "On at once"], ["?", "The light stays on for a few minutes"], ["Regulator compartment door", "Open and look"], ["If there is little air", "Leave the door open"], ["-", "Don't adjust the regulators in flight."]]],
+        ["ap", "Autopilot problems", "", [
+            ["?", "It will not turn on"], ["Turn knob", "In the detent"], ["Servo levers", "Off, down"], ["AC voltage", "Check, use the other inverter if low"], ["AC power", "On for 2 minutes first"], ["Release buttons on the wheels", "Out, not stuck"], ["Autopilot breakers and fuse", "Check"],
+            ["?", "It turns itself off"], ["AC and DC power", "Check"], ["Turn knob, before engaging", "In the detent"], ["Autopilot breakers and fuse", "Check"],
+            ["?", "Altitude control will not stay on"], ["Servo levers and pilot switch", "On first"], ["-", "The pitch knob does nothing while altitude control is on."],
+            ["?", "It will not let go"], ["Servo levers", "Fully down, off"]]]]],
+    ["Cabin and heating", [
+        ["press", "Pressure control failure", "", [["Manual control door, supercharging panel", "Open, leave it open"], ["Cabin altitude buttons", "Press as needed"], ["-", "Closing the door goes back to automatic."], ["?", "The buttons don't work"], ["Cabin pressure relief valve", "Use it to control the pressure"]]],
+        ["diff", "Cabin pressure too high", "The difference is above 4.2 psi.", [["Manual control door", "Open"], ["Altitude increase button", "Push"], ["?", "It stays high"], ["Cabin pressure relief valve", "Open as needed"], ["Cabin pressure breakers", "Check set"]]],
+        ["super", "Cabin supercharger trouble", "", [
+            ["?", "Oil pressure drops suddenly below 35 psi"], ["Supercharger", "Declutch"], ["?", "Oil pressure drops slowly and it gets hot"], ["Cooling turbine", "Off"], ["If pressure doesn't rise", "Declutch"], ["?", "No airflow, pressure and temperature normal"], ["Supercharger", "Declutch"],
+            ["?", "Airflow jumps wildly"], ["Cooling turbine", "Off"], ["Engine RPM", "Up a lot, then back"], ["If it continues", "Declutch"], ["?", "Airflow swings regularly"], ["Cooling turbine", "Off"], ["-", "Declutch only if the oil is too hot or its pressure is low."], ["?", "Airflow stays high at lower RPM"], ["Cooling turbine", "Off"], ["?", "Airflow follows RPM and doesn't settle"], ["Supercharger", "Declutch"]]],
+        ["heathot", "Cabin heater too hot", "Above 150 C.", [["Cabin heater master", "Off"], ["-", "It should cool down at once."], ["?", "You want it back"], ["Heater fuel system", "Other system"], ["Cabin heater master", "On"], ["Windshield heat", "35 to 0 vinyl warming"], ["Heater temperature", "Watch"], ["?", "Only the cabin is too hot"], ["Temperature control", "Lower"], ["Cabin attendant's panel, if needed", "Decrease, wait 10 minutes"]]],
+        ["heatcold", "Cabin heater gives no heat", "", [
+            ["Cabin heater breakers", "Check set"], ["?", "Fuel pressure shows, but no heat"], ["Heater", "Off 30 seconds, then on"], ["Heater, if still cold", "Off 30 seconds, other ignition, on"], ["Heater, if still cold", "Off 30 seconds, other fuel system, on"],
+            ["?", "No fuel pressure and no heat"], ["Fuel in main tank 2", "Check"], ["Heater fuel system", "Other system"], ["If still cold", "Crossfeed"], ["If still cold, automatic bypass", "On"]]],
+        ["antihot", "Airfoil heater too hot", "", [["Airfoil heater master", "Off"], ["?", "You need it"], ["Its fuel system", "Other system"], ["Airfoil heater master", "On, watch the temperature"], ["?", "It gets too hot again"], ["Airfoil heater master", "Off"], ["De-icer switch, if you must have it", "On and off by hand"], ["-", "Limits: 150 C, 185 C or 210 C, depending on the thermostats fitted."]]],
+        ["anticold", "Airfoil heater gives no heat", "", [
+            ["?", "Temperature shows, but no fuel pressure"], ["-", "Only the gauge has failed. Do nothing."], ["?", "Fuel pressure shows, but no heat"], ["Heater", "Off 30 seconds, then on"], ["Heater, if still cold", "Off 30 seconds, other ignition, on"], ["Heater, if still cold", "Off 30 seconds, other fuel system, on"],
+            ["?", "One heater shows nothing"], ["Its fuel system", "Other system"], ["?", "All heaters show nothing"], ["Airfoil heater breakers", "Check set"], ["Inverter", "Check 26 volts"], ["Fuel in main tank 3", "Check"], ["Airfoil heater fuel system", "Crossfeed"], ["If still nothing", "Master off, fuel system normal"],
+            ["?", "One wing heater is bad"], ["Wing heater breaker", "Out, the tail stays on"], ["?", "The tail heater is bad"], ["Tail heater breaker", "Out, the wings stay on"]]],
+        ["windice", "Ice stays on the windshield", "After 10 to 15 minutes of anti-ice.", [["Passenger cold air outlets", "Close, 20 open at most"]]],
+        ["blower", "Heater ground blowers", "On the ground only.", [["Cabin blower", "Needs ground power, or engines 2 and 3 above 1,000 RPM"], ["Airfoil blowers", "Need engines 2 and 4 above 1,000 RPM"], ["Their generators", "On"], ["Ground blower breakers", "Check set"]]]]]
+];
+const DC6_NNDOWN = [["Throttles", "Closed"], ["Descend, gear and flaps up", "Never-exceed speed, 260 kt at most"], ["-", "If you can't, descend as fast as the gear and flap speed limits allow, at 135 kt or more. If you must stay level, keep maximum cruise speed."]];
+
 /* ---------- the paper tablet: cover, front page, forms, pens ---------- */
 const DC6_HI = "#ede36b", DC6_PENS = { black: "#212326", red: "#b32f35", blue: "#3b45b4", hi: "#e3d64a" };
 const DC6_ICONS = (() => {
@@ -2570,7 +2711,7 @@ Object.assign(DC6Efb.prototype, {
     pChecks(p) {
         this.autoTick(); const c = this.ck, ph = DC6_CHECKS[c.phase], isDone = (i) => c.done[c.phase + "." + i] > 0, done = (n) => DC6_CHECKS[n][1].filter((x, i) => c.done[n + "." + i] > 0).length, next = ph[1].findIndex((x, i) => !isDone(i));
         const hd = this.box("display:flex;align-items:center;height:96px"); hd.appendChild(this.box("flex:1 1 auto;font-size:56px;font-weight:800;letter-spacing:-1px;padding-left:58px", "", ph[0]));
-        [this.btn("Clear list", "untick:one"), this.btn(this.armed === "untick" ? "Press again" : "Clear all", "untick:all", this.armed === "untick" ? "rd" : "")].forEach((x) => { x.style.marginLeft = "14px"; hd.appendChild(x); }); p.appendChild(hd);
+        [this.btn("Clear list", "untick:one"), this.btn(this.armed === "untick" ? "Press again" : "Clear all", "untick:all", this.armed === "untick" ? "rd" : ""), this.btn("Non-normal", "tab:nn", "dk")].forEach((x) => { x.style.marginLeft = "14px"; hd.appendChild(x); }); p.appendChild(hd);
         const L = this.box("position:absolute;left:58px;top:118px;width:1240px;bottom:0"), R = this.box("position:absolute;left:1390px;right:30px;top:118px;bottom:0"); dc6Add(p, L, R);
         const H = Math.min(94, Math.floor(1100 / ph[1].length));
         ph[1].forEach((x, i) => {
@@ -2600,7 +2741,7 @@ Object.assign(DC6Efb.prototype, {
         this.pens(); this.paintInk(true);
     },
     /* Which sheet the marks are on, and how a point on the screen sits on it: a chart and the map carry their marks with them. */
-    inkKey() { const c = this.ch; return this.tab === "charts" ? "chart:" + (c.cur ? c.cur.guid + ":" + c.page : "") : this.tab === "checks" ? "checks:" + this.ck.phase : this.tab; },
+    inkKey() { const c = this.ch; return this.tab === "charts" ? "chart:" + (c.cur ? c.cur.guid + ":" + c.page : "") : this.tab === "checks" ? "checks:" + this.ck.phase : this.tab === "nn" ? "nn:" + this.nn.id : this.tab; },
     inkMap() {
         const box = (id) => { const n = this.el(id), r = n && n.getBoundingClientRect(), q = this.el("xRoot").getBoundingClientRect(), s = 2048 / (q.width || 2048); return r ? { x: (r.left - q.left) * s, y: (r.top - q.top) * s, w: r.width * s, h: r.height * s } : null; };
         if (this.tab === "charts" && this.ch.surf && this.ch.w) { const v = box("xView"), c = this.ch; if (v) { return { v: v, to: (x, y) => [(x - v.x - c.x) / c.zoom, (y - v.y - c.y) / c.zoom], at: (x, y) => [v.x + c.x + x * c.zoom, v.y + c.y + y * c.zoom], z: c.zoom }; } }
@@ -2643,8 +2784,8 @@ Object.assign(DC6Efb.prototype, {
         if (!l.length) { h.style.cssText = "display:" + (hide ? "none" : "block") + ";left:0;top:0;width:2048px;height:1502px"; }
     }
 });
-/* ---------- engine history, controllers, navigation log, backup ---------- */
-const DC6_KEYS = ["UNITS", "SIMBRIEF", "SMOKE", "THEME", "GRADUAL", "TYPING", "AUTOPAGE", "TEXT", "ECO", "NET", "LOG", "HEALTHA", "HEALTHB"];
+
+/* ---------- non-normal checklists, engine history, controllers, navigation log ---------- */
 /* Did a value change enough to be worth drawing the page again? */
 function dc6Same(n, a, b) {
     if (a === b) { return true; } if (typeof a !== "number" || typeof b !== "number") { return false; } if (isNaN(a) || isNaN(b)) { return isNaN(a) && isNaN(b); }
@@ -2671,6 +2812,34 @@ const DC6Online = {
     }
 };
 Object.assign(DC6Efb.prototype, {
+    /* ----- non-normal checklists ----- */
+    nnGet(id) { for (let i = 0; i < DC6_NN.length; i++) { const l = DC6_NN[i][1].filter((x) => x[0] === id)[0]; if (l) { return l; } } return null; },
+    nnAct(a) {
+        const n = this.nn, p = a.split(","); if (p[0] === "open") { n.back.push(n.id); n.id = p[1]; this.scrollPos["nn:" + p[1]] = 0; } else if (p[0] === "back") { n.id = n.back.pop() || ""; } else if (p[0] === "all") { n.id = ""; n.back = []; }
+        else if (p[0] === "clear") { const o = n.done[n.id]; if (o) { const id = n.id; delete n.done[id]; this.toast("List cleared.", 6000, () => { n.done[id] = o; }); } } else { const d = n.done[n.id] = n.done[n.id] || {}; d[p[1]] = !d[p[1]]; }
+    },
+    pNn(p) {
+        const n = this.nn, l = this.nnGet(n.id); if (!l) {
+            this.head(p); const cols = [[0, 3], [1, 2], [4, 5]]; cols.forEach((c, i) => {
+                const b = this.box("position:absolute;top:114px;width:596px;left:" + (i * 644) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
+            }); return;
+        }
+        this.head(p, [this.btn("Clear list", "nn:clear"), this.btn(n.back[n.back.length - 1] ? "Back" : "All lists", "nn:back", "dk")]);
+        p.appendChild(this.box("position:absolute;left:58px;right:0;top:108px;font-size:56px;line-height:70px;font-weight:800;letter-spacing:-1px;white-space:nowrap", "", l[1])); if (l[2]) { p.appendChild(this.box("position:absolute;left:58px;right:0;top:178px;font-size:35px;line-height:46px", "x-mut", l[2])); }
+        const a = this.box("left:58px;right:60px;bottom:112px;top:" + (l[2] ? 240 : 196) + "px", "x-scroll"), done = n.done[n.id] || {}, rows = []; a.id = "xScroll"; a.setAttribute("data-drag", "nn:" + n.id); p.appendChild(a); l[3].forEach((r) => { if (r[0] === "=") { rows.push.apply(rows, DC6_NNDOWN); } else { rows.push(r); } });
+        rows.forEach((r, i) => {
+            const k = r[0];
+            if (k === "?") { a.appendChild(this.box("font-size:40px;line-height:52px;font-weight:800;padding:26px 0 12px;border-bottom:4px solid #212326", "", r[1])); return; }
+            if (k === "!") { a.appendChild(this.box("margin:14px 0;padding:14px 26px;border-left:10px solid #b32f35;font-size:37px;line-height:48px;font-weight:700;color:#b32f35", "", r[1])); return; }
+            if (k === "-") { a.appendChild(this.box("padding:14px 36px 14px 88px;font-size:34px;line-height:45px;border-bottom:2px solid #a9abaa;color:#55585c", "", r[1])); return; }
+            if (k === ">") { const x = this.nnGet(r[1]), b = this.box("display:flex;align-items:center;min-height:84px;padding:0 16px 0 88px;border-bottom:2px solid #a9abaa;font-size:37px", "", null, "nn:open," + r[1]); dc6Add(b, this.box("flex:1 1 auto", "", r[2] || "Go to"), this.box("font-weight:800;color:#3b45b4", "", x[1])); a.appendChild(b); return; }
+            const on = !!done[i], b = this.box("position:relative;display:flex;align-items:center;min-height:84px;padding-right:16px;border-bottom:2px solid #a9abaa;font-size:38px" + (on ? ";color:#66696c" : ""), "", null, "nn:tick," + i);
+            dc6Add(b, this.box("width:48px;height:48px;border:4px solid #212326;margin:0 32px 0 8px;flex:0 0 auto"), this.box("flex:1 1 auto;padding-right:30px", "", r[0]), this.box("text-align:right;font-weight:700", "", r[1])); if (on) { const j = i * 7 % 5; b.appendChild(this.svg(4, 0, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); } a.appendChild(b);
+        });
+        const ft = this.box("position:absolute;left:0;right:0;bottom:0;height:92px;display:flex;align-items:center"), u = this.btn("Up", "scroll:up"), dn = this.btn("Down", "scroll:down"); u.style.width = dn.style.width = "170px"; dn.style.marginLeft = "12px";
+        dc6Add(ft, this.box("flex:1 1 auto;padding-left:58px;font-size:31px", "x-mut", "Based on the DC-6 operation manual. The simulated aircraft may not have every item."), u, dn); p.appendChild(ft);
+    },
+
     same() {
         const m = this.seen; if (!m || Date.now() - (this.drewAt || 0) > (this.eco ? 6000 : 3000)) { return false; }
         for (const k in m) { const i = k.lastIndexOf("|"), n = k.slice(0, i); if (!dc6Same(n, m[k], this.sim(n, k.slice(i + 1)))) { return false; } } return true;
@@ -2757,19 +2926,8 @@ Object.assign(DC6Efb.prototype, {
             });
         });
         p.appendChild(this.box("position:absolute;left:0;bottom:0;right:0;font-size:32px;line-height:44px", "x-mut", (l.length === 1 ? "One flight" : l.length + " flights") + ", the last on " + l[l.length - 1][0] + ". Measured in level flight on the " + (this.cargoPlane() ? "DC-6A" : "DC-6B") + "."));
-    },
-
-    /* ----- backup: handed to SkySlate on this PC whenever it is open. A chosen backup comes back with the package ----- */
-    putBack() {
-        const L = window.SKYSLATE_LINK, r = L && L.restore; if (!r || !r.data || this.backDone || !DC6Store.sim()) { return; } this.backDone = true; if (DC6Store.get("RESTORED") === r.id) { return; }
-        DC6_KEYS.forEach((k) => { let v = r.data[k]; if (typeof v !== "string" || !v) { return; } if (k === "LOG") { try { const a = JSON.parse(DC6Store.get(k) || "[]"), s = a.map((x) => JSON.stringify(x)); v = JSON.stringify(a.concat(JSON.parse(v).filter((x) => s.indexOf(JSON.stringify(x)) < 0)).sort((x, y) => x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0).slice(0, 60)); } catch (e) { return; } } DC6Store.set(k, v); });
-        DC6Store.set("RESTORED", r.id); this.kept = {}; this.logs = []; this.hFor = ""; this.eco = DC6Store.get("ECO") === "ON"; this.net = DC6Store.get("NET") || "VATSIM"; this.restN = 0; this.restore(); this.rootClass(); this.next = 0; this.toast("Your backup is back.", 5000);
-    },
-    backUp() {
-        const L = window.SKYSLATE_LINK, now = Date.now(); if (!L || !L.key || now - (this.bkAt || now - 40000) < 60000 || this.bkBusy) { if (!this.bkAt) { this.bkAt = now - 40000; } return; } this.bkAt = now;
-        const d = {}; DC6_KEYS.forEach((k) => { const v = DC6Store.get(k); if (v) { d[k] = v; } }); const s = JSON.stringify(d); if (s === "{}" || s === this.bkLast) { return; } this.bkBusy = true;
-        const go = (i) => { if (i >= L.ports.length) { this.bkBusy = false; return; } let over = false; const next = () => { if (!over) { over = true; go(i + 1); } }; try { const x = new XMLHttpRequest(); x.open("POST", "http://127.0.0.1:" + L.ports[i] + "/backup", true); x.timeout = 8000; x.onload = () => { if (x.status === 200) { over = true; this.bkBusy = false; this.bkLast = s; } else { next(); } }; x.onerror = x.ontimeout = next; x.send(JSON.stringify({ key: L.key, family: "dc6", flights: this.logs.length, data: d })); } catch (e) { next(); } }; go(0);
     }
 });
 
 registerInstrument("dc6-efb-app", DC6Efb);
+

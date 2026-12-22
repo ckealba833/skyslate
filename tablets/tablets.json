@@ -1,13 +1,16 @@
 {
- "777": {"version": "2.2.0", "app": "4.0.0", "news": [
-  {"v": "2.2.0", "items": ["Flight: a fuel trend that predicts your landing fuel", "Flight: descent help that uses the wind, and tells you if you are high or low", "Divert: tap an airport for its weather, runway, fuel and charts", "New Holding app: entry, timing, and how long your fuel lasts", "Airports: cold weather altitudes at 5 °C or colder", "Battery saver, and the map rests when the screen is off", "Backs up your logbook, notes and settings"]},
+ "777": {"version": "2.3.0", "app": "4.0.0", "news": [
+  {"v": "2.3.0", "items": ["A Non-normal page for checklists you add yourself", "The backup is gone, and the code is cleaned up"]},
+  {"v": "2.2.0", "items": ["Flight: a fuel trend that predicts your landing fuel", "Flight: descent help that uses the wind, and tells you if you are high or low", "Divert: tap an airport for its weather, runway, fuel and charts", "New Holding app: entry, timing, and how long your fuel lasts", "Airports: cold weather altitudes at 5 °C or colder", "Battery saver, and the map rests when the screen is off"]},
   {"v": "2.1.0", "items": ["New name and logo"]},
   {"v": "2.0.0", "items": ["Lock screen, Home Screen pages and folders", "A card that always shows your next step", "New apps: Ground, Ready Check and Documents", "Landing reports in the Logbook", "SimBrief plans for another aircraft are refused"]}]},
- "737": {"version": "2.2.0", "app": "4.0.0", "news": [
-  {"v": "2.2.0", "items": ["Flight: a fuel trend that predicts your landing fuel", "Flight: descent help that uses the wind, and tells you if you are high or low", "Divert: tap an airport for its weather, runway, fuel and charts", "New Holding app: entry, timing, and how long your fuel lasts", "Airports: cold weather altitudes at 5 °C or colder", "Battery saver, and the map rests when the screen is off", "Backs up your logbook, notes and settings"]},
+ "737": {"version": "2.3.0", "app": "4.0.0", "news": [
+  {"v": "2.3.0", "items": ["A Non-normal page for checklists you add yourself", "The backup is gone, and the code is cleaned up"]},
+  {"v": "2.2.0", "items": ["Flight: a fuel trend that predicts your landing fuel", "Flight: descent help that uses the wind, and tells you if you are high or low", "Divert: tap an airport for its weather, runway, fuel and charts", "New Holding app: entry, timing, and how long your fuel lasts", "Airports: cold weather altitudes at 5 °C or colder", "Battery saver, and the map rests when the screen is off"]},
   {"v": "2.1.0", "items": ["New name and logo"]},
   {"v": "2.0.0", "items": ["Lock screen, Home Screen pages and folders", "A card that always shows your next step", "New apps: Ground, Ready Check and Documents", "Landing reports in the Logbook", "SimBrief plans for another aircraft are refused"]}]},
- "dc6": {"version": "1.1.0", "app": "4.0.0", "news": [
-  {"v": "1.1.0", "items": ["Navigation log that fills in by hand as you pass each point", "Engine history that shows if an engine is getting worse", "VATSIM and IVAO controllers, under Weather", "Lighter pages, a faster start and a battery saver", "Backs up your flight log and settings", "The clock on the cover and front page now shows the right time"]},
+ "dc6": {"version": "1.2.0", "app": "4.0.0", "news": [
+  {"v": "1.2.0", "items": ["Non-normal checklists for fire, smoke, engine failure, gear, hydraulics, ditching and more", "The backup is gone, and the code is cleaned up"]},
+  {"v": "1.1.0", "items": ["Navigation log that fills in by hand as you pass each point", "Engine history that shows if an engine is getting worse", "VATSIM and IVAO controllers, under Weather", "Lighter pages, a faster start and a battery saver", "The clock on the cover and front page now shows the right time"]},
   {"v": "1.0.0", "items": ["A new paper tablet with a cover, a front page and apps", "Pens, a highlighter and an eraser for every page", "Load sheet and checklists that look filled in by hand", "A warm night page"]}]}
 }

@@ -31,11 +31,8 @@ func main() {
 		return
 	}
 	exe := exePath()
-	backupKey() // made once, before anything else can touch the settings
 	go cleanOld(exe)
 	go check(exe, !loadSettings().NoUpdate)
-	go func() { _ = backupApp() }()
-	go listenBackup()
 	l, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
 		alert(appName + " could not start.\n\n" + e.Error())
@@ -163,7 +160,7 @@ func state() map[string]any {
 	for _, d := range documents() {
 		docs = append(docs, map[string]any{"name": d.Name, "pages": d.Pages, "id": d.ID})
 	}
-	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate, "backups": backups(), "backupDir": backupDir(), "backupApp": isFile(filepath.Join(backupDir(), "App settings.json"))}
+	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate}
 	if packages() != "" {
 		s["community"], s["roots"], s["dir"] = community(), managerRoots(), loadSettings().Dir
 		fs := []Family{}
@@ -210,16 +207,6 @@ func api(a string, q map[string]string) (any, error) {
 		s := loadSettings()
 		s.NoUpdate = q["on"] != "1"
 		return nil, saveSettings(s)
-	case "backup":
-		return nil, backupApp()
-	case "restore":
-		if e := needClosed(); e != nil {
-			return nil, e
-		}
-		livCache = nil
-		return restore(q["file"])
-	case "restoreapp":
-		return nil, restoreApp()
 	case "restart":
 		return nil, restart(exePath())
 	case "path":
@@ -376,12 +363,9 @@ func api(a string, q map[string]string) (any, error) {
 		}
 		return nil, errors.New("That document is no longer there")
 	case "open":
-		p := map[string]string{"air": airDir(), "cust": custDir(), "list": listDir(), "docs": docDir(), "data": dataDir(), "backup": backupDir()}[q["what"]]
+		p := map[string]string{"air": airDir(), "cust": custDir(), "list": listDir(), "docs": docDir(), "data": dataDir()}[q["what"]]
 		if p == "" {
 			return nil, errors.New("Unknown folder")
-		}
-		if q["what"] == "backup" {
-			_ = os.MkdirAll(p, 0o755)
 		}
 		openFolder(p)
 		return nil, nil

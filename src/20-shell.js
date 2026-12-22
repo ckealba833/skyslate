@@ -38,9 +38,9 @@ var CSS = `
 #sky-bar.in{color:var(--on)}#sky-bar span{margin-right:18px}#sky-bar .r{display:flex;align-items:center}#sky-bar .r>*{margin:0 0 0 16px}
 #sky-pill{position:absolute;left:50%;bottom:0;width:360px;height:30px;margin-left:-180px;z-index:930;display:none;cursor:pointer}#sky-pill div{position:absolute;left:60px;bottom:9px;width:240px;height:6px;border-radius:3px;background:#fff;opacity:.75;box-shadow:0 0 4px rgba(0,0,0,.6)}
 #sky-pill.lt div{background:#191C20;opacity:.6;box-shadow:none}
-.row{display:flex;align-items:center}.sb{display:flex;align-items:center;justify-content:space-between}.col{display:flex;flex-direction:column}.f1{flex:1 1 0;min-width:0;min-height:0}
+.sk-row{display:flex;align-items:center}.sb{display:flex;align-items:center;justify-content:space-between}.sk-col{display:flex;flex-direction:column}.f1{flex:1 1 0;min-width:0;min-height:0}
 .k{font-size:18px;color:var(--ov)}.big{font-size:34px;font-weight:500}.b{font-weight:500}.warn{color:var(--warn)!important}.good{color:var(--good)!important}.bad{color:var(--bad)!important}.p{color:var(--p)!important}
-.card{background:var(--c1);border-radius:16px;padding:20px 22px;margin-bottom:14px}.card.hi{background:var(--pc);color:var(--opc)}.card.hi .k{color:var(--opc)}
+.sk-card{background:var(--c1);border-radius:16px;padding:20px 22px;margin-bottom:14px}.sk-card.hi{background:var(--pc);color:var(--opc)}.sk-card.hi .k{color:var(--opc)}
 #sky .btn{height:50px;padding:0 24px;border-radius:25px;font-size:18px;font-weight:500;display:flex;align-items:center;justify-content:center;background:var(--sc);color:var(--osc);white-space:nowrap}#sky .btn .ic{margin-right:10px}
 #sky .btn.pri{background:var(--p);color:var(--op)}#sky .btn.out{background:transparent;color:var(--on);box-shadow:inset 0 0 0 1px var(--ov)}#sky .btn.on{background:var(--p);color:var(--op);box-shadow:none}#sky .btn:active{opacity:.75}
 #sky .ib{width:52px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;flex:none}#sky .ib:active{background:var(--c3)}#sky .ib.on{background:var(--pc);color:var(--opc)}
@@ -54,7 +54,7 @@ var CSS = `
 .app{position:absolute;left:0;top:0;width:100%;height:100%;background:var(--bg);padding:40px 0 30px;display:none;flex-direction:column}.app.show{display:flex}
 @keyframes skyo{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
 .hdr{height:76px;flex:none;padding:0 28px;display:flex;align-items:center;justify-content:space-between}.hdr h1{font-size:30px;font-weight:500}.hdr .k{font-size:20px;margin-left:18px}.hdr .a{display:flex;align-items:center}.hdr .a>*{margin-left:12px!important}
-.body{flex:1 1 0;min-height:0;padding:4px 28px 8px}
+.sk-body{flex:1 1 0;min-height:0;padding:4px 28px 8px}
 .map{position:relative;overflow:hidden;background:#17242F;cursor:pointer}.map>div{position:absolute;left:0;top:0;width:100%;height:100%}.map img{position:absolute;max-width:none}.map>div>svg{position:absolute;left:0;top:0;overflow:visible}
 .sl{height:52px;border-radius:26px;background:var(--c3);position:relative;overflow:hidden;cursor:pointer}.sl i{position:absolute;left:0;top:0;height:100%;background:var(--p)}.sl .ic{position:absolute;left:18px;top:12px;color:var(--op)}
 #sky-toast{position:absolute;left:0;right:0;top:52px;z-index:960;display:flex;flex-direction:column;align-items:center;pointer-events:none}.toast{background:var(--c3);color:var(--on);border-radius:28px;padding:14px 26px;font-size:19px;font-weight:500;display:flex;align-items:center;margin-bottom:10px;box-shadow:0 4px 20px rgba(0,0,0,.5);animation:skyo .2s}.toast .ic{margin-right:12px;color:var(--p)}
@@ -79,10 +79,10 @@ function set(id, h) { var e = $(id); if (e && e._h !== h) { e._h = h; e.innerHTM
 function toast(m, i) { var t = $('sky-toast'); if (!t) { return; } var d = document.createElement('div'); d.className = 'toast'; d.innerHTML = H(ic(i || 'info', 26)) + '<span>' + esc(m) + '</span>'; while (t.children.length > 1) { t.removeChild(t.firstChild); } t.appendChild(d); setTimeout(function () { if (d.parentNode) { d.parentNode.removeChild(d); } }, 4000); }
 var notes = [];
 function notify(m, i) { notes.unshift({ m: m, i: i, t: hm(Sim.d.zulu) }); notes.length = Math.min(notes.length, 20); if (Store.get('alerts', true)) { toast(m, i); } emit('notes'); }
-function dialog(t, m) { showDlg('<h2>' + esc(t) + '</h2><p class="k" style="font-size:20px;margin-bottom:24px">' + m + '</p><div class="row" style="justify-content:flex-end">' + btn('OK', 'dlgclose', { c: 'pri' }) + '</div>'); }
+function dialog(t, m) { showDlg('<h2>' + esc(t) + '</h2><p class="k" style="font-size:20px;margin-bottom:24px">' + m + '</p><div class="sk-row" style="justify-content:flex-end">' + btn('OK', 'dlgclose', { c: 'pri' }) + '</div>'); }
 function showDlg(h) { var d = $('sky-dlg'); d.innerHTML = H('<div>' + h + '</div>'); d.style.display = 'flex'; cover(true); }
 function hideDlg() { $('sky-dlg').style.display = 'none'; SKY.pick = null; cover(false); }
-function pick(t, items, cur, cb) { SKY.pick = cb; showDlg('<h2>' + esc(t) + '</h2><div class="scroll f1" style="min-height:' + Math.min(items.length, 8) * 58 + 'px">' + items.map(function (i) { return '<button class="opt ' + ('' + i[0] === '' + cur ? 'on' : '') + '" data-act="picked" data-a="' + esc(i[0]) + '">' + esc(i[1]) + ('' + i[0] === '' + cur ? ic('check', 26) : '') + '</button>'; }).join('') + '</div><div class="row" style="justify-content:flex-end;margin-top:18px">' + btn('Cancel', 'dlgclose', { c: 'out' }) + '</div>'); }
+function pick(t, items, cur, cb) { SKY.pick = cb; showDlg('<h2>' + esc(t) + '</h2><div class="scroll f1" style="min-height:' + Math.min(items.length, 8) * 58 + 'px">' + items.map(function (i) { return '<button class="opt ' + ('' + i[0] === '' + cur ? 'on' : '') + '" data-act="picked" data-a="' + esc(i[0]) + '">' + esc(i[1]) + ('' + i[0] === '' + cur ? ic('check', 26) : '') + '</button>'; }).join('') + '</div><div class="sk-row" style="justify-content:flex-end;margin-top:18px">' + btn('Cancel', 'dlgclose', { c: 'out' }) + '</div>'); }
 /* while a PMDG app is on screen our layer is only as tall as the status bar */
 function cover(on) { var s = $('sky'), up = ['sky-dlg', 'sky-quick', 'sky-lock', 'sky-setup', 'sky-folder'].some(function (i) { var d = $(i).style.display; return d && d !== 'none'; }); if (on || up) { s.classList.add('open'); } else { s.classList.remove('open'); } }
 

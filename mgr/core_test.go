@@ -33,7 +33,6 @@ func tree(t *testing.T) string {
 	if e := setup(); e != nil {
 		t.Fatal(e)
 	}
-	t.Setenv("SKYSLATE_BACKUP", filepath.Join(root, "Tools", "SkySlate backup"))
 	t.Setenv("SKYSLATE_TABLETS", filepath.Join(root, "github"))
 	setUp("", "")
 	ixMu.Lock()
@@ -244,70 +243,6 @@ func TestTabletsUpdateOnTheirOwn(t *testing.T) {
 	check("", false)
 	if _, e := install("777", true); e == nil || !family("777").NeedApp {
 		t.Fatal("too old an app")
-	}
-}
-func TestBackup(t *testing.T) {
-	com := tree(t)
-	dc6Tree(t, com)
-	s := httptest.NewServer(http.HandlerFunc(backupHandler))
-	defer s.Close()
-	send := func(key, fam string, n int, data string) int {
-		r, e := http.Post(s.URL+"/backup", "text/plain", strings.NewReader(fmt.Sprintf(`{"key":"%s","family":"%s","flights":%d,"data":%s}`, key, fam, n, data)))
-		if e != nil {
-			t.Fatal(e)
-		}
-		r.Body.Close()
-		return r.StatusCode
-	}
-	if send("wrong", "777", 1, `{"book":[1]}`) != 403 || send(backupKey(), "777", 1, `{"../x":1}`) != 403 || len(backups()) != 0 {
-		t.Fatal("anyone can write")
-	}
-	if send(backupKey(), "777", 14, `{"book":[1,2],"theme":"day"}`) != 200 || send(backupKey(), "dc6", 3, `{"LOG":"[[1]]"}`) != 200 {
-		t.Fatal("refused")
-	}
-	/* a tablet that lost everything must not wipe out the good copy */
-	if send(backupKey(), "777", 0, `{"theme":"day"}`) != 200 {
-		t.Fatal("refused")
-	}
-	l := backups()
-	var good string
-	for _, b := range l {
-		if b.Family == "777" && b.Flights == 14 && b.Older {
-			good = b.File
-		}
-	}
-	if len(l) != 3 || good == "" {
-		t.Fatal(l)
-	}
-	if _, e := restore(good); e == nil {
-		t.Fatal("restored to an aircraft without a tablet")
-	}
-	if _, e := install("777", false); e != nil {
-		t.Fatal(e)
-	}
-	if _, e := restore("../settings.json"); e == nil {
-		t.Fatal("path")
-	}
-	if n, e := restore(good); e != nil || n != "777" || family("777").Apply {
-		t.Fatal(e)
-	}
-	b, _ := os.ReadFile(filepath.Join(com, "skyslate-777", filepath.FromSlash(instr), "SkySlate777", "skyslate.js"))
-	if !strings.Contains(string(b), `"restore":{"data":{"book":[1,2]`) || !strings.Contains(string(b), backupKey()) {
-		t.Fatal("not in the tablet")
-	}
-	/* the app's own files */
-	_ = os.WriteFile(filepath.Join(listDir(), "Mine.txt"), []byte("x"), 0o644)
-	c := loadSettings()
-	c.Liveries["my jet"] = "PAL"
-	_ = saveSettings(c)
-	if e := backupApp(); e != nil {
-		t.Fatal(e)
-	}
-	_ = os.Remove(filepath.Join(listDir(), "Mine.txt"))
-	delete(c.Liveries, "my jet")
-	_ = saveSettings(c)
-	if restoreApp() != nil || loadSettings().Liveries["my jet"] != "PAL" || !isFile(filepath.Join(listDir(), "Mine.txt")) {
-		t.Fatal("app settings")
 	}
 }
 func TestSelfUpdate(t *testing.T) {

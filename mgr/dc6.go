@@ -5,7 +5,6 @@ package main
    Nothing of PMDG's is shipped, and PMDG's folder is only read. */
 
 import (
-	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -240,7 +239,5 @@ func dc6Build(vs []Variant, pl, files map[string][]byte, mk *Marker) (notes []st
 			files[base+p] = b
 		}
 	}
-	l, _ := json.Marshal(link("dc6"))
-	files[base+"link.js"] = []byte("window.SKYSLATE_LINK=" + ascii(string(l)) + ";\n")
 	return notes, nil
 }

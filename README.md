@@ -7,7 +7,7 @@ Better tablets for the PMDG 777, 737 and DC-6 in Microsoft Flight Simulator 2024
 | 777 | 737 | DC-6 |
 |---|---|---|
 | <img src="mgr/assets/previews/777.jpg" width="270" alt="The 777 tablet"> | <img src="mgr/assets/previews/737.jpg" width="270" alt="The 737 tablet"> | <img src="mgr/assets/previews/dc6.jpg" width="270" alt="The DC-6 tablet"> |
-| Home Screen, apps and folders, guided flight, fuel trend, descent with the wind, charts with your position, ground, performance, holding, diversions, ETOPS, landing reports | The same tablet, made for the 737 | A paper tablet you can write on: VOR route builder, load sheet, navigation log, checklists, power settings, engine history, engine start smoke |
+| Home Screen, apps and folders, guided flight, fuel trend, descent with the wind, charts with your position, ground, performance, holding, diversions, ETOPS, landing reports | The same tablet, made for the 737 | A paper tablet you can write on: VOR route builder, load sheet, navigation log, normal and non-normal checklists, power settings, engine history, engine start smoke |
 
 ## Get it
 
@@ -25,10 +25,6 @@ The DC-6 needs a few changed cockpit files. SkySlate makes them on your PC from 
 ## Install folder
 
 SkySlate installs to your Community folder. To keep it somewhere else, open **Settings, Install folder**. Library folders from MSFS Addon Manager are listed there, and you can choose any other folder. SkySlate then puts a link in Community, the same kind MSFS Addon Manager uses, so you can switch it on and off there.
-
-## Backup
-
-Keep SkySlate open while you fly, and each tablet saves its logbook, notes and settings to **SkySlate backup**, next to SkySlate.exe. Put one back in **Settings, Backup**.
 
 ## Pictures and checklists
 

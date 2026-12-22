@@ -8,7 +8,6 @@
 .x-root div{box-sizing:border-box}
 .x-body{position:absolute;left:0;top:104px;width:2048px;height:1398px}
 .x-pad{position:absolute;left:56px;right:56px;top:28px;bottom:32px}
-.x-h1{font-size:72px;font-weight:700;line-height:92px;white-space:nowrap}
 .x-sec{font-size:38px;line-height:48px;font-weight:800;color:#212326;border-bottom:4px solid #212326;padding-bottom:6px}
 .x-mut{color:#55585c}
 .x-warn{color:#b32f35;font-weight:700}
