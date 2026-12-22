@@ -1,7 +1,7 @@
 /* SkySlate for PMDG 737 & 777 - by Ridgeback.
  * Adds apps to PMDG's own tablet at run time. Contains no PMDG code.
  * LIDO chart access and georeferencing adapted from EFB+ by tomwhoca (MIT License). */
-var SKY = { v: '1.0.0', apps: {}, order: [], S: 1 };
+var SKY = { v: '2.0.0', apps: {}, order: [], S: 1, gs: {} };
 var CFG = window.SKYSLATE_CONFIG || { family: '777', base: '/Pages/VCockpit/Instruments/SkySlate777' };
 var USER = window.SKYSLATE_USER || { wallpapers: [], checklists: [], liveries: {} };
 SKY.cfg = CFG;
@@ -86,10 +86,23 @@ var Sim = {
         d.tod = this.n('E:TIME OF DAY', 'enum'); d.rate = this.n('E:SIMULATION RATE', 'number') || 1;
         var f = this.n('FUEL TOTAL QUANTITY WEIGHT', 'pounds'); d.fuel = f === null ? null : f * 0.453592;
         d.wdir = this.n('AMBIENT WIND DIRECTION', 'degrees'); d.wspd = this.n('AMBIENT WIND VELOCITY', 'knots');
-        d.eng = !!(this.n('GENERAL ENG COMBUSTION:1', 'bool') || this.n('GENERAL ENG COMBUSTION:2', 'bool')); d.brake = !!this.n('BRAKE PARKING POSITION', 'bool');
+        d.eng = !!(this.n('GENERAL ENG COMBUSTION:1', 'bool') || this.n('GENERAL ENG COMBUSTION:2', 'bool')); d.brake = !!this.n('BRAKE PARKING POSITION', 'bool'); d.ias = this.n('AIRSPEED INDICATED', 'knots') || 0;
         return d;
     }
 };
+
+/* ---------- which aircraft is this, and is a plan meant for it ---------- */
+function variant() { return ('' + (window.pmdg_tablet_path || '')).replace(/\/+$/, '').replace(/^.*pmdg-/i, '').toUpperCase(); }
+var TYPES = { '737-600': 'B736', '737-700': 'B737', '737-800': 'B738', '737-900': 'B739', '777-200ER': 'B772', '777-200LR': 'B77L', '777-300ER': 'B77W', '777F': 'B77F' };
+/* returns a sentence for the pilot when the plan is for another type, or null when it fits */
+function misfit(o) {
+    var a = (o && o.aircraft) || {}, code = str(a.icaocode || a.icao_code).toUpperCase(), base = str(a.base_type).toUpperCase(), name = str(a.name), v = variant(), want = TYPES[v]; if (!want || (!code && !base)) { return null; }
+    var fr = code === 'B77F' || base === 'B77F' || /777-?\s?F\b|777-?200F|freight/i.test(name), ok = want === 'B77F' ? fr || (code === 'B77L' && !name) : want === 'B77L' ? code === 'B77L' && !fr : code === want || (!code && base === want); if (ok) { return null; }
+return 'This SimBrief plan is for another aircraft (' + esc(name || code || base) + (name && code ? ', ' + esc(code) : '') + '). You are flying the ' + esc(v) + ', so nothing was loaded. In SimBrief, choose the ' + esc(v) + ' (' + want + '), generate the plan again, then load it here.';
+}
+/* the live state PMDG's ground screens use */
+SKY.query = function () { plane({ message_tag: 'query_state', data: { request: 'yes' } }); };
+function setUnit(k, v) { safe(function () { Settings.updateSetting(k + '_unit', v); }); safe(function () { bus().getPublisher().pub('prefs_saved', true); }); }
 
 /* ---------- SimBrief plan, progress and automatic log ---------- */
 var Plan = {
@@ -110,7 +123,7 @@ var Plan = {
         if (last.id !== arrv.icao && arrv.lat !== null) { cum += Geo.dist(la, lo, arrv.lat, arrv.lon); fx.push({ id: arrv.icao, lat: arrv.lat, lon: arrv.lon, via: 'APP', st: 'STAR', alt: arrv.elev, t: num(t.est_on) && off ? num(t.est_on) - off : last.t, f: w(f.plan_landing), d: cum, k: 'apt' }); }
         return {
             key: str(o.params && o.params.request_id) || dep.icao + arrv.icao + str(o.params && o.params.time_generated), gen: num(o.params && o.params.time_generated), airac: str(o.params && o.params.airac),
-            cs: str(o.atc && o.atc.callsign), no: str(g.icao_airline) + str(g.flight_number), al: str(g.icao_airline), reg: str(o.aircraft && o.aircraft.reg), type: str(o.aircraft && o.aircraft.icaocode),
+            cs: str(o.atc && o.atc.callsign), no: str(g.icao_airline) + str(g.flight_number), al: str(g.icao_airline), reg: str(o.aircraft && o.aircraft.reg), type: str(o.aircraft && o.aircraft.icaocode), base: str(o.aircraft && o.aircraft.base_type), acn: str(o.aircraft && o.aircraft.name),
             dep: dep, arr: arrv, alt: arr(o.alternate).map(ap), fx: fx, dist: cum, off: off, out: num(t.est_out), on: num(t.est_on), inn: num(t.est_in), fl: num(g.initial_altitude), ci: str(g.costindex), route: str(g.route), wind: str(g.avg_wind_dir) + '/' + str(g.avg_wind_spd),
             sid: str(g.sid_ident) || (fx[1] && fx[1].st === 'SID' ? fx[1].via : ''), star: str(g.star_ident) || (function () { for (var i = fx.length - 2; i > 0; i--) { if (fx[i].st === 'STAR') { return fx[i].via; } } return ''; })(),
             fuel: { ramp: w(f.plan_ramp), to: w(f.plan_takeoff), land: w(f.plan_landing), trip: w(f.enroute_burn), cont: w(f.contingency), alt: w(f.alternate_burn), res: w(f.reserve), extra: w(f.extra), taxi: w(f.taxi), etops: w(f.etops) },
@@ -125,20 +138,22 @@ var Plan = {
         return { rule: str(e.rule), pts: o.filter(Boolean), apt: arr(e.suitable_airport).map(function (x) { return { icao: str(x.icao_code), name: str(x.name), lat: num(x.pos_lat), lon: num(x.pos_long), from: num(x.suitability_start), to: num(x.suitability_end) }; }) };
     },
     load: function (o) {
+        var no = misfit(o); if (no) { dialog('Wrong aircraft', no); return; }
         var np; try { np = this.build(o); } catch (e) { log('plan failed', e && e.stack || e); toast('This SimBrief plan could not be read.', 'warning'); return; }
         var same = this.p && this.p.key === np.key; this.ofp = o; this.p = np;
         if (!same) { this.log = {}; this.leg = 0; Store.set('log', {}); Store.set('leg', 0); Store.set('notes', {}); this.warned = {}; }
         Store.setBig('plan', np);
         if (np.xml) { var r = Store.get('recent', []).filter(function (x) { return x.xml !== np.xml; }); r.unshift({ xml: np.xml, t: np.dep.icao + ' to ' + np.arr.icao, no: np.no, gen: np.gen }); Store.set('recent', r.slice(0, 8)); }
         this.progress(); emit('plan'); toast(np.dep.icao + ' to ' + np.arr.icao + ' loaded', 'check_circle');
+        if (Sim.d.ground && Sim.d.lat && np.dep.lat !== null && Geo.dist(Sim.d.lat, Sim.d.lon, np.dep.lat, np.dep.lon) > 12) { notify('You are not at ' + np.dep.icao + ', where this plan starts', 'warning'); }
     },
-    resume: function () { var p = Store.getBig('plan'); if (p && p.fx) { this.p = p; this.log = Store.get('log', {}); this.leg = Store.get('leg', 0); } },
+    resume: function () { var p = Store.getBig('plan'); if (p && p.fx && !misfit({ aircraft: { icaocode: p.type, base_type: p.base, name: p.acn } })) { this.p = p; this.log = Store.get('log', {}); this.leg = Store.get('leg', 0); } },
     log: {}, leg: 0, now: null, warned: {},
     fetch: function (xml) {
         var self = this, id = str(safe(function () { return Settings.simbrief_id; }));
         if (!xml && (!id || id === 'NONE')) { dialog('SimBrief is not set up', 'Open Settings from the Home Screen and enter your SimBrief alias.'); return; }
         if (this.busy) { return; } this.busy = true; emit('plan'); toast('Loading from SimBrief', 'sync');
-        var done = function (o) { self.busy = false; if (o && o.origin) { var b = bus(); if (b) { safe(function () { b.getPublisher().pub('simbrief_data', o); }); } if (self.ofp !== o) { self.load(o); } } else { emit('plan'); dialog('Plan not loaded', 'SimBrief did not return a flight plan. Check your alias in Settings, and that a plan has been generated.'); } };
+        var done = function (o) { self.busy = false; if (o && o.origin) { var no = misfit(o); if (no) { emit('plan'); dialog('Wrong aircraft', no); return; } var b = bus(); if (b) { safe(function () { b.getPublisher().pub('simbrief_data', o); }); } if (self.ofp !== o) { self.load(o); } } else { emit('plan'); dialog('Plan not loaded', 'SimBrief did not return a flight plan. Check your alias in Settings, and that a plan has been generated.'); } };
         var u = xml ? 'https://www.simbrief.com/ofp/flightplans/xml/' + xml.replace(/^.*\//, '') : 'https://www.simbrief.com/api/xml.fetcher.php?username=' + encodeURIComponent(id.toLowerCase()) + '&json=1';
         http(u, function (e, t) {
             if (e) { self.busy = false; emit('plan'); dialog('Could not reach SimBrief', self.p ? 'Your last plan is still loaded. Check your internet connection and try again.' : 'Check your internet connection and try again.'); return; }
@@ -252,7 +267,7 @@ var Apt = {
         var mv = safe(function () { return MagVar.get(f.lat, f.lon); }, 0) || 0, il = function (q) { return q && q.freqMHz ? q.freqMHz.toFixed(2) : ''; };
         (f.runways || []).forEach(function (r) {
             var n = ('' + r.designation).split('-'), e = r.primaryElevation !== undefined ? r.primaryElevation : r.elevation; if (e !== undefined) { o.elev = Math.max(o.elev === null ? -999 : o.elev, e); } o.max = Math.max(o.max, r.length || 0);
-            [[n[0], r.designatorCharPrimary, r.direction, r.primaryILSFrequency], [n[1], r.designatorCharSecondary, r.direction + 180, r.secondaryILSFrequency]].forEach(function (z) { if (z[0]) { o.rw.push({ id: pad(z[0]) + (L[z[1]] || ''), h: ((z[2] - mv) % 360 + 360) % 360, len: r.length, wid: r.width, ils: il(z[3]) }); } });
+            [[n[0], r.designatorCharPrimary, r.direction, r.primaryILSFrequency], [n[1], r.designatorCharSecondary, r.direction + 180, r.secondaryILSFrequency]].forEach(function (z) { if (z[0]) { o.rw.push({ id: pad(('' + z[0]).replace(/[LRC]$/, '')) + (L[z[1]] || (/[LRC]$/.exec(z[0]) || [''])[0]), h: ((z[2] - mv) % 360 + 360) % 360, len: r.length, wid: r.width, ils: il(z[3]), la: r.latitude, lo: r.longitude, t: ((z[2] % 360) + 360) % 360 }); } });
         });
         o.rw.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
         var T = ['', 'ATIS', 'Multicom', 'Unicom', 'CTAF', 'Ground', 'Tower', 'Clearance', 'Approach', 'Departure', 'Centre', 'FSS', 'AWOS', 'ASOS', 'Clearance pre-taxi', 'Remote clearance'];

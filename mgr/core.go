@@ -21,7 +21,7 @@ import (
 	"unicode/utf16"
 )
 
-const version = "1.0.0"
+const version = "2.0.0"
 
 //go:embed assets ui.html
 var assets embed.FS
@@ -45,6 +45,7 @@ type Settings struct {
 	Packages string            `json:"packages"`
 	Liveries map[string]string `json:"liveries"`
 	NoUpdate bool              `json:"noUpdate"`
+	Dir      string            `json:"installDir"` // "" = Community
 }
 
 /* ---------- places ---------- */
@@ -62,12 +63,13 @@ func dataDir() string {
 func airDir() string  { return filepath.Join(dataDir(), "Wallpapers", "Airline") }
 func custDir() string { return filepath.Join(dataDir(), "Wallpapers", "Custom") }
 func listDir() string { return filepath.Join(dataDir(), "Checklists") }
+func docDir() string  { return filepath.Join(dataDir(), "Documents") }
 
 const wallHelp = "Airline folder: name each picture with the airline's ICAO code, like PAL.jpg or PAL.png.\r\nIt shows by itself on aircraft with that airline's livery.\r\n\r\nPAL_RETRO.jpg: a picture for one special livery. Choose that livery in the SkySlate manager, Liveries.\r\n\r\nCustom folder: any picture. Choose it on the tablet in Settings, Wallpaper.\r\n\r\nAfter adding pictures, open the SkySlate manager and click Apply, then start MSFS.\r\n"
 const listHelp = "AIRCRAFT: 777\r\nNAME: My checklist\r\n# Lines that start with # are ignored. AIRCRAFT can be 737, 777, 737-800, 777-300ER or ALL.\r\n\r\n[Before start]\r\nParking brake | Set | @brake\r\nBeacon | ON | @beacon\r\nDoors | Closed\r\n\r\n[After landing]\r\nFlaps | UP | @flaps_up\r\n\r\n# The part after the second line ticks the item by itself. You can leave it out.\r\n# Available: @brake @brake_off @beacon @beacon_off @strobe @landing_lights @landing_lights_off @taxi_light\r\n# @flaps @flaps_up @gear_down @gear_up @engines @engines_off @spoilers_armed @seatbelts @trim @fuel\r\n"
 
 func setup() error {
-	for _, d := range []string{airDir(), custDir(), listDir()} {
+	for _, d := range []string{airDir(), custDir(), listDir(), docDir()} {
 		if e := os.MkdirAll(d, 0o755); e != nil {
 			return e
 		}
@@ -151,11 +153,12 @@ func fold(d, name string) string { return filepath.Join(d, filepath.FromSlash(na
 
 /* every PMDG tablet of one family, plus any other add-on that replaces it */
 func scan(fam string) (vs []Variant, others []string) {
-	com := community()
 	seen := map[string]bool{}
-	for _, pkg := range subdirs(com) {
-		root := fold(filepath.Join(com, pkg), instr+"/PMDGTablet")
-		if !isDir(root) || pkg == pkgName("737") || pkg == pkgName("777") {
+	pkgs, on := allPackages()
+	for i, dir := range pkgs {
+		pkg := filepath.Base(dir)
+		root := fold(dir, instr+"/PMDGTablet")
+		if !isDir(root) || markerAt(dir, "737") != nil || markerAt(dir, "777") != nil {
 			continue
 		}
 		own := strings.HasPrefix(strings.ToLower(pkg), "pmdg-")
@@ -169,7 +172,7 @@ func scan(fam string) (vs []Variant, others []string) {
 				continue
 			}
 			if !own {
-				if !seen["!"+pkg] {
+				if i < on && !seen["!"+pkg] {
 					seen["!"+pkg] = true
 					others = append(others, pkg)
 				}
@@ -182,7 +185,7 @@ func scan(fam string) (vs []Variant, others []string) {
 			var mf struct {
 				V string `json:"package_version"`
 			}
-			b, _ := os.ReadFile(filepath.Join(com, pkg, "manifest.json"))
+			b, _ := os.ReadFile(filepath.Join(dir, "manifest.json"))
 			_ = json.Unmarshal(noBOM(b), &mf)
 			vs = append(vs, Variant{v, pkg, d, mf.V})
 		}
@@ -221,6 +224,38 @@ func patch(src []byte, fam string) ([]byte, error) {
 	out := append([]byte{}, src[:e]...)
 	out = append(out, add...)
 	return append(out, src[e:]...), nil
+}
+
+/* ---------- documents: each one is a folder of page pictures, or a text file ---------- */
+type Doc struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Pages int    `json:"pages,omitempty"`
+	Text  string `json:"text,omitempty"`
+	path  string
+}
+
+func pageName(i int) string { return fmt.Sprintf("%03d.jpg", i) }
+func documents() []Doc {
+	o := []Doc{}
+	es, _ := os.ReadDir(docDir())
+	for _, e := range es {
+		p := filepath.Join(docDir(), e.Name())
+		if e.IsDir() {
+			var d Doc
+			b, er := os.ReadFile(filepath.Join(p, "doc.json")) // written last, so half-made documents are skipped
+			if er != nil || json.Unmarshal(b, &d) != nil || d.Pages < 1 || d.Pages > 999 {
+				continue
+			}
+			d.ID, d.path, d.Text = "d"+hash([]byte(e.Name()))[:12], p, ""
+			o = append(o, d)
+		} else if strings.EqualFold(filepath.Ext(e.Name()), ".txt") {
+			if b, er := os.ReadFile(p); er == nil && len(b) < 1<<20 {
+				o = append(o, Doc{ID: "d" + hash([]byte(e.Name()))[:12], Name: strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())), Text: decode(b), path: p})
+			}
+		}
+	}
+	return o
 }
 
 /* ---------- user pictures, checklists, liveries ---------- */
@@ -280,10 +315,10 @@ func checklists() (o []List) {
 }
 func coreStamp() string {
 	var b bytes.Buffer
-	for _, d := range []string{"assets", "assets/wallpapers"} {
+	for _, d := range []string{"assets", "assets/wallpapers", "assets/icons", "assets/fonts"} {
 		es, _ := assets.ReadDir(d)
 		for _, e := range es {
-			if e.IsDir() || e.Name() == "font.css" || e.Name() == "icons.json" {
+			if e.IsDir() || e.Name() == "pdf.mjs" || e.Name() == "pdf.worker.mjs" || e.Name() == "icons.json" {
 				continue
 			}
 			x, _ := assets.ReadFile(d + "/" + e.Name())
@@ -302,6 +337,15 @@ func userStamp() string {
 	}
 	for _, l := range checklists() {
 		fmt.Fprintln(&b, l.Name, l.Text)
+	}
+	for _, d := range documents() {
+		s, _ := os.Stat(d.path)
+		if d.Pages > 0 {
+			s, _ = os.Stat(filepath.Join(d.path, "doc.json"))
+		}
+		if s != nil {
+			fmt.Fprintln(&b, d.ID, d.Name, d.Pages, s.Size(), s.ModTime().UnixNano())
+		}
 	}
 	m := livMap()
 	k := make([]string, 0, len(m))
@@ -470,8 +514,10 @@ func liveries() []Livery {
 			}
 		}
 	}
-	for _, pkg := range subdirs(com) {
-		sa := filepath.Join(com, pkg, "SimObjects", "Airplanes")
+	pkgs, _ := allPackages()
+	for _, dir := range pkgs {
+		pkg := filepath.Base(dir)
+		sa := filepath.Join(dir, "SimObjects", "Airplanes")
 		for _, ac := range subdirs(sa) {
 			t := strings.ToLower(pkg + " " + ac)
 			if !strings.Contains(t, "pmdg") {
@@ -530,15 +576,11 @@ func livMap() map[string]string {
 
 /* ---------- install ---------- */
 func readMarker(fam string) *Marker {
-	b, e := os.ReadFile(filepath.Join(community(), pkgName(fam), "skyslate.json"))
-	if e != nil {
+	d, _ := locate(fam)
+	if d == "" {
 		return nil
 	}
-	m := Marker{}
-	if json.Unmarshal(b, &m) != nil || m.App != "SkySlate" {
-		return nil
-	}
-	return &m
+	return markerAt(d, fam)
 }
 func filetime(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 }
 
@@ -546,7 +588,7 @@ func filetime(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 
 func build(fam string) (map[string][]byte, []string, error) {
 	vs, others := scan(fam)
 	if len(vs) == 0 {
-		return nil, nil, fmt.Errorf("No PMDG %s was found in your Community folder", fam)
+		return nil, nil, fmt.Errorf("No PMDG %s was found in your MSFS folder", fam)
 	}
 	if len(others) > 0 {
 		return nil, nil, fmt.Errorf("%s also replaces the PMDG tablet. Uninstall it first, because only one can be active", strings.Join(others, ", "))
@@ -571,10 +613,12 @@ func build(fam string) (map[string][]byte, []string, error) {
 		}
 	}
 	base := instr + "/SkySlate" + fam + "/"
-	es, _ := assets.ReadDir("assets/wallpapers")
-	for _, e := range es {
-		b, _ := assets.ReadFile("assets/wallpapers/" + e.Name())
-		files[base+"wallpapers/"+e.Name()] = b
+	for _, d := range []string{"wallpapers", "icons", "fonts"} {
+		es, _ := assets.ReadDir("assets/" + d)
+		for _, e := range es {
+			b, _ := assets.ReadFile("assets/" + d + "/" + e.Name())
+			files[base+d+"/"+e.Name()] = b
+		}
 	}
 	ws, bad := walls()
 	var notes []string
@@ -592,6 +636,26 @@ func build(fam string) (map[string][]byte, []string, error) {
 		files[base+"user/"+w.File] = b
 		use = append(use, w)
 	}
+	docs := []Doc{}
+	for _, d := range documents() {
+		ok := true
+		for i := 1; i <= d.Pages; i++ {
+			b, e := os.ReadFile(filepath.Join(d.path, pageName(i)))
+			if e != nil {
+				ok = false
+				break
+			}
+			files[base+"docs/"+d.ID+"/"+pageName(i)] = b
+		}
+		if !ok {
+			notes = append(notes, d.Name+" was skipped, because some pages are missing. Add it again")
+			for i := 1; i <= d.Pages; i++ {
+				delete(files, base+"docs/"+d.ID+"/"+pageName(i))
+			}
+			continue
+		}
+		docs = append(docs, d)
+	}
 	cl := checklists()
 	if cl == nil {
 		cl = []List{}
@@ -601,7 +665,7 @@ func build(fam string) (map[string][]byte, []string, error) {
 	core, _ := assets.ReadFile("assets/core.js")
 	js := "window.SKYSLATE_CONFIG=" + j(map[string]string{"family": fam, "base": "/Pages/VCockpit/Instruments/SkySlate" + fam}) +
 		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(builtin)}}) +
-		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap()}) + ";\n"
+		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n"
 	files[base+"skyslate.js"] = append([]byte(js), core...)
 	type entry struct {
 		Path string `json:"path"`
@@ -657,66 +721,6 @@ func ascii(s string) string {
 	return b.String()
 }
 
-func install(fam string) ([]string, error) {
-	if packages() == "" {
-		return nil, errors.New("Choose your MSFS packages folder first")
-	}
-	dst := filepath.Join(community(), pkgName(fam))
-	if _, e := os.Lstat(dst); e == nil && readMarker(fam) == nil {
-		return nil, fmt.Errorf("A folder named %s is already in Community, but SkySlate did not make it. Move it away first", pkgName(fam))
-	}
-	files, notes, e := build(fam)
-	if e != nil {
-		return nil, e
-	}
-	/* write beside Community (same drive), then swap it in */
-	tmp, e := os.MkdirTemp(packages(), ".skyslate-")
-	if e != nil {
-		return nil, e
-	}
-	defer os.RemoveAll(tmp)
-	neu := filepath.Join(tmp, "new")
-	for p, b := range files {
-		f := filepath.Join(neu, filepath.FromSlash(p))
-		if e = os.MkdirAll(filepath.Dir(f), 0o755); e == nil {
-			e = os.WriteFile(f, b, 0o644)
-		}
-		if e != nil {
-			return nil, e
-		}
-	}
-	old := filepath.Join(tmp, "old")
-	had := false
-	if _, er := os.Lstat(dst); er == nil {
-		if e = os.Rename(dst, old); e != nil {
-			return nil, fmt.Errorf("The installed files are in use. Close MSFS and try again (%v)", e)
-		}
-		had = true
-	}
-	if e = os.Rename(neu, dst); e != nil {
-		if had {
-			_ = os.Rename(old, dst)
-		}
-		return nil, e
-	}
-	return notes, nil
-}
-func uninstall(fam string) error {
-	if readMarker(fam) == nil {
-		return errors.New("SkySlate is not installed here")
-	}
-	dst := filepath.Join(community(), pkgName(fam))
-	tmp, e := os.MkdirTemp(packages(), ".skyslate-")
-	if e != nil {
-		return e
-	}
-	defer os.RemoveAll(tmp)
-	if e = os.Rename(dst, filepath.Join(tmp, "old")); e != nil {
-		return fmt.Errorf("The installed files are in use. Close MSFS and try again (%v)", e)
-	}
-	return nil
-}
-
 type Family struct {
 	Family   string    `json:"family"`
 	Variants []Variant `json:"variants"`
@@ -726,17 +730,22 @@ type Family struct {
 	Version  string    `json:"version"`
 	Apply    bool      `json:"apply"`
 	New      bool      `json:"new"` // only SkySlate itself changed
+	Off      bool      `json:"off"` // installed, but not in Community right now
+	Dir      string    `json:"dir"` // the folder it is installed in
 }
 
 func family(fam string) Family {
 	vs, others := scan(fam)
 	f := Family{Family: fam, Variants: vs, Others: others, Status: "none"}
-	m := readMarker(fam)
+	dst, link := locate(fam)
+	if dst == "" {
+		return f
+	}
+	m := markerAt(dst, fam)
 	if m == nil {
 		return f
 	}
-	f.Version = m.Version
-	dst := filepath.Join(community(), pkgName(fam))
+	f.Version, f.Dir, f.Off = m.Version, filepath.Dir(dst), !isOn(dst, link)
 	for p, h := range m.Files {
 		if b, e := os.ReadFile(filepath.Join(dst, filepath.FromSlash(p))); e != nil || hash(b) != h {
 			f.Status, f.Detail = "damaged", "Some SkySlate files are missing or changed"

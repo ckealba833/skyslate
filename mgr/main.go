@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -74,11 +76,16 @@ func handler(tok, host string) http.Handler {
 		mu.Unlock()
 		if r.URL.Path == "/" && good(r.URL.Query().Get("t")) {
 			h, _ := assets.ReadFile("ui.html")
-			f, _ := assets.ReadFile("assets/font.css")
 			ic, _ := assets.ReadFile("assets/icons.json")
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self'; frame-ancestors 'none'")
-			io.WriteString(w, strings.NewReplacer("/*FONT*/", string(f), "/*ICONS*/{}", string(ic), "__VERSION__", version).Replace(string(h)))
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src data:; connect-src 'self'; frame-ancestors 'none'")
+			io.WriteString(w, strings.NewReplacer("/*ICONS*/{}", string(ic), "__VERSION__", version).Replace(string(h)))
+			return
+		}
+		if (r.URL.Path == "/pdf.mjs" || r.URL.Path == "/pdf.worker.mjs") && good(r.URL.Query().Get("t")) {
+			b, _ := assets.ReadFile("assets" + r.URL.Path)
+			w.Header().Set("Content-Type", "text/javascript")
+			_, _ = w.Write(b)
 			return
 		}
 		if r.URL.Path == "/pic" && good(r.URL.Query().Get("t")) {
@@ -94,6 +101,10 @@ func handler(tok, host string) http.Handler {
 		}
 		if r.Method != "POST" || !strings.HasPrefix(r.URL.Path, "/api/") || !good(r.Header.Get("X-SkySlate")) {
 			http.Error(w, "no", 403)
+			return
+		}
+		if r.URL.Path == "/api/browse" { // waits for the person, so it must not hold up anything else
+			reply(w, browse(), nil)
 			return
 		}
 		mu.Lock()
@@ -140,8 +151,13 @@ func state() map[string]any {
 	for _, c := range checklists() {
 		cl = append(cl, c.Name)
 	}
-	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate}
+	docs := []map[string]any{}
+	for _, d := range documents() {
+		docs = append(docs, map[string]any{"name": d.Name, "pages": d.Pages, "id": d.ID})
+	}
+	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate}
 	if packages() != "" {
+		s["community"], s["roots"], s["dir"] = community(), managerRoots(), loadSettings().Dir
 		s["families"] = []Family{family("777"), family("737")}
 	}
 	return s
@@ -196,6 +212,21 @@ func api(a string, q map[string]string) (any, error) {
 		}
 		livCache = nil
 		return install(fam)
+	case "home":
+		if e := needClosed(); e != nil {
+			return nil, e
+		}
+		livCache = nil
+		return nil, setHome(q["dir"])
+	case "on":
+		if e := needClosed(); e != nil {
+			return nil, e
+		}
+		d, l := locate(fam)
+		if d == "" || isOn(d, l) {
+			return nil, nil
+		}
+		return nil, switchOn(fam, d)
 	case "uninstall":
 		if e := needClosed(); e != nil {
 			return nil, e
@@ -283,8 +314,53 @@ func api(a string, q map[string]string) (any, error) {
 			return nil, e
 		}
 		return nil, os.Remove(filepath.Join(listDir(), n))
+	case "docpage", "docdone":
+		n, e := cleanName(q["name"])
+		if e != nil {
+			return nil, e
+		}
+		d := filepath.Join(docDir(), n)
+		if a == "docdone" {
+			c, _ := strconv.Atoi(q["pages"])
+			if c < 1 || c > 999 {
+				return nil, errors.New("Documents can have up to 999 pages")
+			}
+			b, _ := json.Marshal(Doc{Name: n, Pages: c})
+			return nil, os.WriteFile(filepath.Join(d, "doc.json"), b, 0o644)
+		}
+		i, _ := strconv.Atoi(q["page"])
+		b, e := base64.StdEncoding.DecodeString(q["data"])
+		if e != nil || i < 1 || i > 999 || !bytes.HasPrefix(b, []byte{0xff, 0xd8}) {
+			return nil, errors.New("A page could not be read")
+		}
+		if i == 1 { // a new copy replaces the old one
+			if e := os.RemoveAll(d); e != nil {
+				return nil, e
+			}
+		}
+		if e := os.MkdirAll(d, 0o755); e != nil {
+			return nil, e
+		}
+		return nil, os.WriteFile(filepath.Join(d, pageName(i)), b, 0o644)
+	case "adddoc":
+		n, e := cleanName(q["name"])
+		if e != nil || !strings.EqualFold(filepath.Ext(n), ".txt") {
+			return nil, errors.New("Use a PDF, a picture or a .txt file")
+		}
+		b, e := base64.StdEncoding.DecodeString(q["data"])
+		if e != nil {
+			return nil, errors.New("The file could not be read")
+		}
+		return nil, os.WriteFile(filepath.Join(docDir(), n), b, 0o644)
+	case "deldoc":
+		for _, d := range documents() {
+			if d.ID == q["id"] {
+				return nil, os.RemoveAll(d.path)
+			}
+		}
+		return nil, errors.New("That document is no longer there")
 	case "open":
-		p := map[string]string{"air": airDir(), "cust": custDir(), "list": listDir(), "data": dataDir()}[q["what"]]
+		p := map[string]string{"air": airDir(), "cust": custDir(), "list": listDir(), "docs": docDir(), "data": dataDir()}[q["what"]]
 		if p == "" {
 			return nil, errors.New("Unknown folder")
 		}

@@ -36,7 +36,7 @@ app('charts', {
             v.addEventListener('wheel', function (e) { e.preventDefault(); var b = v.getBoundingClientRect(); s.zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - b.left, e.clientY - b.top); });
         }
         this.day = Store.get('chday', null) === null ? Look.day() : Store.get('chday'); this.bar(); this.side();
-        if (!this.icao) { var p = Plan.p, n = Plan.now, i = p ? (n && n.fly && n.togo < p.dist / 2 ? p.arr.icao : p.dep.icao) : null; if (i) { this.go(i); } } else if (this.sel) { this.fitv(); }
+        if (this.want) { var w = this.want; this.want = null; this.side(); this.go(w, function () { var s2 = SKY.apps.charts, q = s2.pins().filter(function (x) { return x.a === w && x.c === s2.cat; })[0] || (s2.list || []).filter(function (x) { return x.c === s2.cat; })[0]; if (q && SKY.cur === 'charts') { s2.load(q); } }); } else if (!this.icao) { var p = Plan.p, n = Plan.now, i = p ? (n && n.fly && n.togo < p.dist / 2 ? p.arr.icao : p.dep.icao) : null; if (i) { this.go(i); } } else if (this.sel) { this.fitv(); }
         if (Store.get('chauto', false)) { this.phase(); }
     },
     bar: function () { var p = Plan.p, s = this, c = []; if (p) { c = [[p.dep.icao, p.dep.icao], [p.arr.icao, p.arr.icao]].concat(p.alt.slice(0, 1).map(function (a) { return [a.icao, a.icao]; })); } set('ch-n', this.icao ? esc(this.icao) + ', ' + (this.prov() === 'lido' ? 'LIDO' : 'Navigraph') : ''); set('ch-a', (c.length ? seg(c, this.icao, 'apt') : '') + '<input class="fld" id="ch-i" data-in="icao" placeholder="ICAO" style="width:150px">' + btn(this.prov() === 'lido' ? 'LIDO' : 'Navigraph', 'prov', { i: 'swap_horiz' })); },

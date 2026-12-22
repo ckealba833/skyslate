@@ -13,13 +13,18 @@ Windows may show "Windows protected your PC". Click **More info**, then **Run an
 
 SkySlate updates itself from this page. PMDG's own files are never changed, so Uninstall brings the original tablet back.
 
+## Install folder
+
+SkySlate installs to your Community folder. To keep it somewhere else, open **Settings, Install folder**. Library folders from MSFS Addon Manager are listed there, and you can choose any other folder. SkySlate then puts a link in Community, the same kind MSFS Addon Manager uses, so you can switch it on and off there.
+
 ## Pictures and checklists
 
-They live in `Documents\SkySlate`. Name a picture `PAL.jpg` in `Wallpapers\Airline` to show it on PAL liveries. Click **Apply** in the app after any change.
+Add wallpapers, manuals (PDF, pictures or text) and checklists in the app. They live in `Documents\SkySlate`. Name a picture `PAL.jpg` in `Wallpapers\Airline` to show it on PAL liveries. Click **Apply** in the app after any change.
 
 ## For development
 
-- `src/` is the tablet. `python build.py` joins it into `mgr/assets/` (run `npm install` first, for the icons and font).
+- `src/` is the tablet. `python build.py` joins it into `mgr/assets/` (run `npm install` first, for the small icons)
+- `art/icons.py` draws the app icons, and `mgr/icon.py` draws the Windows app icon.
 - `mgr/` is the Windows app, in Go. `mgr/assets/` is committed, so GitHub only needs Go to build.
 - Every push to `main` builds SkySlate.exe and publishes it. The commit title becomes the "What's new" line in the app.
 - `tests/` needs your own PMDG files, which are not included here.
