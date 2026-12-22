@@ -1,0 +1,63 @@
+# Builds SkySlate.exe on a Windows machine in GitHub's cloud and publishes it
+# on the Releases page as "Latest build". The app updates itself from there.
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: mgr
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: mgr/go.mod
+          cache: false
+
+      - name: Test
+        run: go vet . && go test .
+
+      - name: Build the app
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui -X main.buildID=${GITHUB_SHA::7}" -o ../SkySlate.exe .
+
+      - name: Publish as "Latest build" on the Releases page
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Built automatically from commit ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo
+            echo "What's new: $(git log -1 --pretty=%s)"
+            echo
+            echo "Download **SkySlate.exe** below. Windows may show 'Windows protected your PC' the first time: click More info, then Run anyway. The app updates itself after that."
+          } > notes.md
+          git tag -f latest
+          for attempt in 1 2 3; do
+            if git push -f origin refs/tags/latest && {
+                 if gh release view latest >/dev/null 2>&1; then
+                   gh release edit latest --title "Latest build" --notes-file notes.md --latest &&
+                   gh release upload latest SkySlate.exe LICENSES.txt --clobber
+                 else
+                   gh release create latest SkySlate.exe LICENSES.txt --title "Latest build" --notes-file notes.md --latest
+                 fi
+               }; then
+              exit 0
+            fi
+            echo "Publishing failed (attempt $attempt), trying again in 20 s"
+            sleep 20
+          done
+          exit 1

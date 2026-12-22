@@ -1,0 +1,60 @@
+AIRCRAFT: 777
+NAME: 777 normal checklist
+
+[Preflight]
+Oxygen | Tested, 100%
+Flight instruments | Heading and altimeter checked
+Parking brake | Set | @brake
+Fuel control switches | CUTOFF | @engines_off
+
+[Before start]
+Flight deck door | Closed and locked
+Passenger signs | Set | @seatbelts
+MCP | V2, heading and altitude set
+Takeoff speeds | V1, VR, V2 set
+CDU preflight | Completed
+Trim | Units, zero, zero | @trim
+Taxi and takeoff briefing | Completed
+Beacon | ON | @beacon
+
+[Before taxi]
+Anti-ice | As required
+Recall | Checked
+Autobrake | RTO
+Flight controls | Checked
+Ground equipment | Clear
+
+[Before takeoff]
+Flaps | Takeoff setting | @flaps
+
+[After takeoff]
+Landing gear | UP | @gear_up
+Flaps | UP | @flaps_up
+
+[Descent]
+Recall | Checked
+Notes | Checked
+Autobrake | Set
+Landing data | VREF and minimums set
+Approach briefing | Completed
+
+[Approach]
+Altimeters | Set
+
+[Landing]
+Speedbrake | ARMED | @spoilers_armed
+Landing gear | DOWN | @gear_down
+Flaps | Landing setting | @flaps
+
+[Shutdown]
+Hydraulic panel | Set
+Fuel pumps | OFF
+Flaps | UP | @flaps_up
+Parking brake | Set | @brake
+Fuel control switches | CUTOFF | @engines_off
+Weather radar | OFF
+
+[Secure]
+ADIRU | OFF
+Emergency lights | OFF
+Packs | OFF

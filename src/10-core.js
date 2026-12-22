@@ -1,0 +1,265 @@
+/* SkySlate for PMDG 737 & 777 - by Ridgeback.
+ * Adds apps to PMDG's own tablet at run time. Contains no PMDG code.
+ * LIDO chart access and georeferencing adapted from EFB+ by tomwhoca (MIT License). */
+var SKY = { v: '1.0.0', apps: {}, order: [], S: 1 };
+var CFG = window.SKYSLATE_CONFIG || { family: '777', base: '/Pages/VCockpit/Instruments/SkySlate777' };
+var USER = window.SKYSLATE_USER || { wallpapers: [], checklists: [], liveries: {} };
+SKY.cfg = CFG;
+function log() { try { console.log.apply(console, ['[SkySlate]'].concat([].slice.call(arguments))); } catch (e) { } }
+function safe(fn, d) { try { var r = fn(); return r === undefined ? d : r; } catch (e) { return d; } }
+function esc(s) { return ('' + (s === null || s === undefined ? '' : s)).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+/* SimBrief's JSON gives {} for an empty value */
+function str(v) { return (v === null || v === undefined || typeof v === 'object') ? '' : ('' + v).trim(); }
+function num(v) { var n = parseFloat(typeof v === 'object' ? NaN : v); return isFinite(n) ? n : null; }
+function arr(v) { return Array.isArray(v) ? v : (v && typeof v === 'object' && Object.keys(v).length ? [v] : []); }
+function pad(n, l) { n = '' + n; while (n.length < (l || 2)) { n = '0' + n; } return n; }
+function $(id) { return document.getElementById(id); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+/* every px in our markup is designed on a 1440 wide screen */
+function px(s) { return s.replace(/(-?\d*\.?\d+)px/g, function (m, n) { return (+(n * SKY.S).toFixed(2)) + 'px'; }); }
+function fpx(s) { var k = SKY.S * (Store.get('big', false) ? 1.18 : 1); return s.replace(/font-size:\s*(\d*\.?\d+)px/g, function (m, n) { return 'font-size:' + (+(n * k).toFixed(2)) + 'PX'; }); }
+function H(s) { return px(fpx(s)).replace(/PX/g, 'px'); }
+function ic(n, s, st) { var i = window.SKYSLATE_ICONS && SKYSLATE_ICONS[n]; return i ? '<svg class="ic" viewBox="0 -960 960 960" style="width:' + (s || 28) + 'px;height:' + (s || 28) + 'px;' + (st || '') + '"><path d="' + i + '"/></svg>' : ''; }
+
+/* ---------- storage (PMDG's own store, so it survives restarts) ---------- */
+var Store = {
+    mem: {},
+    get: function (k, d) {
+        if (k in this.mem) { return this.mem[k]; }
+        var v = safe(function () { return DataStoreWrapper.get('skyslate-' + k); });
+        if (v === undefined || v === null || v === '') { return d; }
+        try { v = JSON.parse(v); } catch (e) { return d; }
+        this.mem[k] = v; return v;
+    },
+    set: function (k, v) { this.mem[k] = v; safe(function () { DataStoreWrapper.add('skyslate-' + k, JSON.stringify(v)); }); },
+    /* long values are split, the sim store is meant for short strings */
+    setBig: function (k, v) {
+        var s = JSON.stringify(v), n = Math.ceil(s.length / 2000), old = this.get(k + '-n', 0), i;
+        for (i = 0; i < n; i++) { this.set(k + '-' + i, s.substr(i * 2000, 2000)); }
+        for (; i < old; i++) { this.set(k + '-' + i, ''); }
+        this.set(k + '-n', n);
+    },
+    getBig: function (k) {
+        var n = this.get(k + '-n', 0), s = '', i;
+        if (!n) { return null; }
+        for (i = 0; i < n; i++) { s += this.get(k + '-' + i, ''); }
+        return safe(function () { return JSON.parse(s); }, null);
+    }
+};
+
+/* ---------- units follow PMDG's own settings ---------- */
+var U = {
+    s: function (k, d) { return ('' + safe(function () { return Settings[k + '_unit']; }, d)).toLowerCase(); },
+    kg: function () { return this.s('weight', 'kg') !== 'lb'; },
+    wtN: function (kg, dec) { return kg === null || kg === undefined || !isFinite(kg) ? '--' : (this.kg() ? kg / 1000 : kg * 2.20462 / 1000).toFixed(dec === undefined ? 1 : dec); },
+    wtU: function () { return this.kg() ? 't' : 'klb'; },
+    wt: function (kg, d) { return this.wtN(kg, d) + ' ' + this.wtU(); },
+    alt: function (ft) { return ft === null || ft === undefined ? '--' : this.s('altitude', 'ft') === 'm' ? Math.round(ft * 0.3048).toLocaleString('en-US') + ' m' : Math.round(ft).toLocaleString('en-US') + ' ft'; },
+    len: function (m) { return m === null || m === undefined ? '--' : this.s('length', 'm') === 'ft' ? Math.round(m * 3.28084).toLocaleString('en-US') + ' ft' : Math.round(m).toLocaleString('en-US') + ' m'; },
+    temp: function (c) { return c === null || c === undefined ? '--' : this.s('temperature', 'c') === 'f' ? Math.round(c * 1.8 + 32) + ' °F' : Math.round(c) + ' °C'; },
+    pres: function (h) { return h === null || h === undefined ? '--' : this.s('pressure', 'hpa') === 'inhg' ? (h * 0.02953).toFixed(2) + ' inHg' : Math.round(h) + ' hPa'; },
+    dist: function (nm) { return nm === null || nm === undefined ? '--' : this.s('distance', 'nm') === 'km' ? Math.round(nm * 1.852).toLocaleString('en-US') + ' km' : Math.round(nm).toLocaleString('en-US') + ' nm'; }
+};
+function hm(sec) { if (sec === null || sec === undefined || !isFinite(sec)) { return '--:--'; } sec = ((Math.round(sec / 60) * 60) % 86400 + 86400) % 86400; return pad(Math.floor(sec / 3600)) + ':' + pad(Math.floor(sec % 3600 / 60)); }
+function dur(sec) { if (sec === null || !isFinite(sec)) { return '--'; } var m = Math.max(0, Math.round(sec / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
+function deg3(d) { d = Math.round((d % 360 + 360) % 360); return pad(d === 0 ? 360 : d, 3); }
+
+/* ---------- geography ---------- */
+var Geo = {
+    R: 3440.065, r: Math.PI / 180,
+    dist: function (a, b, c, d) { var r = this.r, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 2 * this.R * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y))); },
+    brg: function (a, b, c, d) { var r = this.r, y = Math.sin((d - b) * r) * Math.cos(c * r), x = Math.cos(a * r) * Math.sin(c * r) - Math.sin(a * r) * Math.cos(c * r) * Math.cos((d - b) * r); return (Math.atan2(y, x) / r + 360) % 360; }
+};
+
+/* ---------- live aircraft data ---------- */
+var Sim = {
+    d: {}, prev: {},
+    v: function (n, u) { return safe(function () { return SimVar.GetSimVarValue(n, u); }, null); },
+    n: function (n, u) { var x = this.v(n, u); return typeof x === 'number' && isFinite(x) ? x : null; },
+    pos: function () { var d = this.d; d.lat = this.n('PLANE LATITUDE', 'degrees'); d.lon = this.n('PLANE LONGITUDE', 'degrees'); d.hdg = this.n('PLANE HEADING DEGREES TRUE', 'degrees') || 0; return d; },
+    read: function () {
+        var d = this.d; this.prev = Object.assign({}, d); this.pos();
+        d.gs = this.n('GROUND VELOCITY', 'knots') || 0; d.alt = this.n('PLANE ALTITUDE', 'feet'); d.agl = this.n('PLANE ALT ABOVE GROUND', 'feet');
+        d.vs = this.n('VERTICAL SPEED', 'feet per minute') || 0; d.ground = !!this.n('SIM ON GROUND', 'bool');
+        d.zulu = this.n('E:ZULU TIME', 'seconds') || 0; d.local = this.n('E:LOCAL TIME', 'seconds') || 0;
+        d.day = this.n('E:ZULU DAY OF MONTH', 'number'); d.month = this.n('E:ZULU MONTH OF YEAR', 'number'); d.year = this.n('E:ZULU YEAR', 'number');
+        d.tod = this.n('E:TIME OF DAY', 'enum'); d.rate = this.n('E:SIMULATION RATE', 'number') || 1;
+        var f = this.n('FUEL TOTAL QUANTITY WEIGHT', 'pounds'); d.fuel = f === null ? null : f * 0.453592;
+        d.wdir = this.n('AMBIENT WIND DIRECTION', 'degrees'); d.wspd = this.n('AMBIENT WIND VELOCITY', 'knots');
+        d.eng = !!(this.n('GENERAL ENG COMBUSTION:1', 'bool') || this.n('GENERAL ENG COMBUSTION:2', 'bool')); d.brake = !!this.n('BRAKE PARKING POSITION', 'bool');
+        return d;
+    }
+};
+
+/* ---------- SimBrief plan, progress and automatic log ---------- */
+var Plan = {
+    p: null, ofp: null, at: 0,
+    build: function (o) {
+        var u = str(o.params && o.params.units).indexOf('kg') === 0 ? 1 : 0.453592, w = function (v) { v = num(v); return v === null ? null : v * u; };
+        var ap = function (a) { a = a || {}; return { icao: str(a.icao_code), iata: str(a.iata_code), name: str(a.name), lat: num(a.pos_lat), lon: num(a.pos_long), elev: num(a.elevation) || 0, rwy: str(a.plan_rwy), ta: num(a.trans_alt), tl: num(a.trans_level), metar: str(a.metar), taf: str(a.taf) }; };
+        var t = o.times || {}, g = o.general || {}, f = o.fuel || {}, wt = o.weights || {}, off = num(t.est_off), dep = ap(o.origin), arrv = ap(o.destination), fx = [], cum = 0, la = dep.lat, lo = dep.lon;
+        fx.push({ id: dep.icao, lat: dep.lat, lon: dep.lon, via: dep.rwy ? 'RWY ' + dep.rwy : '', st: 'SID', alt: dep.elev, t: 0, f: w(f.plan_takeoff) || w(f.plan_ramp), d: 0, k: 'apt' });
+        var seen = false;
+        arr(o.navlog && o.navlog.fix).forEach(function (x) {
+            var a = num(x.pos_lat), b = num(x.pos_long); if (a === null || b === null) { return; }
+            cum += Geo.dist(la, lo, a, b); la = a; lo = b; var id = str(x.ident), proc = str(x.is_sid_star) === '1'; if (!proc) { seen = true; }
+            var fir = x.fir_crossing && arr(x.fir_crossing.fir)[0];
+            fx.push({ id: id === 'TOC' ? 'Top of climb' : id === 'TOD' ? 'Top of descent' : id, n: str(x.name), lat: a, lon: b, via: str(x.via_airway) || 'DCT', st: proc ? (seen ? 'STAR' : 'SID') : 'ENR', alt: num(x.altitude_feet), t: num(x.time_total), f: w(x.fuel_plan_onboard), d: cum, mora: num(x.mora), fr: str(x.frequency), wd: num(x.wind_dir), ws: num(x.wind_spd), k: id === 'TOC' ? 'toc' : id === 'TOD' ? 'tod' : id === arrv.icao ? 'apt' : 'fix', fir: fir ? str(fir.fir_icao) : '' });
+        });
+        var last = fx[fx.length - 1];
+        if (last.id !== arrv.icao && arrv.lat !== null) { cum += Geo.dist(la, lo, arrv.lat, arrv.lon); fx.push({ id: arrv.icao, lat: arrv.lat, lon: arrv.lon, via: 'APP', st: 'STAR', alt: arrv.elev, t: num(t.est_on) && off ? num(t.est_on) - off : last.t, f: w(f.plan_landing), d: cum, k: 'apt' }); }
+        return {
+            key: str(o.params && o.params.request_id) || dep.icao + arrv.icao + str(o.params && o.params.time_generated), gen: num(o.params && o.params.time_generated), airac: str(o.params && o.params.airac),
+            cs: str(o.atc && o.atc.callsign), no: str(g.icao_airline) + str(g.flight_number), al: str(g.icao_airline), reg: str(o.aircraft && o.aircraft.reg), type: str(o.aircraft && o.aircraft.icaocode),
+            dep: dep, arr: arrv, alt: arr(o.alternate).map(ap), fx: fx, dist: cum, off: off, out: num(t.est_out), on: num(t.est_on), inn: num(t.est_in), fl: num(g.initial_altitude), ci: str(g.costindex), route: str(g.route), wind: str(g.avg_wind_dir) + '/' + str(g.avg_wind_spd),
+            sid: str(g.sid_ident) || (fx[1] && fx[1].st === 'SID' ? fx[1].via : ''), star: str(g.star_ident) || (function () { for (var i = fx.length - 2; i > 0; i--) { if (fx[i].st === 'STAR') { return fx[i].via; } } return ''; })(),
+            fuel: { ramp: w(f.plan_ramp), to: w(f.plan_takeoff), land: w(f.plan_landing), trip: w(f.enroute_burn), cont: w(f.contingency), alt: w(f.alternate_burn), res: w(f.reserve), extra: w(f.extra), taxi: w(f.taxi), etops: w(f.etops) },
+            wt: { zfw: w(wt.est_zfw), mzfw: w(wt.max_zfw), tow: w(wt.est_tow), mtow: w(wt.max_tow), lw: w(wt.est_ldw), mlw: w(wt.max_ldw), pax: str(wt.pax_count_actual) || str(wt.pax_count), cargo: w(wt.cargo) },
+            etops: this.etops(o.etops), xml: str(o.params && o.params.xml_file)
+        };
+    },
+    etops: function (e) {
+        if (!e || !Object.keys(e).length) { return null; }
+        var P = function (x, l) { return x && num(x.pos_lat) !== null ? { l: l, lat: num(x.pos_lat), lon: num(x.pos_long), t: num(x.elapsed_time), a: str(x.icao_code) } : null; }, o = [];
+        o.push(P(e.entry, 'Entry')); arr(e.equal_time_point).forEach(function (x, i) { var q = P(x, 'ETP ' + (i + 1)); if (q) { q.d = arr(x.div_airport).map(function (y) { return str(y.icao_code); }).join(' / '); } o.push(q); }); o.push(P(e.exit, 'Exit'));
+        return { rule: str(e.rule), pts: o.filter(Boolean), apt: arr(e.suitable_airport).map(function (x) { return { icao: str(x.icao_code), name: str(x.name), lat: num(x.pos_lat), lon: num(x.pos_long), from: num(x.suitability_start), to: num(x.suitability_end) }; }) };
+    },
+    load: function (o) {
+        var np; try { np = this.build(o); } catch (e) { log('plan failed', e && e.stack || e); toast('This SimBrief plan could not be read.', 'warning'); return; }
+        var same = this.p && this.p.key === np.key; this.ofp = o; this.p = np;
+        if (!same) { this.log = {}; this.leg = 0; Store.set('log', {}); Store.set('leg', 0); Store.set('notes', {}); this.warned = {}; }
+        Store.setBig('plan', np);
+        if (np.xml) { var r = Store.get('recent', []).filter(function (x) { return x.xml !== np.xml; }); r.unshift({ xml: np.xml, t: np.dep.icao + ' to ' + np.arr.icao, no: np.no, gen: np.gen }); Store.set('recent', r.slice(0, 8)); }
+        this.progress(); emit('plan'); toast(np.dep.icao + ' to ' + np.arr.icao + ' loaded', 'check_circle');
+    },
+    resume: function () { var p = Store.getBig('plan'); if (p && p.fx) { this.p = p; this.log = Store.get('log', {}); this.leg = Store.get('leg', 0); } },
+    log: {}, leg: 0, now: null, warned: {},
+    fetch: function (xml) {
+        var self = this, id = str(safe(function () { return Settings.simbrief_id; }));
+        if (!xml && (!id || id === 'NONE')) { dialog('SimBrief is not set up', 'Open Settings from the Home Screen and enter your SimBrief alias.'); return; }
+        if (this.busy) { return; } this.busy = true; emit('plan'); toast('Loading from SimBrief', 'sync');
+        var done = function (o) { self.busy = false; if (o && o.origin) { var b = bus(); if (b) { safe(function () { b.getPublisher().pub('simbrief_data', o); }); } if (self.ofp !== o) { self.load(o); } } else { emit('plan'); dialog('Plan not loaded', 'SimBrief did not return a flight plan. Check your alias in Settings, and that a plan has been generated.'); } };
+        var u = xml ? 'https://www.simbrief.com/ofp/flightplans/xml/' + xml.replace(/^.*\//, '') : 'https://www.simbrief.com/api/xml.fetcher.php?username=' + encodeURIComponent(id.toLowerCase()) + '&json=1';
+        http(u, function (e, t) {
+            if (e) { self.busy = false; emit('plan'); dialog('Could not reach SimBrief', self.p ? 'Your last plan is still loaded. Check your internet connection and try again.' : 'Check your internet connection and try again.'); return; }
+            done(safe(function () { return xml ? xmlToObj(t) : JSON.parse(t); }, null));
+        });
+    },
+    /* position along the route, times and fuel for everything ahead */
+    progress: function () {
+        var p = this.p, d = Sim.d; this.now = null; if (!p || d.lat === null || d.lat === undefined) { return null; }
+        var fx = p.fx, best = null, i, L, a, b, x, y, k;
+        for (i = Math.max(0, this.leg); i < fx.length - 1 && i <= this.leg + 6; i++) {
+            a = fx[i]; b = fx[i + 1]; L = b.d - a.d; k = Math.cos(d.lat * Geo.r); var bx = (b.lon - a.lon) * k, by = b.lat - a.lat, n = bx * bx + by * by, f = n ? (((d.lon - a.lon) * k) * bx + (d.lat - a.lat) * by) / n : 1;
+            x = a.lon + (b.lon - a.lon) * clamp(f, 0, 1); y = a.lat + (b.lat - a.lat) * clamp(f, 0, 1); var off = Geo.dist(d.lat, d.lon, y, x);
+            if (!best || off < best.off - 0.2) { best = { i: i, f: clamp(f, 0, 1), off: off, d: a.d + L * clamp(f, 0, 1) }; }
+        }
+        if (!best) { best = { i: fx.length - 1, f: 1, off: 0, d: p.dist }; }
+        if (d.ground && this.leg === 0) { best = { i: 0, f: 0, off: best.off, d: 0 }; }
+        var fa = fx[best.i], fb = fx[Math.min(best.i + 1, fx.length - 1)], mix = function (q) { return fa[q] === null || fb[q] === null ? null : fa[q] + (fb[q] - fa[q]) * best.f; };
+        var z = d.zulu, pt = mix('t'), pf = mix('f'), self = this, fly = !d.ground && this.log[0], base = fly ? z - pt : (p.off !== null ? p.off % 86400 : z), tod = null;
+        for (i = 1; i < fx.length; i++) { if (fx[i].k === 'tod') { tod = fx[i]; } }
+        if (!tod) { tod = { d: p.dist - ((p.fl || 35000) - p.arr.elev) / 318 - 8 }; tod.t = null; for (i = 1; i < fx.length; i++) { if (fx[i].d >= tod.d) { a = fx[i - 1]; b = fx[i]; tod.t = a.t + (b.t - a.t) * (tod.d - a.d) / Math.max(.1, b.d - a.d); break; } } }
+        var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : 0, res = (p.fuel.alt || 0) + (p.fuel.res || 0), land = fx[fx.length - 1].f + dF;
+        this.now = {
+            leg: best.i, f: best.f, off: best.off, d: best.d, togo: Math.max(0, p.dist - best.d), next: fb, nextD: Math.max(0, fb.d - best.d), nextT: Math.max(0, fb.t - pt), fly: !!fly, dF: dF, land: land, res: res, margin: land - res, planLand: fx[fx.length - 1].f, pf: pf,
+            eta: base + fx[fx.length - 1].t, tod: tod, todD: tod.d - best.d, todT: tod.t - pt, late: fly && p.off !== null ? wrap(base - p.off % 86400) : 0,
+            etaAt: function (j) { return base + fx[j].t; }, efob: function (j) { return fx[j].f + dF; }
+        };
+        /* how the aircraft sits against a 3 degree path */
+        var td = this.now.togo; this.now.path = (d.alt || 0) - Math.min(p.fl || 60000, p.arr.elev + td * 318); this.now.need = td > 1 && d.gs > 60 ? -((d.alt || 0) - p.arr.elev - 50) / (td / d.gs * 60) : 0;
+        return this.now;
+    },
+    rec: function (i, t, f) { this.log[i] = { t: Math.round(t), f: f }; Store.set('log', this.log); },
+    tick: function () {
+        var d = Sim.d, q = Sim.prev, p = this.p, i;
+        if (!p) { return; }
+        if (q.ground && !d.ground && d.gs > 60 && !this.log[0]) { this.rec(0, d.zulu, d.fuel); this.leg = 0; Store.set('leg', 0); }
+        var n = this.progress(); if (!n) { return; }
+        if (n.fly && n.leg > this.leg && n.off < 60) { if (Store.get('auto', true)) { for (i = this.leg + 1; i <= n.leg; i++) { if (!this.log[i]) { this.rec(i, d.zulu, d.fuel); } } } this.leg = n.leg; Store.set('leg', this.leg); emit('log'); }
+        if (n.fly) {
+            this.once('tod', n.todT > 0 && n.todT < 600, 'Top of descent in 10 minutes', 'flight_land');
+            this.once('res', n.margin < 0, 'Fuel at landing is below your reserves', 'warning');
+            this.once('low', n.margin >= 0 && n.dF < -0.05 * (p.fuel.trip || 1e9), 'You are burning more than planned', 'local_gas_station');
+        }
+    },
+    once: function (k, c, m, i) { if (c && !this.warned[k]) { this.warned[k] = 1; notify(m, i); } }
+};
+function wrap(s) { s = ((s % 86400) + 86400) % 86400; return s > 43200 ? s - 86400 : s; }
+
+/* ---------- network ---------- */
+function http(url, cb) {
+    var done = false, fin = function (e, t) { if (!done) { done = true; cb(e, t); } };
+    try {
+        var x = new XMLHttpRequest(); x.open('GET', url, true); x.timeout = 20000;
+        x.onreadystatechange = function () { if (x.readyState === 4) { x.status >= 200 && x.status < 300 && x.responseText ? fin(null, x.responseText) : fin(new Error('HTTP ' + x.status)); } };
+        x.ontimeout = x.onerror = function () { fin(new Error('network')); }; x.send();
+    } catch (e) { fin(e); }
+}
+var netCache = {};
+function getJson(url, ttl, cb) { var c = netCache[url]; if (c && Date.now() - c.t < ttl) { cb(null, c.j); return; } http(url, function (e, t) { var j = e ? null : safe(function () { return JSON.parse(t); }, null); if (j) { netCache[url] = { t: Date.now(), j: j }; } cb(j ? null : (e || new Error('data')), j); }); }
+function xmlToObj(t) {
+    var root = new DOMParser().parseFromString(t, 'text/xml').documentElement;
+    var w = function (n) { var o = {}, k = 0; for (var c = n.firstChild; c; c = c.nextSibling) { if (c.nodeType === 1) { k++; var v = w(c); if (c.nodeName in o) { if (!Array.isArray(o[c.nodeName])) { o[c.nodeName] = [o[c.nodeName]]; } o[c.nodeName].push(v); } else { o[c.nodeName] = v; } } } return k ? o : (n.textContent.trim() || {}); };
+    return w(root);
+}
+
+/* ---------- events, tablet bus ---------- */
+var subs = {};
+function on(e, f) { (subs[e] = subs[e] || []).push(f); }
+function emit(e, a) { (subs[e] || []).forEach(function (f) { try { f(a); } catch (x) { log('event ' + e, x && x.stack || x); } }); }
+function bus() { var t = document.querySelector('pmdg-tablet'); return t && t.eventBus || null; }
+function side() { var f = $('FullScreen'); return f && f.getAttribute('data-tablet-side') === 'fo' ? 'FO' : 'CA'; }
+function plane(m) { safe(function () { MessageService.postPlaneMessage(m); }); }
+
+/* ---------- weather text ---------- */
+var Wx = {
+    parse: function (m) {
+        if (!m) { return null; } var o = { raw: m }, x;
+        if ((x = /\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)\b/.exec(m))) { var k = x[4] === 'MPS' ? 1.94384 : 1; o.dir = x[1] === 'VRB' ? null : +x[1]; o.spd = Math.round(x[2] * k); o.gust = x[3] ? Math.round(x[3] * k) : null; o.wind = (x[1] === 'VRB' ? 'Variable' : x[1]) + ' at ' + o.spd + (o.gust ? ' gusting ' + o.gust : '') + ' kt'; }
+        if ((x = /\s(M?\d{2})\/(M?\d{2})?\b/.exec(m))) { o.t = +x[1].replace('M', '-'); o.dp = x[2] ? +x[2].replace('M', '-') : null; }
+        if ((x = /\bQ(\d{4})\b/.exec(m))) { o.q = +x[1]; } else if ((x = /\bA(\d{4})\b/.exec(m))) { o.q = x[1] / 100 / 0.02953; }
+        var vis = 9999; if (/\bCAVOK\b/.test(m)) { vis = 9999; } else if ((x = /\s(\d{4})(?:NDV)?\s/.exec(m.replace(/^\S*\s?\S+\s\d{6}Z/, '')))) { vis = +x[1]; } else if ((x = /\s(?:(\d+)\s)?(M)?(\d+)(?:\/(\d+))?SM\b/.exec(m))) { vis = ((+x[1] || 0) + x[3] / (x[4] || 1)) * 1609; }
+        o.vis = vis; var ceil = null, re = /\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g, c, cl = []; while ((c = re.exec(m))) { cl.push(c); if (/BKN|OVC|VV/.test(c[1]) && (ceil === null || c[2] * 100 < ceil)) { ceil = c[2] * 100; } }
+        o.ceil = ceil; o.cloud = cl.length ? { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Obscured' }[cl[0][1]] + ' ' + (cl[0][2] * 100).toLocaleString('en-US') + ' ft' : 'Clear';
+        var cv = ceil === null ? 99999 : ceil; o.cat = cv < 500 || vis < 1600 ? 'LIFR' : cv < 1000 || vis < 4800 ? 'IFR' : cv <= 3000 || vis <= 8000 ? 'MVFR' : 'VFR';
+        if ((x = /\b(\d{2})(\d{2})(\d{2})Z\b/.exec(m))) { o.age = Math.round(((Sim.d.zulu || 0) - (x[2] * 3600 + x[3] * 60)) / 60); if (o.age < -720) { o.age += 1440; } }
+        return o;
+    },
+    metar: function (icao, cb) {
+        http('https://metar.vatsim.net/' + icao, function (e, t) {
+            t = (t || '').trim().split('\n')[0]; if (!e && t.indexOf(icao) >= 0) { var c = Store.get('wx', {}); c[icao] = t; var k = Object.keys(c); if (k.length > 12) { delete c[k[0]]; } Store.set('wx', c); cb(t); return; }
+            var p = Plan.p, o = Store.get('wx', {})[icao] || (p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao; }).map(function (a) { return a.metar; })[0]); if (o) { cb(o, true); return; }
+            try { Coherent.call('GET_METAR_BY_IDENT', icao).then(function (r) { cb(r && (r.metarString || r.metar) || (typeof r === 'string' ? r : null)); }, function () { cb(null); }); } catch (x) { cb(null); }
+        });
+    },
+    taf: function (icao, cb) { var p = Plan.p, o = p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao && a.taf; })[0]; if (o) { cb(o.taf); return; } try { Coherent.call('GET_TAF_BY_IDENT', icao).then(function (r) { cb(r && (r.tafString || r.taf) || (typeof r === 'string' ? r : null)); }, function () { cb(null); }); } catch (x) { cb(null); } },
+    comp: function (w, hdg) { if (!w || w.dir === null || w.dir === undefined || hdg === null) { return null; } var a = (w.dir - hdg) * Geo.r; return { head: Math.round(w.spd * Math.cos(a)), cross: Math.round(Math.abs(w.spd * Math.sin(a))), side: Math.sin(a) >= 0 ? 'right' : 'left' }; },
+    color: { VFR: 'var(--good)', MVFR: 'var(--p)', IFR: 'var(--bad)', LIFR: '#D99BFF' }
+};
+
+/* ---------- airports from the sim ---------- */
+var Apt = {
+    c: {},
+    get: function (icao, cb) {
+        var s = this; icao = icao.toUpperCase(); if (this.c[icao]) { cb(this.c[icao]); return; }
+        var t = setTimeout(function () { fin(null); }, 9000), dn = false, fin = function (f) { if (dn) { return; } dn = true; clearTimeout(t); if (f) { s.c[icao] = f; } cb(f); };
+        try { SimUtils.getAirportFromSim(icao).then(function (f) { fin(f ? s.parse(f, icao) : null); }, function () { fin(null); }); } catch (e) { fin(null); }
+    },
+    text: function (v) { v = str(v); if (v.indexOf('TT:') === 0) { v = safe(function () { return Utils.Translate(v); }, '') || ''; if (v.indexOf('TT:') === 0) { v = ''; } } return v; },
+    parse: function (f, icao) {
+        var s = this, L = { 0: '', 1: 'L', 2: 'R', 3: 'C' }, o = { icao: icao, name: s.text(f.name), lat: f.lat, lon: f.lon, rw: [], fq: [], elev: null, max: 0 };
+        var mv = safe(function () { return MagVar.get(f.lat, f.lon); }, 0) || 0, il = function (q) { return q && q.freqMHz ? q.freqMHz.toFixed(2) : ''; };
+        (f.runways || []).forEach(function (r) {
+            var n = ('' + r.designation).split('-'), e = r.primaryElevation !== undefined ? r.primaryElevation : r.elevation; if (e !== undefined) { o.elev = Math.max(o.elev === null ? -999 : o.elev, e); } o.max = Math.max(o.max, r.length || 0);
+            [[n[0], r.designatorCharPrimary, r.direction, r.primaryILSFrequency], [n[1], r.designatorCharSecondary, r.direction + 180, r.secondaryILSFrequency]].forEach(function (z) { if (z[0]) { o.rw.push({ id: pad(z[0]) + (L[z[1]] || ''), h: ((z[2] - mv) % 360 + 360) % 360, len: r.length, wid: r.width, ils: il(z[3]) }); } });
+        });
+        o.rw.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+        var T = ['', 'ATIS', 'Multicom', 'Unicom', 'CTAF', 'Ground', 'Tower', 'Clearance', 'Approach', 'Departure', 'Centre', 'FSS', 'AWOS', 'ASOS', 'Clearance pre-taxi', 'Remote clearance'];
+        (f.frequencies || []).forEach(function (q) { if (q.freqMHz) { o.fq.push({ n: s.text(q.name) || T[q.type] || 'Radio', f: q.freqMHz.toFixed(3) }); } });
+        return o;
+    },
+    near: function (lat, lon, nm, max, cb) {
+        try { var FL = SimUtils.facilityLoader, self = this; Promise.resolve(this.ses || FL.startNearestSearchSession(FacilitySearchType.Airport)).then(function (ses) { if (!self.ses) { self.ses = ses; safe(function () { ses.setAirportFilter(false, 2); }); self.known = {}; } return ses.searchNearest(lat, lon, nm * 1852, max); }).then(function (r) { (r.removed || []).forEach(function (i) { delete self.known[i]; }); (r.added || []).forEach(function (i) { self.known[i] = 1; }); return Promise.all(Object.keys(self.known).map(function (i) { return FL.getFacility(FacilityType.Airport, i).then(function (f) { return self.parse(f, i.substr(-5).trim() || i.trim()); }, function () { return null; }); })); }).then(function (l) { cb(l.filter(Boolean)); }, function (e) { log('nearest', e); cb([]); }); } catch (e) { log('nearest', e); cb([]); }
+    }
+};

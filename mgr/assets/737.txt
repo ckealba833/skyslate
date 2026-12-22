@@ -1,0 +1,76 @@
+AIRCRAFT: 737
+NAME: 737 normal checklist
+
+[Preflight]
+Oxygen | Tested, 100%
+Navigation and display switches | NORMAL, AUTO
+Window heat | ON
+Pressurisation mode | AUTO
+Flight instruments | Heading and altimeter checked
+Parking brake | SET | @brake
+Engine start levers | CUTOFF | @engines_off
+
+[Before start]
+Flight deck door | Closed and locked
+Fuel | On board, pumps ON | @fuel
+Passenger signs | SET | @seatbelts
+Windows | Locked
+MCP | V2, heading and altitude set
+Takeoff speeds | V1, VR, V2 set
+CDU preflight | Completed
+Rudder and aileron trim | Free and zero
+Taxi and takeoff briefing | Completed
+Anti-collision light | ON | @beacon
+
+[Before taxi]
+Generators | ON
+Probe heat | ON
+Anti-ice | As required
+Isolation valve | AUTO
+Engine start switches | CONT
+Recall | Checked
+Autobrake | RTO
+Engine start levers | IDLE | @engines
+Flight controls | Checked
+Ground equipment | Clear
+
+[Before takeoff]
+Flaps | Takeoff setting, green light | @flaps
+Stabiliser trim | Units set | @trim
+
+[After takeoff]
+Engine bleeds | ON
+Packs | AUTO
+Landing gear | UP and OFF | @gear_up
+Flaps | UP, no lights | @flaps_up
+
+[Descent]
+Pressurisation | Landing altitude set
+Recall | Checked
+Autobrake | Set
+Landing data | VREF and minimums set
+Approach briefing | Completed
+
+[Approach]
+Altimeters | Set
+
+[Landing]
+Engine start switches | CONT
+Speedbrake | ARMED | @spoilers_armed
+Landing gear | DOWN | @gear_down
+Flaps | Landing setting, green light | @flaps
+
+[Shutdown]
+Fuel pumps | OFF
+Probe heat | OFF
+Hydraulic panel | Set
+Flaps | UP | @flaps_up
+Parking brake | Set | @brake
+Engine start levers | CUTOFF | @engines_off
+Weather radar | OFF
+
+[Secure]
+IRS mode selectors | OFF
+Emergency exit lights | OFF
+Window heat | OFF
+Packs | OFF
