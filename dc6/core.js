@@ -289,7 +289,7 @@ function dc6Trip(nm, alt, id, lb, wind) {
     for (let i = 0; i < 5; i++) { const s = dc6PowerSpeed(id, alt, Math.min(w, 97200)); if (!s || w > 104000 || w > 97200 && alt > 16000) { return null; } const gs = Math.max(60, s.tas + wind), t = rest / 5 / gs; tas += s.tas / 5; hr += t; f += t * 4 * p.ff; w -= t * 4 * p.ff; }
     return { hr: hr, lb: f, tas: tas };
 }
-const DC6_NOTES = [["squawk", "Squawk", 4, "num", 150], ["clear", "Clearance", 200, "", 250], ["atis", "ATIS", 200, "", 250], ["freq", "Frequencies", 160, "", 200], ["free", "Other notes", 200, "", 220]];
+const DC6_NOTES = [["squawk", "Squawk", 4, "num", 150], ["clear", "Clearance", 200, "", 240], ["atis", "ATIS", 200, "", 236], ["freq", "Frequencies", 160, "", 200], ["free", "Other notes", 200, "", 220]];
 /* Balance: every payload station where the aircraft's own flight model puts it, in feet behind its datum. Station 1 is the captain and 2 the
    first officer, then seven rows or deck positions, cabin crew, forward hold and aft hold. PMDG writes the passengers to stations 1 to 7 and
    the baggage to 8 to 10, so what counts is where those stations are, not what was meant to go there. main: the main wheels, where it tips. */
@@ -922,11 +922,11 @@ class DC6Efb extends BaseInstrument {
         v.id = "xKbv"; mk.id = "xKbM"; box.appendChild(mk);
         dc6Add(box, dc6El("x-kbt", this.kb.title), v);
         (num ? ["123", "456", "789", this.kb.num === "sign" ? "-0." : "0"] : ["1234567890", "QWERTYUIOP", "ASDFGHJKL", this.kb.long ? "ZXCVBNM.,/-" : "ZXCVBNM_-."]).forEach((r, i) => {
-            const row = dc6El("x-kr"); row.style.top = 350 + i * 146 + "px"; if (num) { row.style.top = 350 + i * 146 + "px"; }
+            const row = dc6El("x-kr"); row.style.top = 440 + i * 190 + "px";
             r.split("").forEach((c) => row.appendChild(dc6El("x-key" + (num ? " num" : ""), c, "key:" + c)));
             box.appendChild(row);
         });
-        const row = dc6El("x-kr"); row.style.top = "944px";
+        const row = dc6El("x-kr"); row.style.top = "1236px";
         (this.kb.long ? ["Cancel", "Clear", "Space", "Delete", "OK"] : ["Cancel", "Clear", "Delete", "OK"]).forEach((c) => row.appendChild(dc6El("x-key w" + (this.kb.long ? " five" : "") + (c === "OK" ? " go" : ""), c, "key:" + c)));
         dc6Add(h, dc6Add(box, row)); this.typeMark();
     }
@@ -1147,7 +1147,7 @@ class DC6Efb extends BaseInstrument {
         const c = this.box("position:absolute;top:114px;left:1326px;width:530px"), D = this.box("position:absolute;left:0;top:114px;width:1230px;height:1140px"), ex = (n) => this.sim("EXIT OPEN:" + n, "percent"); D.appendChild(this.drawPlane()); dc6Add(p, D, c);
         /* Each tag sits beside its place on the aircraft, with a line to it. x and s: inches from the centre line and from the nose. */
         const tag = (l, y, n, st, on, act, x, s) => {
-            const wd = y === 312 ? 262 : 292, px = 615 + x * 0.868, py = 30 + s * 0.868, x0 = l ? wd : 1230 - wd, ym = y + 47, k = l ? 1 : -1, bend = Math.max(12, Math.min(Math.abs(px - x0) - 10, Math.abs(px - x0) - Math.abs(py - ym) * 0.8)), col = on ? "#3b45b4" : "#8d9092", ln = this.box("position:absolute;left:0;top:0;width:1230px;height:1140px;pointer-events:none");
+            const wd = y === 312 ? 262 : 292, px = 615 + x * 0.858, py = 25 + s * 0.858, x0 = l ? wd : 1230 - wd, ym = y + 47, k = l ? 1 : -1, bend = Math.max(12, Math.min(Math.abs(px - x0) - 10, Math.abs(px - x0) - Math.abs(py - ym) * 0.8)), col = on ? "#3b45b4" : "#8d9092", ln = this.box("position:absolute;left:0;top:0;width:1230px;height:1140px;pointer-events:none");
             ln.innerHTML = '<svg width="1230" height="1140" viewBox="0 0 1230 1140"><path d="M' + x0 + " " + ym + " L" + (x0 + k * bend).toFixed(1) + " " + ym + " L" + px.toFixed(1) + " " + py.toFixed(1) + '" style="fill:none;stroke:' + col + ';stroke-width:4;stroke-linejoin:round"/><circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="10" style="fill:' + col + ';stroke:#f3f3f0;stroke-width:3"/></svg>';
             const t = this.box("position:absolute;top:" + y + "px;left:" + (l ? 0 : 1230 - wd) + "px;width:" + wd + "px;height:94px;padding:2px 18px;border-radius:18px;border:4px solid " + (on ? "#3b45b4;background:#3b45b4;color:#fff" : "#212326;background:#f3f3f0"), "", null, act); dc6Add(D, ln, dc6Add(t, this.box("font-size:34px;line-height:42px;font-weight:600;white-space:nowrap", "", n), this.box("font-size:32px;line-height:38px", "", st))); };
         const door = (l, y, n, k, act, x, s) => { const v = ex(k); tag(l, y, n, v > 0 && v < 99 ? "Moving" : v > 0 ? "Open" : "Closed", v > 0, act, x, s); }, gear = (l, y, n, k, act, x, s, yes, no) => { const v = this.on(k); tag(l, y, n, v ? yes : no, v, act, x, s); };
@@ -1221,7 +1221,7 @@ class DC6Efb extends BaseInstrument {
     }
     grid4(p, rows) {
         rows.forEach((r) => {
-            const d = this.box("display:flex;align-items:center;height:" + (r.h || 96) + "px;border-bottom:2px solid #a9abaa"), n = this.box("width:420px;font-size:38px;font-weight:600", "", r.n); d.appendChild(n);
+            const d = this.box("display:flex;align-items:center;height:" + (r.h || 94) + "px;border-bottom:2px solid #a9abaa"), n = this.box("width:420px;font-size:38px;font-weight:600", "", r.n); d.appendChild(n);
             r.c.forEach((c) => { const x = typeof c === "string" ? this.box("text-align:center;font-size:" + (r.t || 40) + "px", r.b ? "" : "x-t", c) : c; x.style.flex = "1 1 0"; if (r.b) { x.style.fontWeight = "700"; } d.appendChild(x); }); p.appendChild(d);
         });
     }
@@ -1252,7 +1252,7 @@ class DC6Efb extends BaseInstrument {
     pOptions(p) {
         this.head(p);
         const col = (l) => { const c = this.box("position:absolute;top:114px;width:892px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(964);
-        const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 112) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
+        const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 106) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
         a.appendChild(dc6El("x-sec", "Realism"));
         DC6_OPTS.forEach((o, i) => { const on = this.on(o[1]); a.appendChild(dc6Add(dc6El("x-sw", null, "opt:" + i), dc6El("n", o[0]), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off"))); });
         const off = this.on("DC6EFB_SMOKE_OFF"), g = this.L("GPSandRadioOptions"), sel = (x) => x ? "sel" : "";
@@ -1401,8 +1401,8 @@ class DC6Efb extends BaseInstrument {
         }
         const miss = [["airport", [q.icao ? 1 : NaN]], ["weight", q.lb], ["elevation", q.elev], ["temperature", q.oat], ["wind", q.wind]].filter((x) => !has(x[1])).map((x) => x[0]);
         if (miss.length) { const e = DC6Data.wx[q.icao]; R.appendChild(this.box("font-size:44px;line-height:62px;margin-top:20px", "", !q.icao ? "Set the " + (to ? "departure" : "arrival") + " airport to fill everything in." : e && e.busy ? "Getting the weather." : "Enter the " + miss.join(", ").replace(/, ([^,]*)$/, " and $1") + " to see the figures.")); return; }
-        const r = this.perfResult(this.pf.side, q), sp = this.box("display:flex;border-bottom:6px solid #212326;padding-bottom:16px");
-        (to ? r.speeds.concat([["Flaps up", r.vf]]) : r.speeds).forEach((x) => sp.appendChild(dc6Add(this.box("flex:1 1 0"), this.box("font-size:38px;font-weight:600", "", x[0]), this.box("font-size:136px;line-height:124px;white-space:nowrap", "x-hand", String(x[1]))))); R.appendChild(sp);
+        const r = this.perfResult(this.pf.side, q), sp = this.box("display:flex;border-bottom:6px solid #212326;padding-bottom:6px");
+        (to ? r.speeds.concat([["Flaps up", r.vf]]) : r.speeds).forEach((x) => sp.appendChild(dc6Add(this.box("flex:1 1 0"), this.box("font-size:38px;font-weight:600", "", x[0]), this.box("font-size:122px;line-height:106px;white-space:nowrap", "x-hand", String(x[1]))))); R.appendChild(sp);
         if (to) { R.appendChild(this.kv("Engine power", (pw.m === "wet" ? "Wet" : "Dry") + (pw.why ? ", " + pw.why : ""))); }
         if (isFinite(r.need)) {
             if (!to) { R.appendChild(this.kv("Distance from 50 ft", ft(r.dist))); }
@@ -1415,7 +1415,7 @@ class DC6Efb extends BaseInstrument {
         if (isFinite(r.need) && has(q.len) && r.notes.length < 2) { R.appendChild(this.runway(r.need, q.len[0])); }
         r.notes.forEach((n) => R.appendChild(this.box("font-size:36px;line-height:48px;margin-top:16px;font-weight:600;color:#b32f35", "", n)));
         const c = r.bad ? "#b32f35" : "#2c5f43";
-        R.appendChild(this.box("position:absolute;left:36px;right:36px;bottom:28px;height:104px;line-height:104px;border-radius:20px;background:" + c + ";color:#ffffff;font-size:44px;font-weight:800;text-align:center;white-space:nowrap", "", r.stamp));
+        R.appendChild(this.box("position:absolute;left:36px;right:36px;bottom:24px;height:96px;line-height:96px;border-radius:20px;background:" + c + ";color:#ffffff;font-size:44px;font-weight:800;text-align:center;white-space:nowrap", "", r.stamp));
     }
 
     /* ----- flight: SimBrief summary, route, OFP and map ----- */
@@ -1857,7 +1857,7 @@ class DC6Efb extends BaseInstrument {
         DC6_PHASES.forEach((x) => { const b = this.btn(x[0], "pw:" + (x[1] === "wet" ? "to" : x[1]), x === ph ? "sel" : ""); b.style.cssText = "flex:1 1 0;padding:0;font-size:34px" + (x === DC6_PHASES[0] ? "" : ";margin-left:12px"); b.setAttribute("data-fix", "1"); top.appendChild(b); });
         const two = ph[2].length > 1, y = two ? 334 : 230; if (two) { const sub = this.box("position:absolute;left:0;right:0;top:218px;display:flex;align-items:center"); p.appendChild(sub); ph[2].forEach((x, i) => { const b = this.btn(x[1], "pw:" + x[0], o.p === x[0] ? "sel" : ""); b.style.cssText = "flex:1 1 0;padding:0;font-size:34px" + (i ? ";margin-left:12px" : ""); b.setAttribute("data-fix", "1"); sub.appendChild(b); }); }
         const n = this.powerNow(), t = dc6Power(this.pw.p, n.alt, n.cat), w = this.weights(), L = this.box("position:absolute;left:0;top:" + y + "px;width:640px"), R = this.box("position:absolute;left:692px;right:0;top:" + y + "px;bottom:0"); dc6Add(p, L, R);
-        const row = (k, v, s, act) => L.appendChild(dc6Add(this.box("display:flex;align-items:center;height:88px;border-bottom:2px solid #a9abaa", "", null, act), this.box("width:270px;font-size:38px", "", k), this.box("flex:1 1 auto;font-size:42px;white-space:nowrap", "x-t", v), this.box(DC6_ST.side, "x-mut", s || "")));
+        const row = (k, v, s, act) => L.appendChild(dc6Add(this.box("display:flex;align-items:center;height:82px;border-bottom:2px solid #a9abaa", "", null, act), this.box("width:270px;font-size:38px", "", k), this.box("flex:1 1 auto;font-size:42px;white-space:nowrap", "x-t", v), this.box(DC6_ST.side, "x-mut", s || "")));
         const fix = !!DC6_FIXED[o.p] && !/^(wet|dry)$/.test(o.p); L.appendChild(dc6El("x-sec", fix ? "Conditions" : "Conditions, tap to change")); if (!fix) { row("Altitude", dc6Thousands(n.alt) + " ft", n.src, "pw:alt"); row("Carburetor air", Math.round(n.cat) + " C", n.csrc, "pw:cat"); } row("Weight", this.wt(w.gross), "now");
         const s = dc6El("x-sec", "Set up and expect"); s.style.marginTop = "24px"; L.appendChild(s);
         if (t.err) { R.appendChild(this.box("font-size:44px;line-height:60px", "", t.err)); return; }
@@ -1937,10 +1937,10 @@ class DC6Efb extends BaseInstrument {
         const d = this.descent(), o = this.ds; this.head(p);
         if (d.err) { p.appendChild(this.box("position:absolute;left:0;top:140px;font-size:44px", "", d.err)); if (!this.arr()) { const b = this.btn("Set up flight", "tab:summary", "dk"); b.style.cssText = "position:absolute;left:0;top:230px"; p.appendChild(b); } return; }
         const L = this.box("position:absolute;left:0;top:114px;width:930px"), R = this.box("position:absolute;left:986px;right:0;top:114px;bottom:0;padding:26px 36px", "x-card"); dc6Add(p, L, R);
-        const c = (t, v, bad) => { const x = this.box("padding:20px 34px;margin-bottom:20px", "x-card"); dc6Add(x, this.box(DC6_ST.cap2, "", t), this.box("font-size:92px;line-height:112px;white-space:nowrap" + (bad ? ";color:#b32f35" : ""), "x-t", v)); L.appendChild(x); return x; };
+        const c = (t, v, bad) => { const x = this.box("padding:12px 34px;margin-bottom:14px", "x-card"); dc6Add(x, this.box(DC6_ST.cap2, "", t), this.box("font-size:80px;line-height:92px;white-space:nowrap" + (bad ? ";color:#b32f35" : ""), "x-t", v)); L.appendChild(x); return x; };
         c("Start down", Math.round(d.need) + " nm out");
         if (!d.g) { const late = d.till < -3; c(d.drop < 300 ? "Descent" : late ? "Late, needs" : "Start in", d.drop < 300 ? "Done" : late ? (isFinite(d.must) ? dc6Thousands(Math.ceil(d.must / 50) * 50) + " ft/min" : "--") : d.till < 1 ? "Now" : Math.round(d.till) + " nm, " + this.hm(d.till / d.gs * 3600), late && d.drop >= 300); }
-        const rb = this.box("display:flex;margin-bottom:14px"); [300, 500, 700].forEach((r, i) => { const b = this.btn(r + " ft/min", "ds:" + r, o.rate === r ? "sel" : ""); b.style.cssText = "flex:1 1 0;padding:0;font-size:34px" + (i ? ";margin-left:14px" : ""); rb.appendChild(b); }); L.appendChild(rb);
+        const rb = this.box("display:flex;margin-bottom:4px"); [300, 500, 700].forEach((r, i) => { const b = this.btn(r + " ft/min", "ds:" + r, o.rate === r ? "sel" : ""); b.style.cssText = "flex:1 1 0;padding:0;font-size:34px" + (i ? ";margin-left:14px" : ""); rb.appendChild(b); }); L.appendChild(rb);
         const s = this.box(""); L.appendChild(s); [["From", dc6Thousands(d.alt) + " ft"], ["Level at, 10 nm out", dc6Thousands(d.to) + " ft", "ds:to"], ["Takes", this.hm(d.mins * 60)], ["Ground speed", Math.round(d.gs) + " kt"], [this.arr() + " elevation", dc6Thousands(d.el) + " ft"]].forEach((x) => { const k = this.kv(x[0] + (x[2] ? " (tap to change)" : ""), x[1], x[2]); s.appendChild(k); });
         this.sideView(L, d);
         /* cabin: what the pressure system can hold at each height */
@@ -2189,7 +2189,7 @@ class DC6Efb extends BaseInstrument {
         row("From", this.dep(), nm(this.dep()).slice(0, 26), "wx:dep"); row("To", this.arr(), nm(this.arr()).slice(0, 26), "wx:arr"); if (!n.air) { if (!this.cargoPlane()) { row("Passengers", isFinite(o.pax) ? String(o.pax) : "Tap to enter", isFinite(o.pax) ? this.wt(o.pax * 185) : "0 to 68", "fp:pax"); } row(this.cargoPlane() ? "Cargo" : "Bags, cargo", isFinite(o.cargo) ? this.wt(o.cargo) : "Tap to enter", "", "fp:cargo"); }
         row("VOR route", vs.length > 26 ? this.vr.list.length + " stations" : vs, dc6Thousands(n.nm) + " nm", "tab:route"); row("Altitude", dc6Thousands(n.alt) + " ft", o.alt !== undefined ? "yours" : "automatic", "cmp:1");
         row("Power", "Cruise " + o.p, { 1000: "saves fuel", 1100: "normal", 1200: "faster" }[o.p], "fp:power"); row("Wind", n.wind ? Math.abs(n.wind) + " kt " + (n.wind < 0 ? "headwind" : "tailwind") : "None", "average", "fp:wind"); row("Alternate", A ? o.altn : "None", A ? dc6Thousands(n.anm) + " nm away" : "optional", "fp:altn"); row("Reserve", n.res + " min", o.res !== undefined ? "yours" : "usual", "fp:res");
-        L.appendChild(this.box("font-size:34px;line-height:46px;margin-top:22px;font-weight:600;color:#b32f35", "", "Check that the altitude clears the mountains on your way."));
+        L.appendChild(this.box("font-size:34px;line-height:46px;margin-top:12px;font-weight:600;color:#b32f35", "", "Check that the altitude clears the mountains on your way."));
         const f = n.nm > 0 ? this.fuelNeed(n) : null; if (!f) { R.appendChild(this.box("font-size:42px;line-height:58px", "", "This power doesn't work at that altitude. Tap Altitude and choose another.")); return; }
         const bad = this.fuelBad(n, f), t = this.loadTime();
         dc6Add(R, this.box("font-size:38px;line-height:48px;font-weight:700;color:#3e4044", "", n.air ? "Fuel needed from here" : "Fuel for this flight"), this.box("font-size:104px;line-height:122px;white-space:nowrap", "x-t", this.wt(f.all)));
@@ -2329,8 +2329,8 @@ class DC6Efb extends BaseInstrument {
         const door = (x, k, from, to, d) => line("M" + (x - k * 3) + " " + from + " L" + (x - k * (d - 6)) + " " + from + " Q" + (x - k * d) + " " + from + " " + (x - k * d) + " " + (from + 6) + " V" + (to - 6) + " Q" + (x - k * d) + " " + to + " " + (x - k * (d - 6)) + " " + to + " L" + (x - k * 3) + " " + to, "fill:none;stroke:#212326;stroke-width:3.4;stroke-linecap:round");
         const win = "M1.500 84 L20 95 L34 108 L41.500 126 L37 133 L30 118 L18 106 L1.500 95 Z", glass = line(win, "fill:#212326;stroke:#212326;stroke-width:2;stroke-linejoin:round") + line("M19 94 L17 107 M34 107 L29 119", "fill:none;stroke:#f3f3f0;stroke-width:2.6");
         const fin = line("M0 858 C2 940 4 1010 6 1062 C7.500 1090 7.500 1130 5 1170 L0 1246 L-5 1170 C-7.500 1130 -7.500 1090 -6 1062 C-4 1010 -2 940 0 858 Z", "fill:#e7e7e3;stroke:#212326;stroke-width:3.4;stroke-linejoin:round");
-        const mir = (g) => g + '<g transform="scale(-1 1)">' + g + "</g>", b = this.box("position:absolute;left:-4px;top:25px;width:1238px;height:1119px;pointer-events:none");
-        b.innerHTML = '<svg width="1238" height="1119" viewBox="-713 -5.760 1426 1289">' + mir(side) + line(body, paper) + wheel(0, 116, 14, 40) + mir(glass) + fin + '<circle cx="0" cy="177" r="6" style="' + thin + '"/>'
+        const mir = (g) => g + '<g transform="scale(-1 1)">' + g + "</g>", b = this.box("position:absolute;left:3px;top:20px;width:1224px;height:1106px;pointer-events:none");
+        b.innerHTML = '<svg width="1224" height="1106" viewBox="-713 -5.760 1426 1289">' + mir(side) + line(body, paper) + wheel(0, 116, 14, 40) + mir(glass) + fin + '<circle cx="0" cy="177" r="6" style="' + thin + '"/>'
             + door(55, 1, 152, 186, 18) + door(62, 1, 288, 333, 18) + door(62, 1, 768, 813, 18) + (this.cargoPlane() ? door(-62, -1, 735, 772, 22) + door(-62, -1, 779, 890, 30) : door(-62, -1, 738, 784, 22)) + "</svg>"; return b;
     }
     /* ----- charts ----- */

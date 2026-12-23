@@ -54,7 +54,7 @@ function stc(c) { return STC[c].slice(Look.day() ? 0 : 3, Look.day() ? 3 : 6); }
 /* The aircraft in the middle, a button for everything beside it, front to back, and a line from each to its place.
    list: { k, n, st, c (colour), i (icon), act } */
 function board(list, Ht) {
-    var v = Craft.key(), W = 1384, LW = 336, cx = W / 2, S = Math.min((Ht - 12) / Craft.V[v].len, Craft.big() ? 11 : 18.5), y0 = (Ht - Craft.V[v].len * S) / 2, svg = '', tags = '', on = Look.day() ? '#FFFFFF' : '#12161A';
+    var v = Craft.key(), W = 1360, LW = 336, cx = W / 2, S = Math.min((Ht - 12) / Craft.V[v].len, Craft.big() ? 10 : 18), y0 = (Ht - Craft.V[v].len * S) / 2, svg = '', tags = '', on = Look.day() ? '#FFFFFF' : '#12161A';
     [-1, 1].forEach(function (s) {
         var l = list.map(function (x) { var p = Craft.at(x.k, v) || [1, Craft.V[v].len / 2, 0, 1]; return { x: x, m: p[1], lat: p[2], under: p[3], s: p[0] }; }).filter(function (q) { return q.s === s; }).sort(function (a, b) { return a.m - b.m; }), n = l.length, gap = 10, h = Math.min(84, (Ht - gap * (n - 1)) / Math.max(n, 1)), i, y = [];
         l.forEach(function (q, j) { y[j] = Math.max(y0 + q.m * S - h / 2, j ? y[j - 1] + h + gap : 0); }); for (i = n - 1; i >= 0; i--) { y[i] = Math.min(y[i], i === n - 1 ? Ht - h : y[i + 1] - h - gap); }

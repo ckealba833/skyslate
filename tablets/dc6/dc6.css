@@ -6,8 +6,8 @@
 @font-face{font-family:CourierPrime;font-weight:400;src:url("/Pages/VCockpit/Instruments/SkySlateDC6/fonts/courier-prime-400.ttf")}
 .x-root{position:absolute;left:0;top:0;width:2048px;height:1502px;overflow:hidden;font-family:Paper,Roboto,sans-serif;font-size:36px;color:#212326;background:#e7e7e3}
 .x-root div{box-sizing:border-box}
-.x-body{position:absolute;left:0;top:104px;width:2048px;height:1398px}
-.x-pad{position:absolute;left:96px;right:96px;top:28px;bottom:32px}
+.x-body{position:absolute;left:0;top:172px;width:2048px;height:1330px}
+.x-pad{position:absolute;left:96px;right:96px;top:2px;bottom:96px}
 .x-sec{font-size:38px;line-height:48px;font-weight:800;color:#212326;border-bottom:4px solid #212326;padding-bottom:6px}
 .x-mut{color:#55585c}
 .x-warn{color:#b32f35;font-weight:700}
@@ -21,7 +21,7 @@
 .x-btn.rd{background:#b32f35;border-color:#b32f35;color:#fff}
 .x-card{background:#f3f3f0;border:0;border-radius:20px;padding:16px 24px 22px}
 .x-scroll{position:absolute;left:0;right:0;bottom:0;overflow:hidden}
-.x-sw{display:flex;align-items:center;height:108px;border-bottom:2px solid #a9abaa;font-size:40px}
+.x-sw{display:flex;align-items:center;height:104px;border-bottom:2px solid #a9abaa;font-size:40px}
 .x-sw .n{flex:1 1 auto}
 .x-pill{width:170px;height:76px;line-height:68px;border:4px solid #212326;border-radius:38px;text-align:center;font-weight:700;font-size:34px;background:#e7e7e3}
 .x-pill.on{background:#2c5f43;border-color:#2c5f43;color:#fff}
@@ -58,19 +58,19 @@
 .small .x-pill{font-size:30px}
 .small .x-wx{font-size:29px;line-height:39px}
 .small .x-item{font-size:30px;min-height:74px;padding:15px 12px}
-.x-toast{pointer-events:none;position:absolute;left:96px;right:96px;bottom:24px;min-height:100px;padding:22px 34px;background:#b32f35;color:#fff;font-size:38px;line-height:52px;font-weight:700;border-radius:18px}
+.x-toast{pointer-events:none;position:absolute;left:96px;right:96px;bottom:96px;min-height:100px;padding:22px 34px;background:#b32f35;color:#fff;font-size:38px;line-height:52px;font-weight:700;border-radius:18px}
 .x-undo{pointer-events:auto;float:right;margin:-8px 0;height:72px;line-height:72px;padding:0 34px;border-radius:8px;background:#f3f3f0;color:#212326}
 .x-menu{background:#f3f3f0;border:4px solid #212326;border-radius:20px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.35)}
-.x-kbm{position:absolute;left:100px;right:100px;top:262px;height:70px;line-height:62px;text-align:center;font-size:34px;font-weight:700;border:3px solid #7d8c99;border-radius:8px;color:#d6dde3}
+.x-kbm{position:absolute;left:96px;right:96px;top:332px;height:70px;line-height:62px;text-align:center;font-size:34px;font-weight:700;border:3px solid #7d8c99;border-radius:8px;color:#d6dde3}
 .x-kbm.on{background:#e0b64a;border-color:#e0b64a;color:#212326}
-.x-kbv.long{font-size:40px;line-height:44px;padding:10px 26px;white-space:normal;word-wrap:break-word;overflow:hidden;height:154px;top:98px}
+.x-kbv.long{font-size:40px;line-height:44px;padding:10px 26px;white-space:normal;word-wrap:break-word;overflow:hidden;height:154px;top:164px}
 .x-key.w.five{width:330px}
 .x-toast.ok{background:#3b45b4}
-.x-kb{position:absolute;left:0;top:104px;width:2048px;height:1398px;background:#212326;color:#f3f3f0}
-.x-kbt{position:absolute;left:100px;right:100px;top:40px;font-size:46px}
-.x-kbv{position:absolute;left:100px;right:100px;top:120px;font-family:PaperHand,Paper;height:130px;line-height:134px;padding:0 40px;background:#f3f3f0;color:#212326;font-size:76px;border-radius:18px}
-.x-kr{position:absolute;left:100px;width:1848px;height:150px;display:flex;justify-content:center}
-.x-key{width:160px;height:130px;line-height:130px;margin:0 7px;text-align:center;font-size:58px;font-weight:700;background:#3a3d42;border-radius:18px}
+.x-kb{position:absolute;left:0;top:0;width:2048px;height:1502px;background:#212326;color:#f3f3f0}
+.x-kbt{position:absolute;left:96px;right:96px;top:86px;font-size:46px}
+.x-kbv{position:absolute;left:96px;right:96px;top:176px;font-family:PaperHand,Paper;height:130px;line-height:134px;padding:0 40px;background:#f3f3f0;color:#212326;font-size:76px;border-radius:18px}
+.x-kr{position:absolute;left:100px;width:1848px;height:170px;display:flex;justify-content:center}
+.x-key{width:160px;height:170px;line-height:170px;margin:0 7px;text-align:center;font-size:58px;font-weight:700;background:#3a3d42;border-radius:18px}
 .x-key.num{width:300px}
 .x-key.w{width:400px;font-size:46px}
 .x-key.go{background:#e7e7e3;color:#212326}
@@ -120,10 +120,11 @@
 /* paper: the grain is a still picture, so it costs nothing */
 .x-root{background:#e7e7e3 url("/Pages/VCockpit/Instruments/SkySlateDC6/grain.png") 0 0 repeat}
 .x-root.night{background:#1d1b17 url("/Pages/VCockpit/Instruments/SkySlateDC6/grain-night.png") 0 0 repeat}
-#xTabs{position:absolute;left:0;top:0;width:2048px;height:104px}
-.x-fold{position:absolute;left:0;top:0;width:150px;height:116px}
-.x-title{position:absolute;left:150px;top:14px;height:96px;line-height:92px;font-size:88px;font-weight:800;letter-spacing:-4px;white-space:nowrap}
-.x-trip{position:absolute;right:96px;top:30px;height:60px;line-height:60px;font-size:36px;font-weight:700;text-align:right;white-space:nowrap}
+/* one margin of 96px on all four sides. The corner and the pens sit inside it */
+#xTabs{position:absolute;left:0;top:0;width:2048px;height:172px}
+.x-fold{position:absolute;left:0;top:0;width:96px;height:96px}
+.x-title{position:absolute;left:92px;top:78px;height:92px;line-height:92px;font-size:80px;font-weight:800;letter-spacing:-4px;white-space:nowrap}
+.x-trip{position:absolute;right:96px;top:86px;height:60px;line-height:60px;font-size:36px;font-weight:700;text-align:right;white-space:nowrap}
 #xInk{position:absolute;left:0;top:0;width:2048px;height:1502px;overflow:hidden;pointer-events:none}
 #xPens{position:absolute;right:0;top:700px;width:300px;height:690px;pointer-events:none}
 .x-pen,.x-wipe,.x-pens{pointer-events:auto}
@@ -150,11 +151,11 @@
 #xSplash{position:absolute;left:0;top:0;width:2048px;height:1502px;background:#e7e7e3 url("/Pages/VCockpit/Instruments/SkySlateDC6/cover-day.png") 0 0/2048px 1502px no-repeat;color:#212326}
 #xSplash.night{background:#1d1b17 url("/Pages/VCockpit/Instruments/SkySlateDC6/cover-night.png") 0 0/2048px 1502px no-repeat;color:#e9e1cd}
 #xCover{position:absolute;left:0;top:0;width:2048px;height:1502px}
-.c-time{position:absolute;left:104px;top:70px;font-size:230px;line-height:230px;font-weight:800;letter-spacing:-10px}
-.c-trip{position:absolute;right:104px;top:96px;font-size:62px;line-height:76px;font-weight:800;text-align:right}
-.c-next{position:absolute;right:104px;top:176px;font-size:40px;line-height:52px;font-weight:700;text-align:right}
-.c-tap{position:absolute;left:0;right:0;bottom:70px;text-align:center;font-size:44px;line-height:60px;font-weight:800}
-#xBar{position:absolute;left:104px;right:104px;bottom:92px;height:12px;border-radius:6px;background:rgba(128,128,124,.35)}
+.c-time{position:absolute;left:96px;top:58px;font-size:230px;line-height:230px;font-weight:800;letter-spacing:-10px}
+.c-trip{position:absolute;right:96px;top:84px;font-size:62px;line-height:76px;font-weight:800;text-align:right}
+.c-next{position:absolute;right:96px;top:164px;font-size:40px;line-height:52px;font-weight:700;text-align:right}
+.c-tap{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:44px;line-height:60px;font-weight:800}
+#xBar{position:absolute;left:96px;right:96px;bottom:96px;height:12px;border-radius:6px;background:rgba(128,128,124,.35)}
 #xBoot{height:12px;width:0;border-radius:6px;background:#3b45b4}
 
 .x-root.eco *{animation:none!important;transition:none!important}

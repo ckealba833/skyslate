@@ -17,6 +17,6 @@ def run(tag):
     tap('wx:arr') if pg.locator('[data-act="wx:arr"]').count() else (tap('tab:plan'),tap('wx:arr')); key('RPVM'); key('54'); key('1620'); w(1200); J("T.go('load')"); w(800); M('load0'); tap('loadplan'); w(15000)
     for t in J("Object.keys(DC6_PAGES)"):
         J("t=>T.go(t)",t); w(1200); M(t)
-    J("T.go('nn')"); w(500); tap('nn:open,engfire'); M('nn1'); J("T.go('map')"); w(1500); tap('pen:open'); tap('pen:red'); pg.mouse.move(700,600); pg.mouse.down(); [pg.mouse.move(700+i*9,600+(i%7)*9) for i in range(40)]; pg.mouse.up(); w(500); M('pens')
+    J("T.go('home')"); w(500); J("T.typeWish=false"); J("T.go('notes')"); w(400); tap('note:clear'); M('kb1'); tap('key:Cancel'); tap('note:squawk'); M('kb2'); tap('key:Cancel'); J("T.go('nn')"); w(500); tap('nn:open,engfire'); M('nn1'); J("T.go('map')"); w(1500); tap('pen:open'); tap('pen:red'); pg.mouse.move(700,600); pg.mouse.down(); [pg.mouse.move(700+i*9,600+(i%7)*9) for i in range(40)]; pg.mouse.up(); w(500); M('pens')
     J("T.act&&0"); print(er[:3]); b.close()
 import sys; run(sys.argv[1] if len(sys.argv)>1 else '')
