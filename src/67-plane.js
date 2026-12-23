@@ -42,14 +42,14 @@ var Craft = {
                 sh([['M', [33.75, 1.1]], ['L', [37.6, 6.58]], ['C', [37.95, 7.05], [38.3, 7.2], [38.77, 7.2]], ['L', [39.47, 7.18], [37.24, .2]]], s, T, c.w);
             }
         });
-        var B = this.body(v), end = b ? 62.93 : 38.02; o += '<path d="M' + P(0, 0, 1) + ' L' + B.map(function (p) { return P(p[0], p[1], 1); }).join(' L') + ' L' + B.slice().reverse().map(function (p) { return P(p[0], p[1], -1); }).join(' L') + ' Z" fill="' + c.a + '" ' + ln + '/>';
+        var B = this.body(v); o += '<path d="M' + P(0, 0, 1) + ' L' + B.map(function (p) { return P(p[0], p[1], 1); }).join(' L') + ' L' + B.slice().reverse().map(function (p) { return P(p[0], p[1], -1); }).join(' L') + ' Z" fill="' + c.a + '" ' + ln + '/>';
         var ws = b ? [[[2.98, 1.62], [2.4, 1.33], [1.82, .87], [1.34, 0]], [[1.62, 0], [2.06, .7], [2.55, 1.12], [2.98, 1.4]]] : [[[3.49, 1.17], [2.65, .84], [1.9, 0]], [[2.26, 0], [2.79, .68], [3.49, .98]]]; [-1, 1].forEach(function (s) { o += '<path d="M' + ws[0].concat(ws[1]).map(function (p) { return P(p[0], p[1], s); }).join(' L') + ' Z" fill="' + c.l + '"/>'; });
         var f = b ? [48.5, 62.9, .35] : [30.2, 38.02, .42]; o += '<path d="M' + P(f[0] + T, 0, 1) + ' C' + P(f[0] + T + .3, f[2] * .9, 1) + ' ' + P(f[0] + T + 1.2, f[2], 1) + ' ' + P(f[0] + T + 2.2, f[2], 1) + ' L' + P(f[1] + T, .05, 1) + ' L' + P(f[1] + T, .05, -1) + ' L' + P(f[0] + T + 2.2, f[2], -1) + ' C' + P(f[0] + T + 1.2, f[2], -1) + ' ' + P(f[0] + T + .3, f[2] * .9, -1) + ' ' + P(f[0] + T, 0, 1) + ' Z" fill="' + c.e + '" stroke="' + c.l + '" stroke-width="1.6"/>';
         return o;
     }
 };
 /* states have a colour, a word and an icon, never a colour alone */
-var STC = { blue: ['#1D5FD1', '#DCE8FF', '#123E8C', '#7FAAFF', '#17294D', '#D3E2FF'], orange: ['#C75A00', '#FFE3CC', '#6B2E00', '#FFA552', '#4A2A0C', '#FFDFC4'], green: ['#1B7F45', '#D5F2DF', '#0E5029', '#63CB8E', '#143D26', '#BDF2D0'], grey: ['#707985', '#FFFFFF', '#42474E', '#8C96A3', '#1D2126', '#C2C7CF'] };
+var STC = { blue: ['#1D5FD1', '#DCE8FF', '#123E8C', '#7FAAFF', '#17294D', '#D3E2FF'], orange: ['#C75A00', '#FFE3CC', '#6B2E00', '#FFA552', '#4A2A0C', '#FFDFC4'], green: ['#1B7F45', '#D5F2DF', '#0E5029', '#63CB8E', '#143D26', '#BDF2D0'], red: ['#B3261E', '#FFDAD6', '#7A0C06', '#FFB4AB', '#5C1712', '#FFDAD6'], grey: ['#707985', '#FFFFFF', '#42474E', '#8C96A3', '#1D2126', '#C2C7CF'] };
 function stc(c) { return STC[c].slice(Look.day() ? 0 : 3, Look.day() ? 3 : 6); }
 /* The aircraft in the middle, a button for everything beside it, front to back, and a line from each to its place.
    list: { k, n, st, c (colour), i (icon), act } */

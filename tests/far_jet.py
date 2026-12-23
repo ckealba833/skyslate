@@ -2,7 +2,7 @@ J(open(T+'patch.js').read()); J("[['weight_unit','kg'],['pressure_unit','hpa'],[
 ok('lock screen shows',ip.locator('#sky-lock').is_visible()); ip.touchscreen.tap(590,410); w(1200); 
 for t_ in ['Start','Next','Next','Next','Go to Home Screen']: tapT(t_)
 ok('setup by touch',J("document.getElementById('sky-setup').style.display")=='none'); tapT('Load plan'); w(3500); ok('plan loads by touch',see('VHHH') and see('Read your briefing')); w(3000); shots('home')
-tile=lambda i:(far(f'#sky-home [data-tile="{i}"]').tap(),w(1200)); home=lambda:(ip.locator('#sky-pill').tap(),w(1000)); cur=lambda:J("SkySlate.cur")
+tile=lambda i:(far(f'#sky-home [data-tile="{i}"]').tap(),w(1200)); home=lambda:(ip.locator('#sky-nav [data-nav=home]').tap(),w(1000)); cur=lambda:J("SkySlate.cur")
 import time as tm
 t0=tm.time(); far('#sky-home [data-tile="ground"]').tap(); ip.wait_for_selector('#app-ground.show'); print('a tap shows in %.0f ms'%((tm.time()-t0)*1000)); w(900)
 tapT('Load now'); w(3300); ok('fuel and passengers load by touch',see('as planned')); shots('ground'); home(); ok('home bar',cur() is None)
@@ -18,6 +18,23 @@ tile('settings'); far('#app-settings').get_by_text('Wallpaper',exact=True).first
 tile('charts') if ip.locator('#far #sky-home [data-tile="charts"]').count() else J("SkySlate.open('charts')"); w(2500); J("(()=>{const c=SkySlate.apps.charts;c.load(c.list[0])})()"); w(4000); ok('a chart shows on the real tablet',ip.evaluate("(()=>{const i=document.querySelector('#ch-c img');return i&&i.naturalWidth>500&&i.src.slice(0,5)==='data:'})()")); shots('charts',.06); home()
 g=far('#sky-home [data-tile="divert"]').bounding_box(); drag(g['x']+g['width']/2,g['y']+40,g['x']+g['width']/2+1,g['y']+40,2,900); w(900); g=far('#sky-home [data-tile="divert"]').bounding_box(); t2=far('#sky-home [data-tile="logbook"]').bounding_box(); drag(g['x']+g['width']/2,g['y']+40,t2['x']+t2['width']/2,t2['y']+40,16,900); ok('icons move into a folder by touch',J("SkySlate.Home.L.pages[0].some(i=>i.f==='Folder'&&i.a.length===2)")); shots('folder',.06); far('#sky-home .dn').tap(); w(700)
 J("window.SO=ScreenManager.isScreenOn;ScreenManager.isScreenOn=()=>false;0"); w(1500); J("SkySlate.Home.L&&0"); tile('airports'); w(1500); ok('works with the cockpit screen off',J("SkySlate.cur")=='airports' and see('Departure')); J("ScreenManager.isScreenOn=SO;0"); home()
-ip.set_viewport_size(dict(width=820,height=1180)); w(800); r=ip.evaluate("document.getElementById('far').getBoundingClientRect().width"); ok('fits when turned upright',abs(r-820)<2,r); ip.set_viewport_size(dict(width=1180,height=820))
+ip.evaluate("document.fullscreenElement&&document.exitFullscreen()"); w(800); ok('button for full screen is back',ip.locator('#fs').is_visible()); ip.set_viewport_size(dict(width=820,height=1180)); w(800); r=ip.evaluate("document.getElementById('far').getBoundingClientRect().width"); ok('fits when turned upright',abs(r-820)<2,r); ip.set_viewport_size(dict(width=1180,height=820))
 
+# a PC mouse that rests on the cockpit's tablet and keeps reporting, while a finger draws
+import threading
+home(); J("SkySlate.apps.flight.view='log';SkySlate.open('flight')"); w(900); J("window.RM=setInterval(()=>{const e=document.elementFromPoint(900,700)||document.body;['mousemove'].forEach(t=>e.dispatchEvent(new MouseEvent(t,{bubbles:true,clientX:900,clientY:700})))},15);0"); far('[data-act=fsign]').first.tap(); w(900); r=ip.locator('#sg').bounding_box(); drag(r['x']+30,r['y']+100,r['x']+330,r['y']+100,30); L=J("JSON.stringify([...document.querySelectorAll('#sg path')].map(p=>p.getAttribute('d')))"); ys=[float(q.split()[1]) for d in json.loads(L) for q in re.findall(r'[\d.]+ [\d.]+',d)]; ok('a resting mouse does not pull the signature',len(ys)>10 and max(ys)-min(ys)<12,(len(ys),min(ys or[0]),max(ys or[0]))); shots('sign'); far('#sky-dlg [data-act=dlgclose]').first.tap(); w(600)
+J("SkySlate.apps.flight.view='map';SkySlate.redraw();SkySlate.apps.flight.m.setStyle('terrain')"); w(1200); z=J("SkySlate.apps.flight.m.lon"); drag(700,400,560,400,20); w(600); m1=J("SkySlate.apps.flight.m.lon"); W0=J("SkySlate.apps.flight.m.scr(SkySlate.apps.flight.m.lat,"+str(z)+").x-SkySlate.apps.flight.m.W/2"); ok('nor the map',abs(W0+140*1440/1093)<14,(W0,-140*1440/1093)); ok('nothing left over on the real map',ip.evaluate("[...document.querySelectorAll('#fl-map .map>div')].every(e=>!e.style.transform)")); shots('map2',.05)
+# taps, one after the other: all must arrive, and quickly
+T0=[]; miss=0
+for i in range(24):
+    k=['ntm','sum','thr','sum'][i%4]; 
+    if not i: J("SkySlate.open('briefing')"); w(1200)
+    b_=far('#app-briefing [data-act=tab][data-a='+k+']').bounding_box(); t_=tm.time(); ip.touchscreen.tap(b_['x']+b_['width']/2,b_['y']+b_['height']/2)
+    try: ip.wait_for_function("k=>{const e=document.querySelector('#app-briefing [data-act=tab][data-a='+k+']');return e&&e.className==='on'}",arg=k,timeout=2500,polling=10); T0.append((tm.time()-t_)*1000)
+    except Exception: miss+=1
+T0.sort(); print('taps answered in %.0f ms (half of them), %.0f ms at most'%(T0[len(T0)//2],T0[-1])); ok('no tap is lost',miss==0,miss); J("clearInterval(RM)"); home()
+# a chart the sim does not share
+J("window.TD=HTMLCanvasElement.prototype.toDataURL;HTMLCanvasElement.prototype.toDataURL=()=>{throw new Error('no')};SkySlate.open('charts')"); w(2500); J("(()=>{const c=SkySlate.apps.charts;c.load(c.list[1]||c.list[0])})()"); w(3500); ok('a chart that cannot be shared says so',ip.locator('#simnote').is_visible()); J("(()=>{const c=SkySlate.apps.charts,b=atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);c.im.skyBlob=new Blob([a],{type:'image/png'});c.im.skyPic=null;c.im.setAttribute('data-x','1')})()"); w(1800); ok('a Navigraph picture is sent itself',ip.evaluate("document.querySelector('#ch-c img').src.slice(0,14)")=='data:image/png'); J("HTMLCanvasElement.prototype.toDataURL=TD;0"); home()
+ok('the screen is kept on',ip.evaluate("(()=>{const v=document.getElementById('awake');return !v.paused&&v.currentTime>0})()"))
+J("SkySlate.apps.settings.tab='far';SkySlate.open('settings')"); w(2500); ck.locator('#se-far').screenshot(path=O+'code.png'); import cv2,zxingcpp; q=''.join(r.text for r in zxingcpp.read_barcodes(cv2.imread(O+'code.png'))); ok('the code on the cockpit tablet opens this page',q==u,(q,u)); ok('and says it is connected','connected' in ck.inner_text('#se-far')); ck.screenshot(path=O+'codepage.png'); home()
 soak(["SkySlate.open('%s')"%a for a in('flight','charts','ground','airports','hold','divert','notes','settings')]+['SkySlate.goHome()'])

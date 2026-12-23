@@ -18,13 +18,20 @@ ARGS=['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRe
 def pic(a,b,name):
     from PIL import Image,ImageChops; import io
     x,y=[Image.open(io.BytesIO(q)).convert('RGB').resize((720,540)) for q in(a,b)]; d=ImageChops.difference(x,y).convert('L').point(lambda v:255 if v>40 else 0); s=sum(1 for v in d.tobytes() if v)/(720*540); Image.open(io.BytesIO(b)).save(O+F+'_'+name+'.png'); Image.open(io.BytesIO(a)).save(O+F+'_'+name+'_cockpit.png'); return s
+import threading
+def keepalive():
+    while P.poll() is None:
+        try: api('state')
+        except Exception: pass
+        time.sleep(20)
+threading.Thread(target=keepalive,daemon=True).start() # as the open window of the app does
 class Fake: pass
 try:
     with sync_playwright() as p:
         real=p.chromium.launch; Q=Fake(); Q.chromium=Fake(); Q.chromium.launch=lambda **k:real(args=ARGS)
         if F=='dc6': import dc6; dc6.D=os.path.dirname(js); b,ck,er=dc6.boot(Q); W,H=2048,1502; ck.route(re.compile('^http://127'),lambda r:r.continue_())
         else: import run; from run import T; o=run.route; run.route=lambda r:r.continue_() if '127.0.0.1' in r.request.url else o(r); b,ck=run.boot(Q); W,H=1440,1080
-        J=ck.evaluate; J(L+'0'); ck.wait_for_timeout(6000); cx=b.new_context(viewport=dict(width=1180,height=820),has_touch=True,device_scale_factor=1); ip=cx.new_page(); pe=[]; ip.on('pageerror',lambda e:pe.append(str(e))); ip.on('console',lambda m:pe.append(m.text+' '+str(m.location.get('url'))[-90:]) if m.type=='error' else None)
+        J=ck.evaluate; J(L+'0'); ck.wait_for_timeout(6000); cx=b.new_context(viewport=dict(width=1180,height=820),has_touch=True,device_scale_factor=1); ip=cx.new_page(); pe=[]; (cx.route(re.compile('gibs.earthdata|maps.pmdg'),lambda r:r.fulfill(body=run.TR if 'gibs' in r.request.url else run.TL,content_type='image/jpeg')) if F!='dc6' else None); ip.on('pageerror',lambda e:pe.append(str(e))); ip.on('console',lambda m:pe.append(m.text+' '+str(m.location.get('url'))[-90:]) if m.type=='error' else None)
         w=lambda ms:(ck.wait_for_timeout(ms//2),ip.wait_for_timeout(ms//2)); ip.goto(u); w(11000)
         far=lambda s,**k:ip.locator('#far '+s,**k); see=lambda t:t in ip.inner_text('#far')
         def shots(name,most=.03):

@@ -6,8 +6,8 @@ var CSS2 = `
 .tile{width:228px;height:198px;display:flex;flex-direction:column;align-items:center;color:#fff;font-size:21px;font-weight:500;cursor:pointer;text-shadow:0 1px 4px rgba(0,0,0,.9)}
 .tile .o{width:122px;height:122px;border-radius:32px;margin-bottom:12px;background-size:cover;background-position:center;background-repeat:no-repeat;position:relative;overflow:hidden;flex:none}.tile:active .o{opacity:.75}
 .tile .o.fo{background:rgba(232,238,246,.5);display:flex;flex-wrap:wrap;align-content:flex-start;padding:14px 0 0 14px}.fo i{width:43px;height:43px;margin:0 8px 8px 0;border-radius:12px;background-size:cover;background-position:center;background-repeat:no-repeat;display:block}
-.dock{position:absolute;left:50%;bottom:40px;height:124px;border-radius:38px;background:rgba(236,241,248,.34);display:flex;align-items:center;padding:0 12px}.dock .tile{width:120px;height:auto;padding:0}.dock .tile .o{width:92px;height:92px;border-radius:22px;margin:0}.dock .tile span{display:none}
-.dots{position:absolute;left:0;right:0;bottom:172px;height:12px;display:flex;justify-content:center}.dots i{width:12px;height:12px;border-radius:6px;background:#fff;opacity:.5;margin:0 6px}.dots i.on{opacity:1;width:36px}
+.dock{position:absolute;left:50%;bottom:60px;height:124px;border-radius:38px;background:rgba(236,241,248,.34);display:flex;align-items:center;padding:0 12px}.dock .tile{width:120px;height:auto;padding:0}.dock .tile .o{width:92px;height:92px;border-radius:22px;margin:0}.dock .tile span{display:none}
+.dots{position:absolute;left:0;right:0;bottom:190px;height:12px;display:flex;justify-content:center}.dots i{width:12px;height:12px;border-radius:6px;background:#fff;opacity:.5;margin:0 6px}.dots i.on{opacity:1;width:36px}
 .edit .tile .o{box-shadow:0 0 0 4px rgba(255,255,255,.55)}.edit .tile.over .o{box-shadow:0 0 0 8px #fff}.tile.gone{opacity:.25}
 .mv{position:absolute;left:40px;right:40px;top:40px;height:116px;border-radius:30px;background:#fff;color:#191C20;display:flex;align-items:center;padding:0 18px 0 26px;z-index:6}#sky .mv .btn.dn{height:84px;border-radius:42px;padding:0 58px;font-size:28px;font-weight:700;background:#1E4FA3;color:#fff}.mvs{position:absolute;left:40px;right:40px;top:170px;display:flex;z-index:6}.mvs>div{flex:1 1 0;height:70px;border-radius:24px;background:#F1F3F6;color:#191C20;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 22px;margin-right:14px;font-weight:700;font-size:20px;cursor:pointer}.mvs>div:last-child{margin-right:0}.mvs .sw{background:#79818C}.mvs .sw i{background:#fff}.mvs .sw.on{background:#1E4FA3}
 #sky-ghost{position:absolute;z-index:990;pointer-events:none;width:128px;height:128px;border-radius:30px;background-size:cover;background-position:center;background-repeat:no-repeat;box-shadow:0 16px 40px rgba(0,0,0,.6)}
@@ -19,6 +19,7 @@ var CSS2 = `
 #sky #sky-setup h1{font-size:46px;font-weight:500;margin-bottom:12px}#sky-setup p{font-size:23px;color:var(--ov);margin-bottom:30px!important}#sky #sky-setup .btn{height:60px;border-radius:30px;font-size:21px;padding:0 34px}#sky #sky-setup .fld{height:66px;font-size:26px;border-radius:16px}
 #sky-quick{position:absolute;left:40px;right:40px;top:66px;z-index:940;display:none}.qc{border-radius:32px;background:var(--c1);padding:24px;box-shadow:0 10px 44px rgba(0,0,0,.6);max-height:900px}#sky-shade{position:absolute;left:0;top:0;width:100%;height:100%;z-index:935;background:rgba(0,0,0,.5);display:none}
 .qt{display:flex;flex-wrap:wrap;margin:0 -6px 8px}#sky .qb{width:50%;padding:6px}.qb{cursor:pointer}.qb div{height:80px;border-radius:26px;background:var(--c2);display:flex;align-items:center;padding:0 20px;font-size:19px;font-weight:500;text-align:left}.qb .ic{margin-right:14px}.qb.on div{background:var(--p);color:var(--op)}
+#sky-rec{position:absolute;left:0;top:0;width:100%;height:100%;z-index:926;background:rgba(6,10,16,.86);display:none;flex-direction:column;color:#fff;padding:78px 90px 80px}.rcs{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;flex:1 1 0;min-height:0}.rc{width:380px;height:350px;margin:14px;border-radius:32px;background:#fff;color:#191C20;overflow:hidden;position:relative;cursor:pointer;display:flex;flex-direction:column}.rc .p{flex:1 1 0;display:flex;align-items:center;justify-content:center}.rc .p i{width:150px;height:150px;border-radius:40px;background-size:cover;background-position:center;display:block}.rc .t{height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 26px;font-size:24px;font-weight:700}.rc .x{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;color:#42474E}
 #sky.eco *{animation:none!important;transition:none!important}
 .stp{display:flex;align-items:center;min-height:78px;border-top:1px solid var(--line);font-size:21px;padding:8px 0}.stp:first-child{border-top:0}.stp .m{width:46px;height:46px;border-radius:23px;margin-right:20px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--c3);color:var(--ov)}.stp .m.ok{background:#1B6B3C;color:#fff}.stp .m.no{background:#BA1A1A;color:#fff}.stp .m.see{background:var(--wc);color:var(--owc)}
 `;
@@ -73,7 +74,7 @@ var Home = {
     },
     wx: function () { var p = Plan.p, s = this, i = p ? p.arr.icao : null; if (!i) { this.w = null; return; } if (this.wi === i && Date.now() - this.wt < 300000) { return; } this.wi = i; this.wt = Date.now(); Wx.metar(i, function (m) { s.w = Wx.parse(m); if (!SKY.cur) { s.tick(); } }); },
     tick: function () {
-        if (SKY.cur || !$('sky-wg')) { return; } var p = Plan.p, n = Plan.now || Plan.progress(), h = '', d = Sim.d, s = this, st = function (i, v) { return '<span class="sk-row" style="margin-right:30px;font-size:21px;font-weight:700;white-space:nowrap">' + ic(i, 27, 'margin-right:11px;color:#B7D0FF') + v + '</span>'; }, nx = this.has('Next');
+        if (SKY.cur || !$('sky-wg')) { return; } var p = Plan.p, n = Plan.now || Plan.progress(), h = '', d = Sim.d, st = function (i, v) { return '<span class="sk-row" style="margin-right:30px;font-size:21px;font-weight:700;white-space:nowrap">' + ic(i, 27, 'margin-right:11px;color:#B7D0FF') + v + '</span>'; }, nx = this.has('Next');
         if (this.has('Flight')) {
             if (!p) { h = '<div class="wd fl" style="flex:2.1 1 0"><div style="font-size:36px;font-weight:700">Good ' + (d.local < 43200 && d.local > 14400 ? 'morning' : d.local < 64800 && d.local >= 43200 ? 'afternoon' : 'evening') + '</div><div style="font-size:23px">Load a SimBrief plan for the ' + esc(variant()) + ' and your flight appears here.</div>' + (nx ? '<span></span>' : '<div class="sk-row">' + btn(Plan.busy ? 'Loading' : 'Load plan', 'loadplan', { i: 'cloud_download', s: 'background:#fff;color:#1E4FA3;font-weight:700;height:60px;border-radius:30px;font-size:21px' }) + '</div>') + '</div>'; }
             else {
@@ -101,7 +102,7 @@ function city(a) { var n = str(a && a.name).split(/\s*[\/,(-]\s*/)[0].replace(/\
 
 /* tap opens, hold rearranges, drag one icon onto another to make a folder, swipe changes page */
 function homeDrag(r) {
-    var hit = function (e) { var g = $('sky-ghost'), t = near(document.elementFromPoint(e.clientX, e.clientY), 'data-at', r); if (!t) { return null; } var f = Home.find(t.getAttribute('data-at')); if (!f.i) { return null; } f.el = t; f.box = t.getBoundingClientRect(); return f; };
+    var hit = function (e) { var t = near(document.elementFromPoint(e.clientX, e.clientY), 'data-at', r); if (!t) { return null; } var f = Home.find(t.getAttribute('data-at')); if (!f.i) { return null; } f.el = t; f.box = t.getBoundingClientRect(); return f; };
     var h = {
         down: function (s, e) {
             if (near(e.target, 'data-act', r) || e.target.tagName === 'INPUT') { return false; } var t = near(e.target, 'data-at', r); s.at = t && t.getAttribute('data-at'); s.pg = Home.page; s.fo = !!Home.open;
@@ -126,8 +127,6 @@ function homeDrag(r) {
     drag($('sky-home'), h); drag($('sky-folder'), h);
     drag($('sky-lock'), { up: function () { Lock.hide(); } });
 }
-/* the bar at the bottom of an app: tap it, or push the app up and away */
-function pillDrag(el) { drag(el, { up: function (dx, dy, s) { if (!s.m || dy < -50 * SKY.S) { SKY.goHome(); } } }); }
 
 /* ---------- opening and closing apps ----------
    The app itself never moves or changes size: the sim's browser then leaves parts of it unpainted. An empty sheet in the app's colour,
@@ -146,14 +145,15 @@ var Cover = {
 };
 SKY.anim = true;
 /* what lies over an app or the Home Screen goes away */
-SKY.tidy = function () { KB.close(); SKY.quick(false); if (Home.open) { Home.fold(null); } if ($('sky-dlg').style.display === 'flex') { hideDlg(); } };
-SKY.open = function (id, noPub) {
+SKY.tidy = function () { KB.close(); SKY.quick(false); if (Home.open) { Home.fold(null); } if ($('sky-dlg').style.display === 'flex') { hideDlg(); } $('sky-rec').style.display = 'none'; };
+SKY.open = function (id, noPub, back) {
     if (id === 'log') { SKY.apps.flight.view = 'log'; id = 'flight'; }
     var a = SKY.apps[id]; if (!a) { return; } var from = Cover.icon(id), was = SKY.cur, held = Home.open; if (held && SKY.from) { var w = $('sky').getBoundingClientRect(), b = SKY.from; from = { left: b.left - w.left, top: b.top - w.top, width: b.width, height: b.height, r: 32 }; } SKY.from = null; SKY.tidy();
-    if (was && was !== id) { SKY.leave(); }
+    if (was && was !== id) { if (!back) { SKY.hist = SKY.hist.filter(function (x) { return x !== was && x !== id; }).concat(was); } SKY.leave(); } else if (!was) { SKY.hist = []; }
+    var rl = Store.get('recapps', []).filter(function (x) { return x !== id; }); rl.unshift(id); Store.set('recapps', rl.slice(0, 6));
     var el = $('app-' + id), sa = $('sky-app'); if (!el) { el = document.createElement('div'); el.id = 'app-' + id; el.className = 'app'; sa.appendChild(el); }
     SKY.cur = id; Home.edit = false; $('sky').classList.remove('moving'); sa.style.display = 'block'; $('sky').classList.remove('pmdg'); el.className = 'app show';
-    var show = function () { if (SKY.cur !== id) { return; } sa.style.visibility = 'visible'; $('sky-home').style.display = 'none'; Look.apply(); $('sky-bar').className = 'in'; $('sky-pill').style.display = 'block'; $('sky-pill').className = Look.day() ? 'lt' : ''; freshen(); Cover.off(); }, home = !was && $('sky-home').style.display !== 'none' && !Lock.on;
+    var show = function () { if (SKY.cur !== id) { return; } sa.style.visibility = 'visible'; $('sky-home').style.display = 'none'; Look.apply(); $('sky-bar').className = 'in'; SKY.nav(); freshen(); Cover.off(); }, home = !was && $('sky-home').style.display !== 'none' && !Lock.on;
     if (home) { sa.style.visibility = 'hidden'; } Look.v = Look.colors(Look.day(), id); Object.keys(Look.v).forEach(function (k) { sa.style.setProperty('--' + k, Look.v[k]); });
     if (!noPub) { safe(function () { bus().getPublisher().pub('current_app', 'sky_' + id); }); }
     try { if (!a.made) { a.made = true; if (a.init) { a.init(el); } } a.draw(el); } catch (e) { log('app ' + id, e && e.stack || e); el.innerHTML = H(empty('warning', a.n + ' had a problem', 'Go back to the Home Screen and open it again. If it keeps happening, tap the top bar and restart the tablet.')); a.made = false; }
@@ -162,10 +162,23 @@ SKY.open = function (id, noPub) {
 };
 SKY.leave = function () { var a = SKY.apps[SKY.cur], el = a && $('app-' + a.id); if (el) { if (a.hide) { safe(function () { a.hide(); }); } el.className = 'app'; } SKY.cur = null; };
 SKY.home = function () {
-    var id = SKY.cur, bg = Look.v && Look.v.bg; SKY.tidy(); SKY.leave(); $('sky').classList.remove('pmdg'); $('sky-app').style.display = 'none'; $('sky-home').style.display = 'block'; $('sky-bar').className = ''; $('sky-pill').style.display = 'none'; Home.edit = false; Look.apply(); Home.draw();
+    var id = SKY.cur, bg = Look.v && Look.v.bg; SKY.tidy(); SKY.leave(); $('sky').classList.remove('pmdg'); $('sky-app').style.display = 'none'; $('sky-home').style.display = 'block'; $('sky-bar').className = ''; SKY.hist = []; Home.edit = false; Look.apply(); Home.draw();
     if (id && !Lock.on) { Cover.run(id, Cover.full(), Cover.icon(id), bg, function () { $('sky-cov').style.display = 'none'; }); } else { Cover.n++; $('sky-cov').style.display = 'none'; }
 };
-SKY.goHome = function () { safe(function () { bus().getPublisher().pub('current_app', 'homescreen'); }); SKY.atHome(); };
+SKY.goHome = function () { if ($('sky-rec').style.display === 'flex') { SKY.recent(false); } safe(function () { bus().getPublisher().pub('current_app', 'homescreen'); }); SKY.atHome(); };
+/* ---------- Back, Home and Recent apps, on every page as on any tablet ---------- */
+SKY.hist = [];
+SKY.nav = function () { var n = $('sky-nav'), s = $('sky'), st = $('sky-setup'); if (!n || !s) { return; } var pm = s.classList.contains('pmdg'), rc = $('sky-rec').style.display === 'flex', dim = rc || $('sky-dlg').style.display === 'flex' || $('sky-quick').style.display === 'block' || $('sky-folder').style.display === 'flex'; n.style.display = Lock.on || (st && st.style.display === 'flex') ? 'none' : 'flex'; n.className = pm && !rc ? 'bk' : SKY.cur && Look.day() && !dim ? 'lt' : ''; };
+/* one step back: first what lies on top, then the page inside the app, then the app you came from, then Home */
+SKY.back = function () {
+    var a = SKY.cur && SKY.apps[SKY.cur]; if ($('sky-rec').style.display === 'flex') { SKY.recent(false); return; } if (KB.el) { KB.close(true); return; } if ($('sky-dlg').style.display === 'flex') { hideDlg(); return; } if ($('sky-quick').style.display === 'block') { SKY.quick(false); return; } if (Home.open) { Home.fold(null); Home.draw(); return; }
+    if ($('sky').classList.contains('pmdg')) { SKY.goHome(); return; } if (!a) { SKY.atHome(); return; } if (a.back && a.back()) { return; } if (SKY.hist.length) { SKY.open(SKY.hist.pop(), false, true); } else { SKY.goHome(); }
+};
+SKY.recent = function (on) {
+    var b = $('sky-rec'), l = Store.get('recapps', []).filter(function (i) { return SKY.apps[i] && Home.ids().indexOf(i) >= 0; }); if (on === false || (on === undefined && b.style.display === 'flex')) { b.style.display = 'none'; cover(false); return; } SKY.tidy();
+    b.innerHTML = H('<div class="sb"><b style="font-size:34px;font-weight:700">Recent apps</b>' + (l.length ? btn('Clear all', 'rcall', { s: 'background:rgba(255,255,255,.18);color:#fff;height:58px;border-radius:29px' }) : '') + '</div><div class="rcs" data-act="rcoff">' + (l.length ? l.map(function (i) { var t = Look.tint[i] || Look.tint.settings; return '<div class="rc" data-act="rcgo" data-a="' + i + '"><div class="p" style="background:' + hsl(t[0], Math.min(70, t[1]), 88) + '"><i style="' + art(i) + '"></i></div><div class="t"><span>' + esc(SKY.apps[i].n) + '</span><span class="x" data-act="rcx" data-a="' + i + '">' + ic('close', 32) + '</span></div></div>'; }).join('') : '<div style="font-size:26px">Apps you open are listed here</div>') + '</div>'); b.style.display = 'flex'; cover(true);
+};
+Object.assign(ACTS, { rcgo: function (i) { SKY.recent(false); if (SKY.cur !== i) { SKY.open(i); } }, rcoff: function () { SKY.recent(false); }, rcall: function () { Store.set('recapps', []); SKY.recent(false); }, rcx: function (i) { var l = Store.get('recapps', []).filter(function (x) { return x !== i; }); Store.set('recapps', l); SKY.recent(l.length > 0); } });
 /* the Home button always ends on a clean Home Screen: no panel, folder, question, keyboard or moving icons left open */
 SKY.atHome = function () { if (SKY.cur || $('sky-home').style.display === 'none' || $('sky').classList.contains('pmdg')) { SKY.home(); return; } SKY.tidy(); if (Home.edit) { Home.done(); } else if (Home.page) { Home.turn(0); } };
 SKY.redraw = function () { var a = SKY.cur && SKY.apps[SKY.cur]; if (a) { a.draw($('app-' + a.id)); freshen([30, 400]); } else { Home.draw(); } };
@@ -183,7 +196,7 @@ var Lock = {
     on: false,
     show: function () { var l = $('sky-lock'), w = Look.current(); this.on = true; l.innerHTML = '<div class="lkw" id="sky-lkw">' + (w.u ? '<img src="' + esc(w.u) + '">' : '') + '</div><div class="lkc" id="sky-lkc"></div>'; $('sky-lkw').style.backgroundColor = w.c || '#0F2C49'; l.style.display = 'block'; fit($('sky-lkw')); cover(true); this.tick(); },
     tick: function () { if (!this.on) { return; } var d = Sim.d, p = Plan.p, M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], D = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], dt = d.year && d.month ? new Date(Date.UTC(d.year, d.month - 1, d.day)) : null, f = Flow.now(); set('sky-lkc', '<div class="tm">' + hm(Math.floor(d.local / 60) * 60) + '</div><div class="dt">' + (dt ? D[dt.getUTCDay()] + ', ' + dt.getUTCDate() + ' ' + M[dt.getUTCMonth()] : '') + '</div><div class="k" style="color:#fff;font-size:22px;margin-bottom:26px">' + hm(Math.floor(d.zulu / 60) * 60) + ' UTC, ' + U.temp(Sim.n('AMBIENT TEMPERATURE', 'celsius')) + '</div>' + (p ? '<div class="lkn">' + ic('flight_takeoff', 34, 'margin-right:18px') + '<span class="f1"><b style="font-weight:500;font-size:24px">' + esc(p.no) + ', ' + esc(p.dep.icao) + ' to ' + esc(p.arr.icao) + '</b><br>' + esc(f ? 'Next: ' + f.t : Home.phase(Plan.now, d)) + '</span></div>' : '') + notes.slice(0, 2).map(function (n) { return '<div class="lkn">' + ic(n.i || 'info', 28, 'margin-right:18px') + '<span class="f1">' + esc(n.m) + '</span><span>' + n.t + 'Z</span></div>'; }).join('') + '<div style="position:absolute;bottom:44px;font-size:23px;font-weight:500">Tap to unlock</div>'); },
-    hide: function () { if (!this.on) { return; } this.on = false; rest(false); $('sky-lkc').className = 'lkc up'; setTimeout(function () { if (!Lock.on) { $('sky-lock').style.display = 'none'; cover(false); if (!Store.get('setup', false)) { Setup.show(); } } }, 240); }
+    hide: function () { if (!this.on) { return; } this.on = false; rest(false); $('sky-lkc').className = 'lkc up'; setTimeout(function () { if (!Lock.on) { $('sky-lock').style.display = 'none'; cover(false); if (!Store.get('setup', false)) { Setup.show(); } SKY.nav(); } }, 240); SKY.nav(); }
 };
 
 /* ---------- first-time setup ---------- */

@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.5.0";
+const DC6_VERSION = "1.6.0";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -23,6 +23,20 @@ function dc6Str(v) { return typeof v === "string" ? v.trim() : typeof v === "num
 function dc6Num(v) { const s = dc6Str(v); const n = s === "" ? NaN : Number(s); return isFinite(n) ? n : NaN; }
 function dc6Arr(v) { return Array.isArray(v) ? v : v && typeof v === "object" && Object.keys(v).length ? [v] : []; }
 function dc6Thousands(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+/* The sim does not let a canvas be copied, so for the real tablet the same drawing is written down: a stand-in for the canvas that keeps
+   every line, area and word. link.js sends the list and the tablet draws it */
+function dc6Recorder(real, out) {
+    let p = ""; const n = (v) => Math.round(v), s = { fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, lineJoin: "miter", textAlign: "left", dash: [] };
+    const r = {
+        beginPath() { p = ""; }, moveTo(x, y) { p += "M" + n(x) + " " + n(y); }, lineTo(x, y) { p += (p ? "L" : "M") + n(x) + " " + n(y); }, closePath() { p += "Z"; },
+        arc(x, y, q) { p += "M" + n(x + q) + " " + n(y) + "A" + q + " " + q + " 0 1 1 " + n(x - q) + " " + n(y) + "A" + q + " " + q + " 0 1 1 " + n(x + q) + " " + n(y) + "Z"; },
+        fill(rule) { out.push(["f", s.fillStyle, p, rule || "nonzero"]); }, stroke() { out.push(["s", s.strokeStyle, p, s.lineWidth, s.dash, s.lineJoin]); }, fillRect(x, y, w, h) { out.push(["f", s.fillStyle, "M" + n(x) + " " + n(y) + "h" + n(w) + "v" + n(h) + "h" + -n(w) + "Z", "nonzero"]); },
+        fillText(t, x, y) { out.push(["t", s.fillStyle, t, n(x), n(y), real.font, s.textAlign]); }, measureText(t) { return real.measureText(t); }, setLineDash(d) { s.dash = d; },
+        save() { out.push(["q"]); }, restore() { out.push(["Q"]); }, translate(x, y) { out.push(["m", n(x), n(y)]); }, rotate(a) { out.push(["r", Math.round(a * 1e4) / 1e4]); }
+    };
+    Object.keys(s).forEach((k) => Object.defineProperty(r, k, { get: () => s[k], set: (v) => { s[k] = v; } })); Object.defineProperty(r, "font", { get: () => real.font, set: (v) => { real.font = v; } }); return r;
+}
 
 /* Settings live in the sim's own storage (/JS/dataStorage.js), which lasts between flights. The browser copy can be cleared
    by the sim, so it is only a spare, and anything found only there is moved across. */
@@ -520,7 +534,7 @@ class DC6Efb extends BaseInstrument {
         root.addEventListener("mouseleave", () => { if (this.drag && this.drag.ink) { this.inkEnd(); } this.drag = null; this.letGo(); });
         root.addEventListener("wheel", (e) => this.wheel(e));
         this.ctrlWatch(); this.rootClass(); this.render(); this.themeCheck();
-        skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); } });
+        this.link = skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); }, slide: (e) => { const m = this.pen ? null : this.findAttr(e, "data-drag"); return m && m.v === "map" && !this.findAttr(e, "data-act") ? m.node : null; } });
     }
 
     el(id) { return document.getElementById(id); }
@@ -617,6 +631,8 @@ class DC6Efb extends BaseInstrument {
         if (k === "show") { this.shows[a] = !this.shows[a]; this.menu = "show"; this.drawn = null; }
         if (k === "fp") { this.planAct(a); }
         if (k === "note") { this.noteAct(a); }
+        if (k === "tab" || k === "lock") { this.qr = false; }
+        if (k === "real") { this.qr = a === "on"; }
         if (k === "tsel") { this.tankSel = Number(a); }
         if (k === "logtab") { this.logTab = a; }
         if (k === "ils") { this.tuneIls(); }
@@ -983,7 +999,7 @@ class DC6Efb extends BaseInstrument {
         this.autoRoute(); const u = this.useful(this.tab); if (u !== this.tab) { this.go(u); return; }
         let pad = dc6El("x-pad");
         this[DC6_PAGES[this.tab]](pad);
-        const tabs = this.el("xTabs"), body = this.el("xBody"), full = this.tab === "charts" && this.ch.full, old = body.firstChild;
+        const body = this.el("xBody"), full = this.tab === "charts" && this.ch.full, old = body.firstChild;
         if (full) { pad.style.cssText = "left:0;right:0;top:0;bottom:0"; }
         if (this.size !== "NORMAL") { this.resize(pad, this.size === "LARGE" ? 4 : -5); }
         if (this.dark) { this.paintNight(pad); }
@@ -1249,7 +1265,14 @@ class DC6Efb extends BaseInstrument {
         p.appendChild(s("Stress"));
         this.grid4(p, [["Overboost", "Overboost"], ["Too lean", "MixtureTooLean"], ["Overspeed", "ExcessiveRPM"], ["Oil pressure", "OilPress"]].map((x) => ({ n: x[0], h: 88, c: st(x[1], DC6_STRESS) })));
     }
+    /* the code that connects a real tablet or phone */
+    pReal(p) {
+        const s = this.link.state(), w = SKYFAR[s], u = this.link.urls()[0], q = (s === "ready" || s === "on") && u ? skyQR(u) : null; this.head(p, [this.btn("Back to Settings", "real:off")]);
+        const t = this.box("position:absolute;top:150px;" + (q ? "left:860px;right:60px" : "left:0;right:0")); if (q) { const c = this.box("position:absolute;left:0;top:140px;border:4px solid #212326;border-radius:18px;overflow:hidden;background:#fff"); c.innerHTML = q.svg(760); p.appendChild(c); }
+        dc6Add(p, dc6Add(t, this.box("font-size:62px;line-height:72px;font-weight:800;margin-bottom:26px", "", w[0]), this.box("font-size:40px;line-height:58px", "", w[1])));
+    }
     pOptions(p) {
+        if (this.qr) { this.pReal(p); return; }
         this.head(p);
         const col = (l) => { const c = this.box("position:absolute;top:114px;width:892px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(964);
         const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 106) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
@@ -1268,6 +1291,7 @@ class DC6Efb extends BaseInstrument {
         const sw = (n, on, act, d) => b.appendChild(dc6Add(dc6El("x-sw", null, act), dc6Add(dc6El("n"), this.box("line-height:46px", "", n), this.box(DC6_ST.sub, "x-mut", d)), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off")));
         row(b, "Cockpit lights", ["Off", "White", "Red", "Flood"].map((n, i) => { const y = this.btn(n, "light:" + i, sel(this.L("CockpitLighting") === i)); return y; }));
         sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Loading takes about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
+        row(a, "Your real tablet", [this.btn("Show the code", "real:on")]);
         const bad = [this.linked() ? "" : "The cockpit file isn't ours. Another package may be replacing it.", this.saveOk ? "" : "The sim didn't save your settings, so you may need to enter them again next flight."].filter((x) => x).join(" ");
         if (bad) { b.appendChild(this.box("font-size:32px;line-height:42px;margin-top:26px;color:#b32f35", "", bad)); }
     }
@@ -1532,13 +1556,13 @@ class DC6Efb extends BaseInstrument {
         this.dragMap((b.left + b.width / 2 - e.clientX) * s, (b.top + b.height / 2 - e.clientY) * s); this.paintMap(true); }
     drawMap(p) {
         this.coastLoad(); if (!this.geo_) { this.head(p, []); p.appendChild(this.box("position:absolute;left:0;top:140px;font-size:44px", "", "Getting the map ready.")); return; }
-        const dep = this.dep(), arr = this.arr(), b = [];
+        const dep = this.dep(), arr = this.arr();
         this.head(p, [this.ddBtn("Show", "show")]);
         const v = this.box("left:0;top:114px", "x-view"); v.id = "xMap"; v.setAttribute("data-drag", "map");
         const hold = this.box("position:absolute;left:0;top:0;width:0;height:0;pointer-events:none"); hold.id = "xMapC"; v.appendChild(hold);
         const cap = this.box("position:absolute;left:0;bottom:0;height:60px;line-height:58px;padding:0 24px;background:#212326;color:#f3f3f0;font-size:32px;font-weight:600;white-space:nowrap;pointer-events:none"); cap.id = "xMapT"; v.appendChild(cap);
         [["+", "in", 16], ["-", "out", 120], ["Fit", "fit", 224], ["Me", "me", 328]].forEach((x) => { const q = dc6El("x-btn x-vb", x[0], "mzoom:" + x[1]); q.style.top = x[2] + "px"; v.appendChild(q); });
-        const bar = this.box("position:absolute;left:16px;top:16px;display:flex");  const pk = this.box("position:absolute;left:0;right:0;bottom:60px;pointer-events:none"); pk.id = "xPick"; v.appendChild(pk); p.appendChild(v); this.drawPick(pk); this.showMenu(p, "right:0;top:104px");
+        const pk = this.box("position:absolute;left:0;right:0;bottom:60px;pointer-events:none"); pk.id = "xPick"; v.appendChild(pk); p.appendChild(v); this.drawPick(pk); this.showMenu(p, "right:0;top:104px");
         const key = dep + arr; if (!this.map || this.mapFor !== key) { this.mapFor = key; this.fitMap(); }
         this.drawn = null;
     }
@@ -1554,7 +1578,8 @@ class DC6Efb extends BaseInstrument {
         if (fresh || !b || b.key !== key || !hold.firstChild || Math.abs(sx) > M || Math.abs(sy) > M) {
             const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k };
             cv.width = w; cv.height = h; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;pointer-events:none";
-            this.paintBase(cv.getContext("2d"), w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r);
+            const lay = (g) => this.paintBase(g, w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r), real = cv.getContext("2d"); lay(real);
+            cv.skyDraw = () => { const l = []; lay(dc6Recorder(real, l)); return JSON.stringify([w, h, l]); };
             const was = hold.querySelector("canvas"); hold.textContent = ""; hold.appendChild(cv); if (was) { was.width = was.height = 0; } // give its memory back now
             const pl = this.box("position:absolute;width:0;height:0"); pl.id = "xMe"; pl.innerHTML = '<svg width="90" height="90" viewBox="-45 -45 90 90" style="position:absolute;left:-45px;top:-45px"><g transform="scale(1.5)"><path d="M0 -20 C3 -20 4 -14 4 -8 L26 4 V9 L4 4 L3 15 L10 20 V23 L0 21 L-10 23 V20 L-3 15 L-4 4 L-26 9 V4 L-4 -8 C-4 -14 -3 -20 0 -20 Z" fill="' + (this.dark ? "#f0e4c6" : "#212326") + '" stroke="' + (this.dark ? "#1d1b17" : "#ffffff") + '" stroke-width="2"/></g></svg>'; hold.appendChild(pl);
             b = this.drawn = { cx: o.cx, cy: o.cy, key: key }; sx = sy = 0;
@@ -2364,7 +2389,7 @@ class DC6Efb extends BaseInstrument {
         if (i < 0 || i >= c.pages.length) { return; }
         const seq = ++c.seq, pg = c.pages[i], pick = (n) => { const u = dc6Arr(pg.urls).filter((x) => x.name === n)[0]; return u ? u.url : ""; };
         const url = c.night ? pick("dark_png") || pick("light_png") : pick("light_png") || pick("dark_png");
-        c.page = i; c.surf = ""; c.geo = null; c.vmsg = "Loading chart..."; this.redrawCharts();
+        c.page = i; c.adr = url; c.surf = ""; c.geo = null; c.vmsg = "Loading chart..."; this.redrawCharts();
         if (!url) { c.vmsg = "This chart has no image."; this.redrawCharts(); return; }
         DC6Charts.surface(url).then((s) => {
             if (seq !== c.seq) { return; }
@@ -2411,7 +2436,7 @@ class DC6Efb extends BaseInstrument {
         shown.forEach((x) => list.appendChild(dc6El("x-item" + (x === c.cur ? " sel" : ""), x.name, "chart:" + c.list.indexOf(x))));
         const v = dc6El("x-view"); v.id = "xView"; v.setAttribute("data-drag", "chart");
         if (c.surf) {
-            const im = document.createElement("img"); im.id = "xImg";
+            const im = document.createElement("img"); im.id = "xImg"; im.skyUrl = /^https:/.test(c.adr || "") ? c.adr : "";
             im.onload = () => { if (!c.w) { c.w = im.naturalWidth || 1; c.h = im.naturalHeight || 1; this.fitChart(); } };
             im.onerror = () => { c.surf = ""; c.vmsg = "This chart couldn't be drawn."; this.redrawCharts(); };
             const dot = dc6El("x-dot"); dot.id = "xPlane"; dot.style.display = "none";
@@ -2655,7 +2680,7 @@ Object.assign(DC6Efb.prototype, {
         p.appendChild(this.box("position:absolute;left:0;top:74px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? dep : "No flight", "tab:summary")); p.appendChild(this.box("position:absolute;left:0;top:204px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? "to " + arr : "yet", "tab:summary"));
         p.appendChild(this.box("position:absolute;left:0;top:362px;width:930px;font-size:35px;line-height:46px;font-weight:700;white-space:nowrap;overflow:hidden", "", dep && arr ? plane + ", " + (l && !g ? dc6Thousands(l.nm) + " nm to go" + (isFinite(l.sec) ? ", about " + this.hm(l.sec) : "") : this.flightLine()) : plane + (dep ? " at " + nm(dep) : "")));
         /* the flight in five steps. The one to do now is highlighted */
-        const st = this.stage(), now = [1, 2, 3, 3, 4, 5, 6][st], loadable = this.loadTime(), pl = loadable ? this.planLoad() : null, diff = pl ? this.planDiff(pl) : [], side = g ? "to" : "ld";
+        const st = this.stage(), now = [1, 2, 3, 3, 4, 5, 6][st], loadable = this.loadTime(), pl = loadable ? this.planLoad() : null, diff = pl ? this.planDiff(pl) : [];
         const perf = (s) => { const q = this.perfInputs(s), miss = [q.lb, q.elev, q.oat, q.wind].some((x) => !isFinite(x[0])); return miss ? null : { q: q, r: this.perfResult(s, q) }; }, T = perf("to"), D = perf("ld");
         const short = pl && isFinite(pl.fuel) ? pl.fuel - w.fuel : 0, bal = this.balance(w), over = w.gross - w.max;
         const load = over > 1 ? ["Over maximum weight by " + this.wt(over), 1] : w.people + w.cargo < 400 && !diff.length ? ["Nobody and nothing aboard yet", 0] : bal && !(bal < 0 && diff.length) ? [bal < 0 ? "Nose heavy" : g ? "Too much weight in the tail" : "Tail heavy", 1] : diff.indexOf("fuel") >= 0 && Math.abs(short) > 1 ? ["Fuel is " + this.wt(Math.abs(short)) + (short > 0 ? " short" : " over"), 1] : diff.length ? ["Not loaded yet", 1] : [this.wt(w.gross) + ", within limits", 0];
@@ -3103,9 +3128,13 @@ Object.assign(DC6Efb.prototype, {
  * o.root()     the element that is the whole screen
  * o.depth(el)  0: hidden, send it empty. 1: send its children one by one. 2: send all of it at once
  * o.pen()      a pen is in hand, so a drag writes and does not scroll
- * o.scrolled(el), o.watch(on)   optional */
+ * o.scrolled(el), o.watch(on)   optional
+ * o.slide(el)  the map or chart that this element belongs to when a finger can move it, else null. The real tablet then moves its own
+ *              picture under the finger at once, and the cockpit's picture replaces it when it arrives
+ * o.redraw(el) draw a moved map now instead of a little later
+ * A canvas with skyDraw() is sent as a list of lines and words, and drawn again on the real tablet */
 function skyLink(o) {
-    var port = 0, bad = 0, boot = Date.now().toString(36) + Math.random().toString(36).substr(2, 6), on = false, sent = {}, meta = '', tops = {}, dirty = true, busy = false, full = true, eye = null, pics = 0, late = 0;
+    var port = 0, bad = 0, boot = Date.now().toString(36) + Math.random().toString(36).substr(2, 6), on = false, sent = {}, meta = '', tops = {}, dirty = true, busy = false, full = true, eye = null, pics = 0, late = 0, turn = 1, soon = null, last = 0, whole = 0, urls = {}, round = 0;
     function each(l, f) { for (var i = 0; i < l.length; i++) { f(l[i], i); } }
     function post(path, body, ms, cb) {
         var L = window.SKYSLATE_LINK, done = false, x = null, end = function (r) { if (done) { return; } done = true; if (x) { x.onload = x.onerror = x.ontimeout = null; x = null; } cb(r); };
@@ -3117,82 +3146,154 @@ function skyLink(o) {
             x.send(JSON.stringify(body));
         } catch (e) { end(null); }
     }
-    /* is the app there, and is anyone looking */
+    /* is the app there, and is anyone looking. The answer also has the address for the real tablet, which the cockpit shows as a QR code */
+    var info = { urls: [], up: null, seen: false }, helloT = null;
     function hello() {
-        post('/cockpit', {}, 5000, function (r) {
-            if (!r) { bad++; port++; look(false); setTimeout(hello, bad < 4 ? 4000 : 15000); return; }
-            bad = 0; look(!!r.watching); setTimeout(hello, r.watching ? 4000 : 10000);
+        clearTimeout(helloT); post('/cockpit', {}, 5000, function (r) {
+            clearTimeout(helloT);
+            info.up = !!r; info.seen = !!(r && r.watching); info.old = !!(r && !r.urls); if (r && r.urls) { info.urls = r.urls; } if (!r) { info.urls = []; }
+            if (!r) { bad++; port++; look(false); helloT = setTimeout(hello, bad < 4 ? 4000 : 15000); return; }
+            bad = 0; look(!!r.watching); helloT = setTimeout(hello, r.watching ? 4000 : asked && Date.now() - asked < 5000 ? 1500 : 10000);
         });
     }
-    function restart() { sent = {}; meta = ''; tops = {}; full = true; dirty = true; each(o.root().querySelectorAll('canvas,img'), function (c) { c.skyPic = null; c.skyN = 0; c.skyD = -1; }); }
+    function restart() { sent = {}; whole = 0; meta = ''; tops = {}; full = true; dirty = true; each(o.root().querySelectorAll('canvas,img'), function (c) { c.skyPic = null; }); }
     function look(v) {
         if (v === on) { return; } on = v; restart(); if (o.watch) { try { o.watch(on); } catch (e) { /* none */ } }
-        if (eye) { eye.disconnect(); eye = null; }
-        if (!on) { return; }
-        if (window.MutationObserver) { eye = new MutationObserver(function () { dirty = true; }); eye.observe(o.root(), { attributes: true, childList: true, characterData: true, subtree: true }); }
-        show(); touch();
+        if (eye) { eye.disconnect(); eye = null; } guard(on);
+        if (!on) { if (hold) { act(['up', hold.lx, hold.ly, false]); } return; }
+        if (window.MutationObserver) { eye = new MutationObserver(function (l) { each(l, function (m) { mark(m.target); }); dirty = true; hurry(15); }); eye.observe(o.root(), { attributes: true, childList: true, characterData: true, subtree: true }); }
+        round++; show(round); touch(round); // a new round ends the loops of the one before
     }
+    /* what changed since the last look: the element and everything it is in. Only these are read again, so the sim has little to do */
+    function mark(e) { while (e && e !== document && e.skyT !== turn) { e.skyT = turn; e = e.parentNode; } }
     /* what is on the screen */
     function html(e) {
         each(e.getElementsByTagName('input'), function (i) { if (i.getAttribute('value') !== i.value) { i.setAttribute('value', i.value); } });
         return e.outerHTML;
     }
+    /* A chart lives in the sim's own memory. Navigraph's picture can be read and sent. LIDO's cannot be copied, so its address goes to the
+       SkySlate app on this PC, which gets it for the real tablet. Everything else is copied from the screen */
     function pictures(e, out) {
         each(e.getElementsByTagName('canvas'), function (c) {
-            if (c.skyPic || !c.width) { return; } var d = ''; try { d = c.toDataURL('image/jpeg', 0.82); } catch (x) { /* the sim may not allow it */ }
+            if (c.skyPic || !c.width) { return; } var d = ''; try { d = c.skyDraw ? 'draw:' + c.skyDraw() : c.toDataURL('image/jpeg', 0.82); } catch (x) { /* the sim may not allow it */ }
             c.skyPic = boot + (++pics); c.setAttribute('data-pic', c.skyPic); out[c.skyPic] = d.length > 100 ? d : '';
         });
-        /* a chart lives in the sim's own memory, so a copy of what is on the screen goes over. Taken twice, in case the sim was still drawing it */
         each(e.querySelectorAll('#ch-c img,#xView img'), function (g) {
-            var age = Date.now() - (g.skyAt || 0), c, k, d = ''; if (!g.complete || !g.naturalWidth || (g.skyN || 0) > 1 || g.skyN && age < 1500) { if (g.skyN === 1) { dirty = true; } return; }
-            g.skyN = (g.skyN || 0) + 1; g.skyAt = Date.now(); if (g.skyN === 1) { dirty = true; }
-            try { c = document.createElement('canvas'); k = Math.min(1, 1900 / Math.max(g.naturalWidth, g.naturalHeight)); c.width = Math.round(g.naturalWidth * k); c.height = Math.round(g.naturalHeight * k); c.getContext('2d').drawImage(g, 0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', 0.85); c.width = c.height = 0; } catch (x) { d = ''; }
-            if (g.skyD === d.length) { return; } g.skyD = d.length; k = boot + (++pics); g.setAttribute('data-pic', k); out[k] = d.length > 100 ? d : '';
+            var k; if (g.skyPic || !(g.skyBlob || g.skyUrl)) { if (!g.skyPic) { copy(g, out); } return; } k = g.skyPic = boot + (++pics); g.setAttribute('data-pic', k);
+            if (g.skyBlob) { var r = new FileReader(); r.onload = function () { later(g, k, '' + r.result); }; r.readAsDataURL(g.skyBlob); return; }
+            setTimeout(function () { if (g.skyPic === k) { post('/fetch', { url: g.skyUrl, pic: k }, 25000, function (a) { if (!a || !a.ok) { later(g, k, paint(g) || 'none'); } }); } }, 500);
         });
     }
-    function walk(e, path, now, out) {
-        var d = o.depth(e), h; if (d === 2) { pictures(e, out.pics); h = html(e); } else { h = e.cloneNode(false).outerHTML; }
-        now[path] = 1; if (sent[path] !== h + d + (d === 1 ? e.children.length : '')) { sent[path] = h + d + (d === 1 ? e.children.length : ''); out.parts.push([path, d, h, d === 1 ? e.children.length : 0]); }
-        if (d === 1) { each(e.children, function (c, i) { walk(c, path + '.' + i, now, out); }); }
+    function paint(g) { var c, k, d = ''; try { c = document.createElement('canvas'); k = Math.min(1, 1900 / Math.max(g.naturalWidth, g.naturalHeight)); c.width = Math.round(g.naturalWidth * k); c.height = Math.round(g.naturalHeight * k); c.getContext('2d').drawImage(g, 0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', 0.85); c.width = c.height = 0; } catch (x) { d = ''; } return d.length > 100 ? d : ''; }
+    /* taken again after a while, in case the sim was still drawing it */
+    function copy(g, out) {
+        if (!g.complete || !g.naturalWidth) { return; } var k = g.skyPic = boot + (++pics), d = paint(g); g.setAttribute('data-pic', k); out[k] = d || 'none';
+        if (d) { setTimeout(function () { var n = on && g.skyPic === k && document.contains(g) ? paint(g) : ''; if (n && n.length !== d.length) { later(g, k, n); } }, 1800); }
     }
+    /* a picture that is ready after its place on the screen was sent */
+    function later(g, k, d) { if (on && g.skyPic === k) { urls[k] = d; dirty = true; hurry(0); } }
+    /* A big part of the screen is sent in pieces, so that a clock or a bar that moves does not send everything around it again. Drawings (svg) stay whole */
+    function parts(e) {
+        if (e.skyBig === undefined) { e.skyBig = 0; } if (e.skyBig < 9000 || e.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !e.children.length || e.children.length > 80) { return false; }
+        for (var i = 0; i < e.childNodes.length; i++) { var n = e.childNodes[i]; if (n.nodeType === 3 && /\S/.test(n.nodeValue)) { return false; } if (/^(canvas|img|br)$/i.test(n.nodeName)) { return false; } } return true;
+    }
+    function walk(e, path, now, out, all) {
+        var d = o.depth(e), h, n; if (!all && e.skyT !== turn - 1 && e.skyAt === path && e.skyD0 === d && sent[path] !== undefined) { keep.push(path); return; } e.skyAt = path; e.skyD0 = d;
+        if (d === 2 && parts(e)) { d = 1; }
+        if (d === 2) { pictures(e, out.pics); h = html(e); e.skyBig = h.length; if (parts(e)) { d = 1; h = e.cloneNode(false).outerHTML; } } else { h = e.cloneNode(false).outerHTML; } n = d === 1 ? e.children.length : 0;
+        now[path] = 1; if (sent[path] !== h + d + (n || '')) { sent[path] = h + d + (n || ''); out.parts.push([path, d, h, n]); }
+        if (d === 1) { each(e.children, function (c, i) { walk(c, path + '.' + i, now, out, all); }); }
+    }
+    var keep = [];
     function find(path) { var e = o.root(), p = path.split('.'), i; for (i = 1; e && i < p.length; i++) { e = e.children[+p[i]]; } return e; }
     function where(e) { var r = o.root(), p = []; while (e && e !== r) { p.unshift([].indexOf.call(e.parentNode.children, e)); e = e.parentNode; } return e ? ['0'].concat(p).join('.') : ''; }
-    function show() {
-        if (!on) { return; } setTimeout(show, 100); if (busy || !dirty && Date.now() - late < 1000) { return; }
-        if (eye) { dirty = false; } late = Date.now(); var r = o.root(), out = { parts: [], pics: {} }, now = {}, sc = [], m, k; if (!r) { return; }
-        try { walk(r, '0', now, out); } catch (e) { return; }
-        for (k in sent) { if (!now[k]) { delete sent[k]; } }
+    /* at most about ten times a second, and at once after a touch */
+    function hurry(ms) { if (!on) { return; } ms = Math.max(ms, ms ? 85 - (Date.now() - last) : 0); if (soon && soon.at <= Date.now() + ms) { return; } if (soon) { clearTimeout(soon.t); } soon = { at: Date.now() + ms, t: setTimeout(function () { soon = null; push(); }, ms) }; }
+    function show(n) { if (!on || n !== round) { return; } if (Date.now() - late > 950) { dirty = true; push(); } setTimeout(function () { show(n); }, 1000); }
+    function push() {
+        if (!on || busy || !dirty) { return; }
+        dirty = false; last = late = Date.now(); turn++; keep = []; var r = o.root(), out = { parts: [], pics: urls }, now = {}, sc = [], m, k, all = !eye || late - whole > 6000; urls = {}; if (!r) { return; } if (all) { whole = late; }
+        try { walk(r, '0', now, out, all); } catch (e) { return; }
+        for (k in sent) { if (!now[k] && !keep.some(function (p) { return k === p || k.indexOf(p + '.') === 0; })) { delete sent[k]; } }
         each(r.querySelectorAll('.scroll,.x-scroll,.x-list'), function (e) { var p; if (!e.clientHeight) { return; } p = where(e); if ((tops[p] || 0) !== e.scrollTop) { tops[p] = e.scrollTop; sc.push([p, e.scrollTop]); } });
-        var css = [], w = r.clientWidth, h = r.clientHeight; each(document.querySelectorAll('link[rel=stylesheet]'), function (l) { css.push(l.getAttribute('href')); }); each(document.querySelectorAll('style'), function (s) { css.push('*' + s.textContent); });
-        m = JSON.stringify({ w: w, h: h, pen: !!o.pen(), css: css }); if (m === meta && !out.parts.length && !sc.length) { return; }
+        if (all) { css = []; each(document.querySelectorAll('link[rel=stylesheet]'), function (l) { css.push(l.getAttribute('href')); }); each(document.querySelectorAll('style'), function (s) { css.push('*' + s.textContent); }); }
+        m = JSON.stringify({ v: 2, w: r.clientWidth, h: r.clientHeight, pen: !!o.pen(), css: css }); if (m === meta && !out.parts.length && !sc.length && !Object.keys(out.pics).length) { return; }
         busy = true; post('/push', { full: full, meta: m === meta ? null : JSON.parse(m), parts: out.parts, pics: out.pics, scroll: sc }, 8000, function (a) {
-            busy = false; full = false; meta = m; if (!a || a.again) { restart(); } else if (!a.watching) { look(false); }
+            busy = false; full = false; meta = m; if (!a || a.again) { restart(); hurry(a ? 0 : 1000); } else if (!a.watching) { look(false); } else if (dirty) { hurry(15); }
         });
     }
+    var css = [];
     /* what is touched there */
-    var hold = null;
+    var hold = null, mine = false;
     function mouse(t, e, x, y) {
         var v; try { v = new MouseEvent(t, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: t === 'mouseup' || t === 'click' ? 0 : 1 }); } catch (q) { v = document.createEvent('MouseEvents'); v.initMouseEvent(t, true, true, window, 1, x, y, x, y, false, false, false, false, 0, null); }
-        e.dispatchEvent(v);
+        mine = true; try { e.dispatchEvent(v); } finally { mine = false; }
     }
+    /* The PC's mouse rests somewhere on the cockpit's tablet and keeps reporting it. While a finger is down that would pull every line and map
+       to it, so it is not heard then. Pressing its button ends a finger that was forgotten */
+    var GUARD = ['mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'mouseup', 'mousedown', 'click'], ears = false;
+    function hush(e) { if (mine || !hold) { return; } if (e.type === 'mousedown' && Date.now() - hold.t > 1500) { act(['up', hold.lx, hold.ly, false]); return; } e.stopImmediatePropagation(); e.preventDefault(); }
+    function guard(v) { if (v === ears) { return; } ears = v; each(GUARD, function (t) { window[v ? 'addEventListener' : 'removeEventListener'](t, hush, true); }); each(['input', 'change', 'scroll'], function (t) { document[v ? 'addEventListener' : 'removeEventListener'](t, typed, true); }); }
+    function typed(e) { if (e.type !== 'scroll') { mark(e.target); } dirty = true; hurry(15); }
     function wheel(e, x, y, d) { var v; try { v = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: d }); } catch (q) { v = document.createEvent('Event'); v.initEvent('wheel', true, true); v.deltaY = d; v.clientX = x; v.clientY = y; } e.dispatchEvent(v); }
-    /* the same thing must still be there: the page may have changed while the finger came down */
-    function same(e, sig) { return e && e.tagName + '|' + (e.getAttribute('data-act') || '') + '|' + (e.getAttribute('data-a') || '') === sig; }
+    /* What was touched must still be there. The page may have moved a little while the finger came down, so when the place holds something else,
+       the same button is looked for. Only when it is really gone, nothing is pressed */
+    var KEYS = ['data-act', 'data-tile', 'data-at', 'data-nav', 'data-drag', 'data-slide', 'data-box', 'id'];
+    function name(e) { var r = o.root(), i; for (; e && e !== r && e.getAttribute; e = e.parentNode) { for (i = 0; i < KEYS.length; i++) { if (e.getAttribute(KEYS[i])) { return KEYS[i] + '=' + e.getAttribute(KEYS[i]) + '|' + (e.getAttribute('data-a') || ''); } } } return ''; }
+    function aim(q) {
+        var e, n = q[4], b, x, y, k, best = null; b = o.root().getBoundingClientRect(); x = b.left + q[5]; y = b.top + q[6]; e = document.elementFromPoint(x, y); if (e && o.root().contains(e) && name(e) === n) { return { e: e, x: x, y: y }; }
+        e = find(q[1]); if (e && name(e) === n) { b = e.getBoundingClientRect(); if (b.width) { return { e: e, x: b.left + b.width * q[2], y: b.top + b.height * q[3] }; } } if (!n) { return null; }
+        k = n.split('='); each(o.root().querySelectorAll('[' + k[0] + ']'), function (c) { if (name(c) !== n) { return; } var r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - x) + Math.abs(r.top + r.height / 2 - y); if (r.width && (!best || d < best.d)) { best = { e: c, x: r.left + r.width / 2, y: r.top + r.height / 2, d: d }; } }); return best;
+    }
+    /* how far the picture under the finger has moved, so the real tablet knows what it still has to add */
+    function told(x, y) { if (!hold || !hold.s) { return; } if (o.redraw) { try { o.redraw(hold.s); } catch (e) { /* none */ } } hold.s.setAttribute('data-far', hold.id + ',' + x + ',' + y); mark(hold.s); }
     function act(q) {
         var e, b, x, y; dirty = true;
         if (q[0] === 'scroll') { e = find(q[1]); if (e) { e.scrollTop = q[2]; tops[q[1]] = e.scrollTop; if (o.scrolled) { o.scrolled(e); } } return; }
         if (q[0] === 'move' || q[0] === 'up') {
-            if (!hold) { return; } x = hold.x + q[1]; y = hold.y + q[2]; b = document.elementFromPoint(x, y); b = b && o.root().contains(b) ? b : hold.e; if (!document.contains(hold.e)) { hold.e = b; }
-            if (q[0] === 'move') { mouse('mousemove', b, x, y); return; } e = hold; hold = null; b = Math.abs(q[1]) + Math.abs(q[2]) < 12 ? e.e : b; mouse('mouseup', b, x, y); if (q[3]) { mouse('click', b, x, y); } return;
+            if (!hold) { return; } hold.t = Date.now(); hold.lx = q[1]; hold.ly = q[2]; x = hold.x + q[1]; y = hold.y + q[2]; b = document.elementFromPoint(x, y); b = b && o.root().contains(b) ? b : hold.e; if (!document.contains(hold.e)) { hold.e = b; }
+            if (q[0] === 'move') { mouse('mousemove', b, x, y); told(q[1], q[2]); return; } e = hold; b = Math.abs(q[1]) + Math.abs(q[2]) < 12 ? e.e : b; if (Math.abs(q[1]) + Math.abs(q[2]) >= 12) { mouse('mousemove', b, x, y); } mouse('mouseup', b, x, y); told(q[1], q[2]); if (q[3]) { mouse('click', b, x, y); } hold = null; return;
         }
-        e = find(q[1]); if (!same(e, q[4])) { return; } b = e.getBoundingClientRect(); x = b.left + b.width * q[2]; y = b.top + b.height * q[3];
-        if (q[0] === 'tap') { mouse('mousedown', e, x, y); mouse('mouseup', e, x, y); mouse('click', e, x, y); } else if (q[0] === 'down') { hold = { e: e, x: x, y: y }; mouse('mousedown', e, x, y); } else if (q[0] === 'wheel') { wheel(e, x, y, q[5]); }
+        if (hold) { act(['up', hold.lx, hold.ly, false]); } b = aim(q); if (!b) { return; } e = b.e; x = b.x; y = b.y;
+        if (q[0] === 'tap') { hold = { t: Date.now(), lx: 0, ly: 0 }; mouse('mousedown', e, x, y); mouse('mouseup', e, x, y); mouse('click', e, x, y); hold = null; } else if (q[0] === 'down') { hold = { e: e, x: x, y: y, lx: 0, ly: 0, t: Date.now(), id: q[7], s: o.slide ? o.slide(e) : null }; each(o.root().querySelectorAll('[data-far]'), function (c) { c.removeAttribute('data-far'); }); mouse('mousedown', e, x, y); } else if (q[0] === 'wheel') { wheel(e, x, y, q[7]); }
     }
-    function touch() {
-        if (!on) { return; }
-        post('/wait', {}, 16000, function (r) { if (r) { each(r.events || [], function (q) { try { act(q); } catch (e) { /* the next one */ } }); } if (on) { setTimeout(touch, r ? 0 : 1000); } });
+    /* moves that came together count as one, except when a line is drawn */
+    function take(l) { l = l || []; each(l, function (q, i) { var n = l[i + 1]; if (q[0] === 'move' && n && (n[0] === 'move' || n[0] === 'up') && hold && hold.s) { return; } try { act(q); } catch (e) { /* the next one */ } }); if (l.length) { hurry(0); } }
+    function touch(n) {
+        if (!on || n !== round) { return; }
+        post('/wait', {}, 16000, function (r) { if (r) { take(r.events); } setTimeout(function () { touch(n); }, r ? 0 : 1000); });
     }
-    setTimeout(hello, 3000);
+    setTimeout(hello, 3000); var asked = 0;
+    /* for the page with the QR code: off, wait, gone, ready or on */
+    return { state: function () { var n = Date.now(), L = window.SKYSLATE_LINK; if (!L || !L.key) { return 'off'; } if (n - asked > 5000 && !info.seen) { clearTimeout(helloT); hello(); } asked = n; return info.up === null ? 'wait' : !info.up ? 'gone' : info.old ? 'old' : info.seen ? 'on' : info.urls.length ? 'ready' : 'wait'; }, urls: function () { return info.urls; } };
+}
+/* the words for that page, the same in every aircraft: headline and text */
+var SKYFAR = {
+    off: ['Switch it on once on your PC', 'Open SkySlate on your PC, choose Settings, and switch on Your real tablet. Then restart your flight. After that, the code is always here.'],
+    wait: ['Getting the address', 'One moment.'],
+    gone: ['SkySlate is not running on your PC', 'Open the SkySlate app on your PC. The code appears here by itself.'],
+    old: ['Update the SkySlate app on your PC', 'It is older than this tablet. Open it on your PC and update it, then come back here.'],
+    ready: ['Scan this code with your tablet', 'Use the camera of your Android tablet, iPad or phone, on the same Wi-Fi as your PC. Then tap the page once, so it fills the screen.'],
+    on: ['Your tablet is connected', 'Everything you do on one shows on the other. To add another tablet or phone, scan the code with it.']
+};
+
+/* ---------- a QR code for a short address, as an svg path ----------
+ * Byte mode, error correction L, version 4 or 5, which holds up to 106 letters. One block, so no interleaving is needed. */
+function skyQR(text) {
+    var V = text.length <= 78 ? [33, 80, 20, 26] : text.length <= 106 ? [37, 108, 26, 30] : null, i, j, k, x, y, d = '', B = [], G = [1], E = [], L = [], n, M, F; if (!V) { return null; } n = V[0]; for (i = 0; i < text.length; i++) { if (text.charCodeAt(i) > 126) { return null; } }
+    var bits = function (v, l) { for (var q = l - 1; q >= 0; q--) { d += v >> q & 1; } }; bits(4, 4); bits(text.length, 8); for (i = 0; i < text.length; i++) { bits(text.charCodeAt(i), 8); } bits(0, 4); while (d.length % 8) { d += '0'; } for (i = 0; i < d.length; i += 8) { B.push(parseInt(d.substr(i, 8), 2)); } for (i = 0; B.length < V[1]; i++) { B.push(i % 2 ? 17 : 236); }
+    /* the check bytes: division in GF(256) */
+    for (i = 0, x = 1; i < 255; i++) { E[i] = x; L[x] = i; x <<= 1; if (x > 255) { x ^= 285; } } var mul = function (a, b) { return a && b ? E[(L[a] + L[b]) % 255] : 0; };
+    for (i = 0; i < V[2]; i++) { var N = G.concat(0); for (j = 0; j < G.length; j++) { N[j + 1] ^= mul(G[j], E[i]); } G = N; } var R = B.slice(); for (i = 0; i < V[2]; i++) { R.push(0); } for (i = 0; i < V[1]; i++) { k = R[i]; if (k) { for (j = 0; j < G.length; j++) { R[i + j] ^= mul(G[j], k); } } } B = B.concat(R.slice(V[1]));
+    /* M: dark or light. F: this place has a fixed meaning */
+    M = []; F = []; for (y = 0; y < n; y++) { M.push([]); F.push([]); } var put = function (r, c, v) { if (r >= 0 && c >= 0 && r < n && c < n) { M[r][c] = v ? 1 : 0; F[r][c] = 1; } };
+    [[0, 0], [0, n - 7], [n - 7, 0]].forEach(function (p) { for (y = -1; y < 8; y++) { for (x = -1; x < 8; x++) { put(p[0] + y, p[1] + x, y >= 0 && y < 7 && x >= 0 && x < 7 && (y === 0 || y === 6 || x === 0 || x === 6 || (y > 1 && y < 5 && x > 1 && x < 5))); } } });
+    for (i = 8; i < n - 8; i++) { put(6, i, i % 2 === 0); put(i, 6, i % 2 === 0); } for (y = -2; y < 3; y++) { for (x = -2; x < 3; x++) { put(V[3] + y, V[3] + x, Math.max(Math.abs(x), Math.abs(y)) !== 1); } } put(n - 8, 8, 1);
+    /* level L with mask 0 */
+    var f = 0x77C4; for (i = 0; i < 15; i++) { k = f >> i & 1; if (i < 6) { put(i, 8, k); } else if (i < 8) { put(i + 1, 8, k); } else { put(n - 15 + i, 8, k); } if (i < 8) { put(8, n - 1 - i, k); } else if (i === 8) { put(8, 7, k); } else { put(8, 14 - i, k); } }
+    var bit = 0, up = true; for (x = n - 1; x > 0; x -= 2) { if (x === 6) { x = 5; } for (j = 0; j < n; j++) { y = up ? n - 1 - j : j; for (k = 0; k < 2; k++) { if (!F[y][x - k]) { M[y][x - k] = (B[bit >> 3] >> (7 - (bit & 7)) & 1) ^ ((y + x - k) % 2 === 0 ? 1 : 0); bit++; } } } up = !up; }
+    d = ''; for (y = 0; y < n; y++) { for (x = 0; x < n; x++) { if (M[y][x]) { for (k = x; k < n && M[y][k]; k++) { /* one line for neighbours */ } d += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + (k - x) + 'v1h-' + (k - x) + 'z'; x = k; } } }
+    return { n: n + 8, d: d, svg: function (z) { return '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" width="' + z + '" height="' + z + '" style="display:block"><path fill="#fff" d="M0 0h' + (n + 8) + 'v' + (n + 8) + 'H0z"/><path fill="#000" d="' + d + '"/></svg>'; } };
 }
 
 registerInstrument("dc6-efb-app", DC6Efb);

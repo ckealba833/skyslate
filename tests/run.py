@@ -11,6 +11,7 @@ def chart():
     for i in range(8): d.line((60+i*154,200,60+i*154,1400),fill='#ccc');d.line((60,200+i*171,1140,200+i*171),fill='#ccc')
     d.text((80,80),'TEST CHART',fill='black',font_size=60);b=io.BytesIO();im.save(b,'PNG');return b.getvalue()
 CH=chart(); tile=Image.new('RGB',(1024,1024),'#232B33');ImageDraw.Draw(tile).rectangle((0,0,1023,1023),outline='#3a4550',width=3);b=io.BytesIO();tile.save(b,'JPEG');TL=b.getvalue()
+tile=Image.new('RGB',(256,256),'#4F6F92');ImageDraw.Draw(tile).ellipse((40,60,220,200),fill='#5F7A41',outline='#8A8450',width=6);b=io.BytesIO();tile.save(b,'JPEG');TR=b.getvalue()
 def meteo(u):
     # a made-up forecast: strong wind change with height in the middle, storms near the end
     from urllib.parse import urlparse,parse_qs
@@ -41,6 +42,7 @@ def route(r):
         i=p[1:];m={'RPLL':'RPLL 220700Z 08008KT 9999 FEW020 29/23 Q1010 NOSIG','VHHH':'VHHH 220730Z 05012KT 9999 FEW018 SCT030 19/12 Q1021 NOSIG'}.get(i); return r.fulfill(body=m or '',headers={'Access-Control-Allow-Origin':'*'})
     if 'open-meteo' in u: return r.fulfill(body=meteo(u),content_type='application/json',headers={'Access-Control-Allow-Origin':'*'})
     if 'vatsim-data' in u: return r.fulfill(body=json.dumps({'controllers':[{'callsign':'VHHH_TWR','frequency':'118.200','facility':4}],'atis':[{'callsign':'VHHH_ATIS','text_atis':['HONG KONG ATIS K','RWY 07L']}]}),headers={'Access-Control-Allow-Origin':'*'})
+    if 'gibs.earthdata' in u: return r.fulfill(body=TR,content_type='image/jpeg')
     if 'maps.pmdg' in u: return r.fulfill(body=TL,content_type='image/jpeg')
     if False or '.gif' in u: return r.fulfill(body=CH,content_type='image/png')
     return r.abort()

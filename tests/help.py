@@ -79,7 +79,7 @@ else:
             J("a=>Object.assign(SV,{'PLANE LATITUDE':a[0],'PLANE LONGITUDE':a[1],'E:ZULU TIME':a[2],'FUEL TOTAL QUANTITY WEIGHT':a[3],'PLANE ALTITUDE':a[4],'PLANE ALT ABOVE GROUND':a[4],'GROUND VELOCITY':470,'VERTICAL SPEED':a[5],'AMBIENT WIND DIRECTION':140,'AMBIENT WIND VELOCITY':60,'MAGVAR':-3,'PLANE HEADING DEGREES TRUE':322})",[float(f['pos_lat']),float(f['pos_long']),29450+float(f['time_total']),(f0-used)*u/0.453592,alt or float(f['altitude_feet']),vs]); w(1250)
         tod=[i for i,f in enumerate(N) if f['ident']=='TOD'][0]
         for i in range(0,tod-1): at(i)
-        J("SkySlate.apps.flight.m&&0"); op('flight',900); J("(()=>{const m=SkySlate.apps.flight.m;m.setStyle('dark');m.fit(SkySlate.apps.log?[{lat:13.5,lon:122.5},{lat:23.5,lon:112.5}]:[])})()"); w(1500); J("SkySlate.apps.flight.tick()"); w(1200); S('flight')
+        J("SkySlate.apps.flight.m&&0"); op('flight',900); J("(()=>{const m=SkySlate.apps.flight.m;m.setStyle('dark');SkySlate.redraw();SkySlate.apps.flight.m.fit(SkySlate.apps.log?[{lat:13.5,lon:122.5},{lat:23.5,lon:112.5}]:[])})()"); w(1500); J("SkySlate.apps.flight.tick()"); w(1200); S('flight')
         side=lambda n,ix:(J("i=>{const s=document.getElementById('fl-side');s.scrollTop=0;const c=s.querySelectorAll('.sk-card')[i];if(c)s.scrollTop=c.offsetTop-s.offsetTop-12}",ix),w(200),S(n,(0,112,560,462)))
         print(J("[...document.querySelectorAll('#fl-side .sk-card')].map(c=>c.textContent.slice(0,80))")); FL=J("[...document.querySelectorAll('#fl-side .sk-card')].map(c=>c.textContent)")
         fi=[i for i,t in enumerate(FL) if 'planned' in t.lower() or 'uel at' in t.lower() or 'and with' in t.lower()]; side('trend',fi[0] if fi else 1)
@@ -105,4 +105,4 @@ else:
                 pg.mouse.move(x,y); pg.mouse.down()
                 for i in range(1,26): pg.mouse.move(x+i*7,y+math.sin(i*.9+row)*22*random.uniform(.6,1.1))
                 pg.mouse.up(); x+=230
-        w(300); S('notes'); home(); J("SkySlate.quick(true)"); w(300); S('quick',(0,0,1440,900)); J("document.querySelectorAll('#sky-quick .qb').forEach(b=>{if(/Battery/.test(b.textContent))b.click()})"); w(400); r=J("(()=>{const c=[...document.querySelectorAll('#sky-quick .qc')].pop().getBoundingClientRect();return [c.left,c.top,c.width]})()"); S('eco',(int(r[0]),int(r[1]),int(r[0]+r[2]),int(r[1]+r[2]*.625))); b.close()
+        w(300); S('notes'); home(); J("SkySlate.recent(true)"); w(500); S('recent'); J("SkySlate.recent(false)"); w(200); J("SkySlate.quick(true)"); w(300); S('quick',(0,0,1440,900)); J("document.querySelectorAll('#sky-quick .qb').forEach(b=>{if(/Battery/.test(b.textContent))b.click()})"); w(400); r=J("(()=>{const c=[...document.querySelectorAll('#sky-quick .qc')].pop().getBoundingClientRect();return [c.left,c.top,c.width]})()"); S('eco',(int(r[0]),int(r[1]),int(r[0]+r[2]),int(r[1]+r[2]*.625))); b.close()

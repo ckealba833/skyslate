@@ -108,7 +108,9 @@ function misfit(o) {
 return 'This SimBrief plan is for another aircraft (' + esc(name || code || base) + (name && code ? ', ' + esc(code) : '') + '). You are flying the ' + esc(v) + ', so nothing was loaded. In SimBrief, choose the ' + esc(v) + ' (' + want + '), generate the plan again, then load it here.';
 }
 /* the live state PMDG's ground screens use */
-SKY.query = function () { plane({ message_tag: 'query_state', data: { request: 'yes' } }); };
+/* The answer holds everything about the aircraft, and making it costs the sim time. So however often this is asked for, PMDG hears
+   it once in 2.6 seconds at most, or once in 1.2 when something was just tapped */
+SKY.query = function (soon) { var n = Date.now(), w = (soon === true ? 1200 : 2600) - (n - (SKY.qa || 0)); if (w > 0) { if (!SKY.qt) { SKY.qt = setTimeout(function () { SKY.qt = null; SKY.query(true); }, w + 20); } return; } SKY.qa = n; plane({ message_tag: 'query_state', data: { request: 'yes' } }); };
 /* PMDG keeps units and accounts in one place for all its aircraft. SkySlate remembers them for this family and puts them back at the start. */
 var Prefs = {
     keys: ['weight_unit', 'distance_unit', 'altitude_unit', 'length_unit', 'temperature_unit', 'pressure_unit', 'speed_unit', 'airspeed_unit', 'simbrief_id', 'atc_network', 'hoppie_id', 'sayintentions_id', 'start_screen_on'],
@@ -117,6 +119,23 @@ var Prefs = {
     set: function (k, v) { Store.set('ps-' + k, v); safe(function () { Settings.updateSetting(k, v); }); }
 };
 function setUnit(k, v) { Prefs.set(k + '_unit', v); safe(function () { bus().getPublisher().pub('prefs_saved', true); }); }
+
+/* ---------- the wind a runway may have ----------
+   Crosswind: the most Boeing has demonstrated, 33 kt for a 737 with winglets, 36 without, 38 for the 777. Tailwind: 10 kt. Airlines
+   often use less, so the pilot can set both. One judge for every page: 0 good, 1 careful, 2 over the limit. */
+var Lim = {
+    std: function () { return { c: CFG.family === '777' ? 38 : variant() === '737-600' ? 36 : 33, t: 10 }; },
+    get: function () { var s = this.std(), o = Store.get('lim', {}); return { c: o.c || s.c, t: o.t || s.t }; },
+    set: function (k, v) { var o = Object.assign({}, Store.get('lim', {})); if (v) { o[k] = v; } else { delete o[k]; } Store.set('lim', o); },
+    judge: function (c) {
+        if (!c) { return null; } var L = this.get(), t = -Math.min(c.head, c.gh), x = Math.max(c.cross, c.gc);
+        if (x > L.c) { return { l: 2, why: 'Crosswind ' + x + ' kt, limit ' + L.c }; } if (t > L.t) { return { l: 2, why: 'Tailwind ' + t + ' kt, limit ' + L.t }; }
+        if (x > L.c * 0.75) { return { l: 1, why: 'Crosswind ' + x + ' kt, close to the limit of ' + L.c }; } if (t >= 3) { return { l: 1, why: 'Tailwind ' + t + ' kt' }; } return { l: 0, why: '' };
+    },
+    col: ['background:var(--gc);color:var(--ogc)', 'background:var(--wc);color:var(--owc)', 'background:var(--bc);color:var(--obc)'], ic: ['thumb_up', 'warning', 'block'], cls: ['good', 'warn', 'bad'],
+    /* best first */
+    sort: function (a, b) { var x = Lim.judge(a.c), y = Lim.judge(b.c); return (x ? x.l : 0) - (y ? y.l : 0) || (b.c ? b.c.head : 0) - (a.c ? a.c.head : 0) || (b.r || b).len - (a.r || a).len; }
+};
 
 /* ---------- SimBrief plan, progress and automatic log ---------- */
 var Plan = {
@@ -166,7 +185,7 @@ var Plan = {
     fetch: function (xml) {
         var self = this, id = str(safe(function () { return Settings.simbrief_id; }));
         if (!xml && (!id || id === 'NONE')) { dialog('SimBrief is not set up', 'Open Settings from the Home Screen and enter your SimBrief alias.'); return; }
-        if (this.busy) { return; } this.busy = true; emit('plan'); toast('Loading from SimBrief', 'sync');
+        if (this.busy) { return; } this.busy = true; this.asked = true; emit('plan'); toast('Loading from SimBrief', 'sync');
         var done = function (o) { self.busy = false; if (o && o.origin) { var no = misfit(o); if (no) { emit('plan'); dialog('Wrong aircraft', no); return; } var b = bus(); if (b) { safe(function () { b.getPublisher().pub('simbrief_data', o); }); } if (self.ofp !== o) { self.load(o); } } else { emit('plan'); dialog('Plan not loaded', 'SimBrief did not return a flight plan. Check your alias in Settings, and that a plan has been generated.'); } };
         var u = xml ? 'https://www.simbrief.com/ofp/flightplans/xml/' + xml.replace(/^.*\//, '') : 'https://www.simbrief.com/api/xml.fetcher.php?username=' + encodeURIComponent(id.toLowerCase()) + '&json=1';
         http(u, function (e, t) {
@@ -186,7 +205,7 @@ var Plan = {
         if (!best) { best = { i: fx.length - 1, f: 1, off: 0, d: p.dist }; }
         if (d.ground && this.leg === 0) { best = { i: 0, f: 0, off: best.off, d: 0 }; }
         var fa = fx[best.i], fb = fx[Math.min(best.i + 1, fx.length - 1)], mix = function (q) { return fa[q] === null || fb[q] === null ? null : fa[q] + (fb[q] - fa[q]) * best.f; };
-        var z = d.zulu, pt = mix('t'), pf = mix('f'), self = this, fly = !d.ground && this.log[0], base = fly ? z - pt : (p.off !== null ? p.off % 86400 : z), tod = null;
+        var z = d.zulu, pt = mix('t'), pf = mix('f'), fly = !d.ground && this.log[0], base = fly ? z - pt : (p.off !== null ? p.off % 86400 : z), tod = null;
         for (i = 1; i < fx.length; i++) { if (fx[i].k === 'tod') { tod = fx[i]; } }
         if (!tod) { tod = { d: p.dist - ((p.fl || 35000) - p.arr.elev) / 318 - 8 }; tod.t = null; for (i = 1; i < fx.length; i++) { if (fx[i].d >= tod.d) { a = fx[i - 1]; b = fx[i]; tod.t = a.t + (b.t - a.t) * (tod.d - a.d) / Math.max(.1, b.d - a.d); break; } } }
         var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : 0, res = (p.fuel.alt || 0) + (p.fuel.res || 0), K = fly ? this.trend(pf) : 1, land = fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[fx.length - 1].f) * K : fx[fx.length - 1].f + dF;
@@ -303,13 +322,13 @@ var Wx = {
     mode: function () { var s = Store.get('wxsrc', 'auto'); return s === 'auto' ? (Store.get('wxown', false) ? 'sim' : 'real') : s; }, M: null,
     look: function () {
         var d = Sim.d, n = Date.now(), s = this, p = Plan.p; if (!d.ground || d.gs > 40) { this.M = null; return; } var q = Sim.n('SEA LEVEL PRESSURE', 'millibars'), t = Sim.n('AMBIENT TEMPERATURE', 'celsius'), v = Sim.n('AMBIENT VISIBILITY', 'meters'); if (!(q > 850) || t === null) { return; }
-        /* gusts move the wind every second, so about the last minute counts */
-        var x = d.wspd * Math.sin(d.wdir * Geo.r), y = d.wspd * Math.cos(d.wdir * Geo.r), m = this.M || { x: x, y: y, at: '' }, k = 0.04; m.x += (x - m.x) * k; m.y += (y - m.y) * k; m.q = q; m.t = t; m.v = v; m.spd = Math.sqrt(m.x * m.x + m.y * m.y); m.dir = (Math.atan2(m.x, m.y) / Geo.r + 360) % 360; this.M = m;
-        if (n - (this.lk || 0) < 60000 && this.lp === (p && p.key)) { return; } this.lk = n; this.lp = p && p.key; Store.set('wxat', { q: q, t: t, dir: m.dir, spd: m.spd, v: v, alt: d.alt || 0 }); var a = p && [p.dep, p.arr].concat(p.alt).filter(function (z) { return z.lat !== null && Geo.dist(d.lat, d.lon, z.lat, z.lon) < 6; })[0]; m.at = a ? a.icao : ''; if (!a || Store.get('wxsrc', 'auto') !== 'auto') { return; }
-        this.net(a.icao, function (r, old) { var w = r && !old && s.parse(r, true); if (!w || !w.q || w.t === undefined) { return; } var own = Math.abs(w.q - q) > 4 || Math.abs(w.t - t) > 7; if (own !== Store.get('wxown', false)) { Store.set('wxown', own); Ready.w = null; notify(own ? 'Your sim does not use live weather, so SkySlate now uses the weather in your sim everywhere' : 'Your sim uses live weather', 'partly_cloudy_day'); Home.wi = null; if (['airports', 'ready', 'briefing'].indexOf(SKY.cur) >= 0) { SKY.redraw(); } } });
+        /* gusts move the wind every second, so a small change is averaged. A big one that lasts three seconds is a new wind, and is followed at once */
+        var x = d.wspd * Math.sin(d.wdir * Geo.r), y = d.wspd * Math.cos(d.wdir * Geo.r), m = this.M || { x: x, y: y, at: '' }, far = Math.sqrt((x - m.x) * (x - m.x) + (y - m.y) * (y - m.y)), k; m.o = far > Math.max(6, (m.spd || 0) * 0.2) ? (m.o || 0) + 1 : 0; if (m.o > 2) { m.f = true; } else if (far < 1.5) { m.f = false; } k = m.f ? 0.7 : 0.08; m.x += (x - m.x) * k; m.y += (y - m.y) * k; m.q = q; m.t = t; m.v = v; m.spd = Math.sqrt(m.x * m.x + m.y * m.y); m.dir = (Math.atan2(m.x, m.y) / Geo.r + 360) % 360; this.M = m;
+        if (n - (this.lk || 0) < (m.f ? 3000 : 60000) && this.lp === (p && p.key)) { return; } this.lk = n; this.lp = p && p.key; Store.set('wxat', { q: q, t: t, dir: m.dir, spd: m.spd, v: v, alt: d.alt || 0 }); var a = p && [p.dep, p.arr].concat(p.alt).filter(function (z) { return z.lat !== null && Geo.dist(d.lat, d.lon, z.lat, z.lon) < 6; })[0]; m.at = a ? a.icao : ''; if (!a || Store.get('wxsrc', 'auto') !== 'auto') { return; }
+        if (n - (this.ln || 0) < 55000) { return; } this.ln = n; this.net(a.icao, function (r, old) { var w = r && !old && s.parse(r, true); if (!w || !w.q || w.t === undefined) { return; } var own = Math.abs(w.q - q) > 4 || Math.abs(w.t - t) > 7; if (own !== Store.get('wxown', false)) { Store.set('wxown', own); Ready.w = null; notify(own ? 'Your sim does not use live weather, so SkySlate now uses the weather in your sim everywhere' : 'Your sim uses live weather', 'partly_cloudy_day'); Home.wi = null; if (['airports', 'ready', 'briefing'].indexOf(SKY.cur) >= 0) { SKY.redraw(); } } });
     },
     mine: function (icao) {
-        var a = Store.get('wxat', null), d = Sim.d, p = Plan.p, ap = p && [p.dep, p.arr].concat(p.alt).filter(function (x) { return x.icao === icao; })[0], q; if (!a) { return null; } q = Sim.n('SEA LEVEL PRESSURE', 'millibars'); q = q > 850 ? q : a.q; var t = Math.round(a.t + (ap ? (a.alt - ap.elev) * 0.00198 : 0)), T = (t < 0 ? 'M' : '') + pad(Math.abs(t)), z = Math.floor((d.zulu || 0) / 60);
+        var M = this.M, a = M && M.spd !== undefined ? { q: M.q, t: M.t, dir: M.dir, spd: M.spd, v: M.v, alt: Sim.d.alt || 0 } : Store.get('wxat', null), d = Sim.d, p = Plan.p, ap = p && [p.dep, p.arr].concat(p.alt).filter(function (x) { return x.icao === icao; })[0], q; if (!a) { return null; } q = Sim.n('SEA LEVEL PRESSURE', 'millibars'); q = q > 850 ? q : a.q; var t = Math.round(a.t + (ap ? (a.alt - ap.elev) * 0.00198 : 0)), T = (t < 0 ? 'M' : '') + pad(Math.abs(t)), z = Math.floor((d.zulu || 0) / 60);
         return icao + ' ' + pad(d.day || 1) + pad(Math.floor(z / 60)) + pad(z % 60) + 'Z ' + (a.spd >= 1 ? pad(Math.round(a.dir / 10) * 10 || 360, 3) + pad(Math.round(a.spd)) : '00000') + 'KT ' + (a.v > 0 && a.v < 9500 ? pad(Math.round(a.v / 100) * 100, 4) : '9999') + ' ' + T + '/// Q' + pad(Math.round(q), 4) + ' SIM';
     },
     metar: function (icao, cb) {
@@ -323,7 +342,8 @@ var Wx = {
         });
     },
     taf: function (icao, cb) { var p = Plan.p, o = p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao && a.taf; })[0]; if (o) { cb(o.taf); return; } try { Coherent.call('GET_TAF_BY_IDENT', icao).then(function (r) { cb(r && (r.tafString || r.taf) || (typeof r === 'string' ? r : null)); }, function () { cb(null); }); } catch (x) { cb(null); } },
-    comp: function (w, hdg) { if (!w || w.dir === null || w.dir === undefined || hdg === null) { return null; } var a = (w.dir - hdg) * Geo.r; return { head: Math.round(w.spd * Math.cos(a)), cross: Math.round(Math.abs(w.spd * Math.sin(a))), side: Math.sin(a) >= 0 ? 'right' : 'left' }; },
+    /* the same with gusts, when they are reported: gh and gc are the worst it gets */
+    comp: function (w, hdg) { if (!w || w.dir === null || w.dir === undefined || hdg === null) { return null; } var a = (w.dir - hdg) * Geo.r; return { head: Math.round(w.spd * Math.cos(a)), cross: Math.round(Math.abs(w.spd * Math.sin(a))), side: Math.sin(a) >= 0 ? 'right' : 'left', gh: Math.round(Math.max(w.spd, w.gust || 0) * Math.cos(a)), gc: Math.round(Math.abs(Math.max(w.spd, w.gust || 0) * Math.sin(a))) }; },
     color: { VFR: 'var(--good)', MVFR: 'var(--p)', IFR: 'var(--bad)', LIFR: '#D99BFF' }
 };
 

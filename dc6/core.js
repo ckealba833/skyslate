@@ -24,6 +24,20 @@ function dc6Num(v) { const s = dc6Str(v); const n = s === "" ? NaN : Number(s); 
 function dc6Arr(v) { return Array.isArray(v) ? v : v && typeof v === "object" && Object.keys(v).length ? [v] : []; }
 function dc6Thousands(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
+/* The sim does not let a canvas be copied, so for the real tablet the same drawing is written down: a stand-in for the canvas that keeps
+   every line, area and word. link.js sends the list and the tablet draws it */
+function dc6Recorder(real, out) {
+    let p = ""; const n = (v) => Math.round(v), s = { fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, lineJoin: "miter", textAlign: "left", dash: [] };
+    const r = {
+        beginPath() { p = ""; }, moveTo(x, y) { p += "M" + n(x) + " " + n(y); }, lineTo(x, y) { p += (p ? "L" : "M") + n(x) + " " + n(y); }, closePath() { p += "Z"; },
+        arc(x, y, q) { p += "M" + n(x + q) + " " + n(y) + "A" + q + " " + q + " 0 1 1 " + n(x - q) + " " + n(y) + "A" + q + " " + q + " 0 1 1 " + n(x + q) + " " + n(y) + "Z"; },
+        fill(rule) { out.push(["f", s.fillStyle, p, rule || "nonzero"]); }, stroke() { out.push(["s", s.strokeStyle, p, s.lineWidth, s.dash, s.lineJoin]); }, fillRect(x, y, w, h) { out.push(["f", s.fillStyle, "M" + n(x) + " " + n(y) + "h" + n(w) + "v" + n(h) + "h" + -n(w) + "Z", "nonzero"]); },
+        fillText(t, x, y) { out.push(["t", s.fillStyle, t, n(x), n(y), real.font, s.textAlign]); }, measureText(t) { return real.measureText(t); }, setLineDash(d) { s.dash = d; },
+        save() { out.push(["q"]); }, restore() { out.push(["Q"]); }, translate(x, y) { out.push(["m", n(x), n(y)]); }, rotate(a) { out.push(["r", Math.round(a * 1e4) / 1e4]); }
+    };
+    Object.keys(s).forEach((k) => Object.defineProperty(r, k, { get: () => s[k], set: (v) => { s[k] = v; } })); Object.defineProperty(r, "font", { get: () => real.font, set: (v) => { real.font = v; } }); return r;
+}
+
 /* Settings live in the sim's own storage (/JS/dataStorage.js), which lasts between flights. The browser copy can be cleared
    by the sim, so it is only a spare, and anything found only there is moved across. */
 const DC6Store = {
@@ -520,7 +534,7 @@ class DC6Efb extends BaseInstrument {
         root.addEventListener("mouseleave", () => { if (this.drag && this.drag.ink) { this.inkEnd(); } this.drag = null; this.letGo(); });
         root.addEventListener("wheel", (e) => this.wheel(e));
         this.ctrlWatch(); this.rootClass(); this.render(); this.themeCheck();
-        skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); } });
+        this.link = skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); }, slide: (e) => { const m = this.pen ? null : this.findAttr(e, "data-drag"); return m && m.v === "map" && !this.findAttr(e, "data-act") ? m.node : null; } });
     }
 
     el(id) { return document.getElementById(id); }
@@ -617,6 +631,8 @@ class DC6Efb extends BaseInstrument {
         if (k === "show") { this.shows[a] = !this.shows[a]; this.menu = "show"; this.drawn = null; }
         if (k === "fp") { this.planAct(a); }
         if (k === "note") { this.noteAct(a); }
+        if (k === "tab" || k === "lock") { this.qr = false; }
+        if (k === "real") { this.qr = a === "on"; }
         if (k === "tsel") { this.tankSel = Number(a); }
         if (k === "logtab") { this.logTab = a; }
         if (k === "ils") { this.tuneIls(); }
@@ -983,7 +999,7 @@ class DC6Efb extends BaseInstrument {
         this.autoRoute(); const u = this.useful(this.tab); if (u !== this.tab) { this.go(u); return; }
         let pad = dc6El("x-pad");
         this[DC6_PAGES[this.tab]](pad);
-        const tabs = this.el("xTabs"), body = this.el("xBody"), full = this.tab === "charts" && this.ch.full, old = body.firstChild;
+        const body = this.el("xBody"), full = this.tab === "charts" && this.ch.full, old = body.firstChild;
         if (full) { pad.style.cssText = "left:0;right:0;top:0;bottom:0"; }
         if (this.size !== "NORMAL") { this.resize(pad, this.size === "LARGE" ? 4 : -5); }
         if (this.dark) { this.paintNight(pad); }
@@ -1249,7 +1265,14 @@ class DC6Efb extends BaseInstrument {
         p.appendChild(s("Stress"));
         this.grid4(p, [["Overboost", "Overboost"], ["Too lean", "MixtureTooLean"], ["Overspeed", "ExcessiveRPM"], ["Oil pressure", "OilPress"]].map((x) => ({ n: x[0], h: 88, c: st(x[1], DC6_STRESS) })));
     }
+    /* the code that connects a real tablet or phone */
+    pReal(p) {
+        const s = this.link.state(), w = SKYFAR[s], u = this.link.urls()[0], q = (s === "ready" || s === "on") && u ? skyQR(u) : null; this.head(p, [this.btn("Back to Settings", "real:off")]);
+        const t = this.box("position:absolute;top:150px;" + (q ? "left:860px;right:60px" : "left:0;right:0")); if (q) { const c = this.box("position:absolute;left:0;top:140px;border:4px solid #212326;border-radius:18px;overflow:hidden;background:#fff"); c.innerHTML = q.svg(760); p.appendChild(c); }
+        dc6Add(p, dc6Add(t, this.box("font-size:62px;line-height:72px;font-weight:800;margin-bottom:26px", "", w[0]), this.box("font-size:40px;line-height:58px", "", w[1])));
+    }
     pOptions(p) {
+        if (this.qr) { this.pReal(p); return; }
         this.head(p);
         const col = (l) => { const c = this.box("position:absolute;top:114px;width:892px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(964);
         const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 106) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
@@ -1268,6 +1291,7 @@ class DC6Efb extends BaseInstrument {
         const sw = (n, on, act, d) => b.appendChild(dc6Add(dc6El("x-sw", null, act), dc6Add(dc6El("n"), this.box("line-height:46px", "", n), this.box(DC6_ST.sub, "x-mut", d)), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off")));
         row(b, "Cockpit lights", ["Off", "White", "Red", "Flood"].map((n, i) => { const y = this.btn(n, "light:" + i, sel(this.L("CockpitLighting") === i)); return y; }));
         sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Loading takes about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
+        row(a, "Your real tablet", [this.btn("Show the code", "real:on")]);
         const bad = [this.linked() ? "" : "The cockpit file isn't ours. Another package may be replacing it.", this.saveOk ? "" : "The sim didn't save your settings, so you may need to enter them again next flight."].filter((x) => x).join(" ");
         if (bad) { b.appendChild(this.box("font-size:32px;line-height:42px;margin-top:26px;color:#b32f35", "", bad)); }
     }
@@ -1532,13 +1556,13 @@ class DC6Efb extends BaseInstrument {
         this.dragMap((b.left + b.width / 2 - e.clientX) * s, (b.top + b.height / 2 - e.clientY) * s); this.paintMap(true); }
     drawMap(p) {
         this.coastLoad(); if (!this.geo_) { this.head(p, []); p.appendChild(this.box("position:absolute;left:0;top:140px;font-size:44px", "", "Getting the map ready.")); return; }
-        const dep = this.dep(), arr = this.arr(), b = [];
+        const dep = this.dep(), arr = this.arr();
         this.head(p, [this.ddBtn("Show", "show")]);
         const v = this.box("left:0;top:114px", "x-view"); v.id = "xMap"; v.setAttribute("data-drag", "map");
         const hold = this.box("position:absolute;left:0;top:0;width:0;height:0;pointer-events:none"); hold.id = "xMapC"; v.appendChild(hold);
         const cap = this.box("position:absolute;left:0;bottom:0;height:60px;line-height:58px;padding:0 24px;background:#212326;color:#f3f3f0;font-size:32px;font-weight:600;white-space:nowrap;pointer-events:none"); cap.id = "xMapT"; v.appendChild(cap);
         [["+", "in", 16], ["-", "out", 120], ["Fit", "fit", 224], ["Me", "me", 328]].forEach((x) => { const q = dc6El("x-btn x-vb", x[0], "mzoom:" + x[1]); q.style.top = x[2] + "px"; v.appendChild(q); });
-        const bar = this.box("position:absolute;left:16px;top:16px;display:flex");  const pk = this.box("position:absolute;left:0;right:0;bottom:60px;pointer-events:none"); pk.id = "xPick"; v.appendChild(pk); p.appendChild(v); this.drawPick(pk); this.showMenu(p, "right:0;top:104px");
+        const pk = this.box("position:absolute;left:0;right:0;bottom:60px;pointer-events:none"); pk.id = "xPick"; v.appendChild(pk); p.appendChild(v); this.drawPick(pk); this.showMenu(p, "right:0;top:104px");
         const key = dep + arr; if (!this.map || this.mapFor !== key) { this.mapFor = key; this.fitMap(); }
         this.drawn = null;
     }
@@ -1554,7 +1578,8 @@ class DC6Efb extends BaseInstrument {
         if (fresh || !b || b.key !== key || !hold.firstChild || Math.abs(sx) > M || Math.abs(sy) > M) {
             const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k };
             cv.width = w; cv.height = h; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;pointer-events:none";
-            this.paintBase(cv.getContext("2d"), w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r);
+            const lay = (g) => this.paintBase(g, w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r), real = cv.getContext("2d"); lay(real);
+            cv.skyDraw = () => { const l = []; lay(dc6Recorder(real, l)); return JSON.stringify([w, h, l]); };
             const was = hold.querySelector("canvas"); hold.textContent = ""; hold.appendChild(cv); if (was) { was.width = was.height = 0; } // give its memory back now
             const pl = this.box("position:absolute;width:0;height:0"); pl.id = "xMe"; pl.innerHTML = '<svg width="90" height="90" viewBox="-45 -45 90 90" style="position:absolute;left:-45px;top:-45px"><g transform="scale(1.5)"><path d="M0 -20 C3 -20 4 -14 4 -8 L26 4 V9 L4 4 L3 15 L10 20 V23 L0 21 L-10 23 V20 L-3 15 L-4 4 L-26 9 V4 L-4 -8 C-4 -14 -3 -20 0 -20 Z" fill="' + (this.dark ? "#f0e4c6" : "#212326") + '" stroke="' + (this.dark ? "#1d1b17" : "#ffffff") + '" stroke-width="2"/></g></svg>'; hold.appendChild(pl);
             b = this.drawn = { cx: o.cx, cy: o.cy, key: key }; sx = sy = 0;
@@ -2364,7 +2389,7 @@ class DC6Efb extends BaseInstrument {
         if (i < 0 || i >= c.pages.length) { return; }
         const seq = ++c.seq, pg = c.pages[i], pick = (n) => { const u = dc6Arr(pg.urls).filter((x) => x.name === n)[0]; return u ? u.url : ""; };
         const url = c.night ? pick("dark_png") || pick("light_png") : pick("light_png") || pick("dark_png");
-        c.page = i; c.surf = ""; c.geo = null; c.vmsg = "Loading chart..."; this.redrawCharts();
+        c.page = i; c.adr = url; c.surf = ""; c.geo = null; c.vmsg = "Loading chart..."; this.redrawCharts();
         if (!url) { c.vmsg = "This chart has no image."; this.redrawCharts(); return; }
         DC6Charts.surface(url).then((s) => {
             if (seq !== c.seq) { return; }
@@ -2411,7 +2436,7 @@ class DC6Efb extends BaseInstrument {
         shown.forEach((x) => list.appendChild(dc6El("x-item" + (x === c.cur ? " sel" : ""), x.name, "chart:" + c.list.indexOf(x))));
         const v = dc6El("x-view"); v.id = "xView"; v.setAttribute("data-drag", "chart");
         if (c.surf) {
-            const im = document.createElement("img"); im.id = "xImg";
+            const im = document.createElement("img"); im.id = "xImg"; im.skyUrl = /^https:/.test(c.adr || "") ? c.adr : "";
             im.onload = () => { if (!c.w) { c.w = im.naturalWidth || 1; c.h = im.naturalHeight || 1; this.fitChart(); } };
             im.onerror = () => { c.surf = ""; c.vmsg = "This chart couldn't be drawn."; this.redrawCharts(); };
             const dot = dc6El("x-dot"); dot.id = "xPlane"; dot.style.display = "none";

@@ -24,7 +24,7 @@ The DC-6 needs a few changed cockpit files. SkySlate makes them on your PC from 
 
 ## On your iPad, Android tablet or phone
 
-Open **Settings, Your real tablet** in the app and switch it on. Scan the code with your tablet on the same Wi-Fi, and the whole cockpit tablet is there, by touch: every app, the map, charts, pens and loading. Whatever you do on one shows on the other.
+Open **Settings, Your real tablet** in the app and switch it on. Scan the code with your tablet on the same Wi-Fi. The code is also on every cockpit tablet, under Settings, so you can connect while the aircraft is loaded. Then the whole cockpit tablet is there, by touch: every app, the map, charts, pens and loading. Whatever you do on one shows on the other. The page fills the screen and keeps it on.
 
 MSFS starts a small hidden helper from its own start list (`exe.xml`). The helper only waits. The page for your tablet opens when a PMDG aircraft with SkySlate is loaded, closes about a minute after you leave it, and the helper ends with MSFS. Only your home network can reach the page, and only with the long key in its address. Switching it off takes the helper out of the start list again, and no other entry in that list is touched.
 
@@ -46,6 +46,7 @@ Add wallpapers, manuals (PDF, pictures or text) and checklists in the app. They 
 - `python pack.py out` packs the tablets. To try them with the app, set `SKYSLATE_TABLETS` to that folder.
 - Every push to `main` publishes only what changed: a tablet with a new version, or the app when something in `mgr/` changed. The title of the last commit that touched `mgr/` becomes the "What's new" line in the app.
 - `art/icons.py` draws the app icons, and `mgr/icon.py` draws the Windows app icon.
-- `tests/` needs your own PMDG files, which are not included here. `leak.py` checks for memory leaks, `far.py` drives a real tablet by touch, and `help.py` takes the pictures for Help.
+- The terrain map uses NASA's Global Imagery Browse Services (GIBS), and forecasts come from Open-Meteo.com. Both are free and need no key.
+- `tests/` needs your own PMDG files, which are not included here. `leak.py` checks for memory leaks, `long.py` watches a long flight, `far.py` drives a real tablet by touch, and `help.py` takes the pictures for Help.
 
 Unofficial add-on. For flight simulation only. Not made or supported by PMDG, Microsoft, Navigraph, Lufthansa Systems or SimBrief. See `LICENSES.txt` for the open source parts.

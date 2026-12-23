@@ -7,6 +7,9 @@ var FAR = {
         return e.id === 'pmdg_loading_screen' || (e.classList.contains('app') && !e.classList.contains('show')) || e.style.display === 'none' ? 0 : 2;
     },
     pen: function () { return false; },
-    /* the terrain picture only exists in the sim, so the real tablet gets the dark map under the same route */
+    /* the map or chart under a finger, unless a pen is in hand */
+    slide: function (e) { var m = near(e, 'data-act', $('FullScreen')) ? null : e; while (m && !(m.classList && m.classList.contains('map'))) { m = m.parentNode; } return m && m.id === 'ch-v' && SKY.apps.charts.pen ? null : m; },
+    redraw: function (m) { Object.keys(MAPS).forEach(function (k) { var x = MAPS[k]; if (x.el === m && x.tm) { clearTimeout(x.tm); x.tm = null; x.draw(); } }); },
+    /* the radar picture only exists in the sim, so the real tablet gets the map without it */
     watch: function (on) { SKY.far = on; Object.keys(MAPS).forEach(function (k) { if (MAPS[k].on) { MAPS[k].draw(); } }); }
 };
