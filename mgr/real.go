@@ -6,9 +6,11 @@ package main
    the touches back. When the calls stop, the page closes again. */
 
 import (
+	"bytes"
 	"compress/gzip"
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -192,6 +194,7 @@ func (h *hub) serveCockpit(w http.ResponseWriter, r *http.Request) {
 	}
 	var q struct {
 		Key, Family, Boot string
+		URL, Pic          string
 		Full              bool
 		Meta              json.RawMessage
 		Parts             [][]json.RawMessage // place, depth, html, children
@@ -217,7 +220,12 @@ func (h *hub) serveCockpit(w http.ResponseWriter, r *http.Request) {
 	h.tend()
 	o := map[string]any{"watching": watching}
 	switch r.URL.Path {
-	case "/cockpit":
+	case "/cockpit": // the address goes to the cockpit too, which shows it as a QR code
+		us := []string{}
+		for _, a := range addresses() {
+			us = append(us, fmt.Sprintf("http://%s:%d/%s/", a, pagePort, h.token))
+		}
+		o["urls"] = us
 	case "/push":
 		h.mu.Lock()
 		if q.Full {
@@ -228,6 +236,17 @@ func (h *hub) serveCockpit(w http.ResponseWriter, r *http.Request) {
 			o["again"] = true // the start of this screen is missing
 		} else {
 			h.take(q.Meta, q.Parts, q.Pics, q.Scroll)
+		}
+		h.mu.Unlock()
+	case "/fetch": // a chart that the sim cannot copy: get it from its own address
+		d := fetchPic(q.URL)
+		h.mu.Lock()
+		if ok := d != "" && q.Boot == h.boot && q.Pic != ""; ok {
+			b, _ := json.Marshal(d)
+			h.ver++
+			h.pics[q.Pic] = part{h.ver, b}
+			h.wake()
+			o["ok"] = true
 		}
 		h.mu.Unlock()
 	case "/wait":
@@ -243,6 +262,31 @@ func (h *hub) serveCockpit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(o)
+}
+
+/* a picture from the internet as a data address, or nothing. Only https, and only pictures */
+var picClient = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+	if r.URL.Scheme != "https" || len(via) > 5 {
+		return errors.New("no")
+	}
+	return nil
+}}
+
+func fetchPic(u string) string {
+	if !strings.HasPrefix(u, "https://") {
+		return ""
+	}
+	r, e := picClient.Get(u)
+	if e != nil {
+		return ""
+	}
+	defer r.Body.Close()
+	b, e := io.ReadAll(io.LimitReader(r.Body, 12<<20))
+	t := http.DetectContentType(b)
+	if e != nil || r.StatusCode != 200 || !slices.Contains([]string{"image/png", "image/jpeg", "image/webp", "image/gif"}, t) {
+		return ""
+	}
+	return "data:" + t + ";base64," + base64.StdEncoding.EncodeToString(b)
 }
 
 /* keep what the cockpit sent. Call with h.mu held */
@@ -395,8 +439,12 @@ func (h *hub) servePage(w http.ResponseWriter, r *http.Request) {
 		}
 		b, _ := assets.ReadFile("assets/real.html")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 		_, _ = w.Write(b)
+	case len(p) == 2 && p[1] == "awake.mp4" && r.Method == "GET": // a still, silent film. While it plays, a tablet keeps its screen on
+		b, _ := assets.ReadFile("assets/awake.mp4")
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 	case len(p) == 2 && p[1] == "state" && r.Method == "GET": // waits for something new, up to 15 seconds
 		v, _ := strconv.Atoi(r.URL.Query().Get("v"))
 		h.mu.Lock()
@@ -433,7 +481,7 @@ func (h *hub) servePage(w http.ResponseWriter, r *http.Request) {
 		}
 		h.mu.Lock()
 		h.tablet = time.Now()
-		if h.touches = append(h.touches, l...); len(h.touches) > 400 { // nobody takes them
+		if h.touches = append(h.touches, l...); len(h.touches) > 1500 { // nobody takes them
 			h.touches = nil
 		}
 		h.wake()

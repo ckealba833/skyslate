@@ -6,10 +6,12 @@ html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;overscr
 #far .map .tr1,#far .map .maptr{display:none!important}#far .map .tl,#far .map .maptl{display:block!important}
 #far .sky-only{visibility:hidden}
 #msg{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#111315;color:#a3abb3;font:400 17px/1.45 -apple-system,Roboto,"Segoe UI",sans-serif}#msg b{color:#e6e9ec;font-size:25px;font-weight:600;margin-bottom:8px}#msg p{margin:0;max-width:420px}#msg.off{display:none}
+#awake{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.01;pointer-events:none}#far{z-index:1}#msg{z-index:2}#lost,#fs{z-index:3}
+#fs{position:fixed;left:50%;top:6px;transform:translateX(-50%);height:40px;padding:0 20px;border:0;border-radius:20px;background:rgba(20,28,38,.82);color:#fff;font:600 15px -apple-system,Roboto,"Segoe UI",sans-serif;display:none}#fs.on{display:block}
 #lost{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#ffb74d;color:#3a2400;border-radius:18px;padding:7px 18px;font:600 15px -apple-system,Roboto,"Segoe UI",sans-serif;display:none}#lost.on{display:block}
-</style></head><body><div id="far"></div><div id="msg" role="status"><b id="h">Connecting</b><p id="p">Looking for SkySlate on your PC.</p></div><div id="lost" role="status">Connecting again</div><script>
+</style></head><body><video id="awake" src="" muted loop playsinline autoplay></video><div id="far"></div><div id="msg" role="status"><b id="h">Connecting</b><p id="p">Looking for SkySlate on your PC.</p></div><div id="lost" role="status">Connecting again</div><button id="fs">Full screen</button><script>
 (function(){
-var $=function(i){return document.getElementById(i)},base=location.pathname.replace(/\/?$/,'/'),far=$('far'),boot='',ver=-1,here=0,miss=0,W=0,H=0,k=1,css=[],pics={},queue=[],sending=false,mine={},pen=false;
+var $=function(i){return document.getElementById(i)},base=location.pathname.replace(/\/?$/,'/'),far=$('far'),boot='',ver=-1,here=0,miss=0,W=0,H=0,k=1,css=[],pics={},queue=[],sending=false,mine={},pen=false,old=false;
 /* files of the tablet come from the PC */
 function fix(s){return s.replace(/(["'(=]|&quot;|&#39;)(?:coui:\/\/html_ui)?\/Pages\//gi,function(m,a){return a+base+'Pages/'})}
 function say(h,p){$('h').textContent=h;$('p').textContent=p;$('msg').className=''}
@@ -20,10 +22,21 @@ function attrs(a,b){var i,n,l=a.attributes;for(i=l.length-1;i>=0;i--){n=l[i].nam
 function morph(a,b){
   if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.parentNode.replaceChild(b,a);return b}
   if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return a}
-  attrs(a,b);var x=a.firstChild,y=b.firstChild,p,q;while(y){q=y.nextSibling;if(x){p=x.nextSibling;morph(x,y);x=p}else a.appendChild(y);y=q}while(x){p=x.nextSibling;a.removeChild(x);x=p}return a}
+  attrs(a,b);if(a.classList&&a.classList.contains('maptl')){tiles(a,b);return a}var x=a.firstChild,y=b.firstChild,p,q;while(y){q=y.nextSibling;if(x){p=x.nextSibling;morph(x,y);x=p}else a.appendChild(y);y=q}while(x){p=x.nextSibling;a.removeChild(x);x=p}return a}
+/* the squares of a map keep their picture and only move, whatever order they come in */
+function tiles(a,b){var old={},x=a.firstChild,p,y,q,o;while(x){p=x.nextSibling;if(x.nodeName==='IMG'&&x.getAttribute('src'))old[x.getAttribute('src')]=x;else a.removeChild(x);x=p}y=b.firstChild;while(y){q=y.nextSibling;o=y.nodeName==='IMG'&&old[y.getAttribute('src')];if(o){attrs(o,y);delete old[y.getAttribute('src')]}else a.appendChild(y);y=q}Object.keys(old).forEach(function(k){a.removeChild(old[k])})}
+/* a drawing that came as a list of lines and words */
+function draws(id,s){var d;try{d=JSON.parse(s)}catch(e){return''}var c=document.createElement('canvas'),g=c.getContext('2d'),fonts={};c.width=d[0];c.height=d[1];d[2].forEach(function(o){switch(o[0]){
+  case'f':g.fillStyle=o[1];g.fill(new Path2D(o[2]),o[3]);break;case's':g.strokeStyle=o[1];g.lineWidth=o[3];g.setLineDash(o[4]);g.lineJoin=o[5];g.stroke(new Path2D(o[2]));break;
+  case't':g.fillStyle=o[1];g.font=o[5];g.textAlign=o[6];g.fillText(o[2],o[3],o[4]);fonts[o[5]]=1;break;case'q':g.save();break;case'Q':g.restore();break;case'm':g.translate(o[1],o[2]);break;case'r':g.rotate(o[1])}});
+  /* the first time, the letters may not be here yet */
+  if(document.fonts&&!draws.ok)Promise.all(Object.keys(fonts).map(function(f){return document.fonts.load(f)})).then(function(l){if(!l.some(function(x){return x.length}))return;draws.ok=true;if(pics[id])show(id,draws(id,s))},function(){});
+  return c.toDataURL('image/jpeg',.9)}
+/* a picture that came after its place on the screen */
+function show(id,d){pics[id]=d;[].forEach.call(far.querySelectorAll('img[data-pic="'+id+'"]'),function(i){if(d&&d!=='none'){i.setAttribute('src',d);i.removeAttribute('data-sim');i.style.visibility='';i.setAttribute('class',(i.getAttribute('class')||'').replace(' sky-only',''))}else i.setAttribute('data-sim',d||'1')})}
 function make(h){var t=document.createElement('template');t.innerHTML=fix(h);var e=t.content.firstElementChild;
   /* pictures that only exist inside the sim */
-  [].forEach.call(e.querySelectorAll('img'),function(i){var s=i.getAttribute('src')||'';var d=i.getAttribute('data-pic');if(d&&pics[d])i.setAttribute('src',pics[d]);else if(d||s&&!/^(https:|data:|\/)/i.test(s)){i.removeAttribute('src');i.setAttribute('data-sim','1');i.setAttribute('class',(i.getAttribute('class')||'')+' sky-only')}});
+  [].forEach.call(e.querySelectorAll('img'),function(i){var s=i.getAttribute('src')||'';var d=i.getAttribute('data-pic');if(d&&pics[d]&&pics[d]!=='none')i.setAttribute('src',pics[d]);else if(d||s&&!/^(https:|data:|\/)/i.test(s)){i.removeAttribute('src');i.setAttribute('data-sim',pics[d]||'1');i.setAttribute('class',(i.getAttribute('class')||'')+' sky-only')}});
   [].forEach.call(e.querySelectorAll('canvas'),function(c){var i=document.createElement('img'),d=pics[c.getAttribute('data-pic')];i.setAttribute('data-pic',c.getAttribute('data-pic')||'');i.setAttribute('style',(c.getAttribute('style')||'')+';width:'+c.getAttribute('width')+'px;height:'+c.getAttribute('height')+'px');if(d)i.setAttribute('src',d);c.parentNode.replaceChild(i,c)});
   return e}
 function find(p){if(p==='0')return far.firstElementChild;var e=far.firstElementChild,l=p.split('.'),i;for(i=1;e&&i<l.length;i++)e=e.children[+l[i]];return e}
@@ -38,13 +51,14 @@ function styles(l){var i;l=l.map(function(s){return s[0]==='*'?s:base+s.replace(
   var old=[].slice.call(document.querySelectorAll('.t')),own=$('own');l.forEach(function(s){var e;if(s[0]==='*'){e=document.createElement('style');e.textContent=fix(s.slice(1))}else{e=document.createElement('link');e.rel='stylesheet';e.href=s}e.className='t';document.head.insertBefore(e,own)});css=l;old.forEach(function(e){e.parentNode.removeChild(e)})}
 function draw(o){
   if(o.boot!==boot){far.textContent='';pics={};boot=o.boot;mine={}}ver=o.ver;
-  if(o.meta){W=o.meta.w;H=o.meta.h;pen=o.meta.pen;far.className=pen?'pen':'';styles(o.meta.css||[]);size()}
-  Object.keys(o.pics||{}).forEach(function(i){pics[i]=o.pics[i]});(o.parts||[]).forEach(function(x){try{put(x)}catch(e){}});
+  if(o.meta&&!o.meta.v){W=0;old=true;say('Update your aircraft\'s tablet','Open SkySlate on your PC, click Update on this aircraft, then restart your flight.');return}
+  if(o.meta){old=false;W=o.meta.w;H=o.meta.h;pen=o.meta.pen;far.className=pen?'pen':'';styles(o.meta.css||[]);size()}
+  Object.keys(o.pics||{}).forEach(function(i){var d=o.pics[i];show(i,d.slice(0,5)==='draw:'?draws(i,d.slice(5)):d)});(o.parts||[]).forEach(function(x){try{put(x)}catch(e){}});slide();
   if(Object.keys(o.pics||{}).length)Object.keys(pics).forEach(function(i){if(!far.querySelector('[data-pic="'+i+'"]'))delete pics[i]});
   (o.scroll||[]).forEach(function(x){var e=find(x[0]);if(e&&Date.now()-(mine[x[0]]||0)>1500&&Math.abs(e.scrollTop-x[1])>2){e._set=Date.now();e.scrollTop=x[1]}});
   note();$('msg').className=W?'off':''}
 /* say why a chart is empty */
-function note(){var i=far.querySelector('img[data-sim]'),v=i&&(i.closest('#ch-v')||i.closest('#xView')),n=$('simnote');if(!v){if(n)n.parentNode.removeChild(n);return}if(!n){n=document.createElement('div');n.id='simnote';n.style.cssText='position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none;color:#8a949e;font-size:'+W/52+'px;line-height:1.4;z-index:950';n.textContent='The sim does not share this chart. It shows on the tablet in the cockpit.'}if(n.parentNode!==far)far.appendChild(n);var a=v.getBoundingClientRect(),b=far.getBoundingClientRect();n.style.left=(a.left-b.left)/k+'px';n.style.top=(a.top-b.top)/k+'px';n.style.width=a.width/k+'px';n.style.height=a.height/k+'px'}
+function note(){var i=far.querySelector('img[data-sim="none"]'),v=i&&(i.closest('#ch-v')||i.closest('#xView')),n=$('simnote');if(!v){if(n)n.parentNode.removeChild(n);return}if(!n){n=document.createElement('div');n.id='simnote';n.style.cssText='position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none;color:#8a949e;font-size:'+W/52+'px;line-height:1.4;z-index:950';n.textContent='The sim does not share this chart. Navigraph charts do show here, and this one shows on the tablet in the cockpit.'}if(n.parentNode!==far)far.appendChild(n);var a=v.getBoundingClientRect(),b=far.getBoundingClientRect();n.style.left=(a.left-b.left)/k+'px';n.style.top=(a.top-b.top)/k+'px';n.style.width=a.width/k+'px';n.style.height=a.height/k+'px'}
 /* ask, wait for something new, draw it, ask again */
 var asking=null;
 function ask(){
@@ -52,33 +66,51 @@ function ask(){
   var end=function(ok){if(asking!==x)return;asking=null;var o=null;if(ok)try{o=JSON.parse(x.responseText)}catch(e){}
     if(!o){miss++;$('lost').className=miss>1&&here?'on':'';if(miss>4){here=0;$('lost').className='';say('Your PC is not answering','Check that MSFS is running with a PMDG aircraft, or that the SkySlate app is open. This page connects again by itself.')}setTimeout(ask,miss<3?500:2500);return}
     miss=0;$('lost').className='';if(!o.cockpit){here=0;boot='';ver=-1;W=0;say('Your PC is connected','Now load a PMDG aircraft that has SkySlate. The tablet shows here by itself.');setTimeout(ask,1000);return}
-    here=1;if(o.meta||o.ver>ver&&W)draw(o);else if(!W)say('Your PC is connected','Getting the tablet from the cockpit.');setTimeout(ask,W?30:300)};
+    here=1;if(o.meta||o.ver>ver&&W)draw(o);else{ver=Math.max(ver,o.ver);if(!W&&!old)say('Your PC is connected','Getting the tablet from the cockpit.')}setTimeout(ask,W?30:300)};
   x.onload=function(){end(x.status===200)};x.onerror=x.ontimeout=function(){end(false)};x.send()}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){if(asking){var x=asking;asking=null;x.abort()}ask()}});
 /* touches go back to the cockpit, in order */
-function send(q){if(q){var l=queue[queue.length-1];if(q[0]==='scroll'&&l&&l[0]==='scroll'&&l[1]===q[1])queue.pop();queue.push(q)}if(sending||!queue.length)return;sending=true;var b=queue.splice(0,60),x=new XMLHttpRequest();x.open('POST',base+'do',true);x.timeout=5000;var end=function(){sending=false;send()};x.onload=x.onerror=x.ontimeout=end;x.send(JSON.stringify(b))}
+function send(q){if(q){var l=queue[queue.length-1];if(q[0]==='scroll'&&l&&l[0]==='scroll'&&l[1]===q[1])queue.pop();queue.push(q)}if(sending||!queue.length)return;sending=true;var b=queue.splice(0,150),x=new XMLHttpRequest();x.open('POST',base+'do',true);x.timeout=5000;var end=function(){sending=false;send()};x.onload=x.onerror=x.ontimeout=end;x.send(JSON.stringify(b))}
 var d=null,two=null,fingers={};
-function sig(e){return e.tagName+'|'+(e.getAttribute('data-act')||'')+'|'+(e.getAttribute('data-a')||'')}
+/* the button that is touched, by name, so the cockpit finds it even when the page moved */
+var KEYS=['data-act','data-tile','data-at','data-nav','data-drag','data-slide','data-box','id'];
+function sig(e){var r=far.firstElementChild,i;for(;e&&e!==r&&e.getAttribute;e=e.parentNode)for(i=0;i<KEYS.length;i++)if(e.getAttribute(KEYS[i]))return KEYS[i]+'='+e.getAttribute(KEYS[i])+'|'+(e.getAttribute('data-a')||'');return''}
+function spot(x,y){var b=far.getBoundingClientRect();return[Math.round((x-b.left)/k),Math.round((y-b.top)/k)]}
+/* a button answers the finger at once, before the cockpit does */
+function press(e){var b=e.closest('[data-act],[data-tile],[data-nav]');if(b&&b.animate&&b.getBoundingClientRect().width<W*k*.6)b.animate([{opacity:.45},{opacity:1}],{duration:320})}
+/* A map follows the finger here at once. The cockpit says how far its own picture has come, and only the rest is added */
+var sl=null,count=0;
+function slide(){if(!sl)return;var m=far.querySelector('[data-far^="'+sl.id+',"]'),a,x,y,l;if(!m){if(sl.end&&Date.now()-sl.end>900)sl=null;return}a=m.getAttribute('data-far').split(',');x=sl.x-a[1];y=sl.y-a[2];if(sl.end&&(Math.abs(x)+Math.abs(y)<1||Date.now()-sl.end>900))x=y=0;
+  l=m.id==='xMap'?m.querySelectorAll('#xMapC'):m.children;[].forEach.call(l,function(e){if(m.id!=='xMap'&&(e.hasAttribute('data-act')||e.querySelector('[data-act]')))return;e.style.transform=x||y?'translate('+x+'px,'+y+'px)':''});if(sl.end&&!x&&!y)sl=null}
 function lazy(e){var s;if(pen&&e.closest('#xRoot'))return false;s=e.closest('.scroll,.x-scroll,.x-list');return!!s&&!e.closest('.nodrag,[data-slide]')&&!(e.closest('.map')&&s.contains(e.closest('.map')))}
 far.addEventListener('pointerdown',function(v){
   fingers[v.pointerId]=[v.clientX,v.clientY];var ids=Object.keys(fingers);
   if(ids.length===2){if(d){if(!d.z)send(['up',d.dx||0,d.dy||0,false]);d=null}var a=fingers[ids[0]],b=fingers[ids[1]],m=document.elementFromPoint((a[0]+b[0])/2,(a[1]+b[1])/2);two={e:m,l:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return}
   if(ids.length>1||d)return;var e=v.target;if(!far.contains(e)||e===far)return;var r=e.getBoundingClientRect(),p=where(e);if(!p||!r.width||!r.height)return;
-  d={id:v.pointerId,x:v.clientX,y:v.clientY,z:lazy(e),q:[p,(v.clientX-r.left)/r.width,(v.clientY-r.top)/r.height,sig(e)],dx:0,dy:0,t:0};
-  if(!d.z){try{far.setPointerCapture(v.pointerId)}catch(x){}send(['down'].concat(d.q))}});
+  d={id:v.pointerId,x:v.clientX,y:v.clientY,z:lazy(e),q:[p,(v.clientX-r.left)/r.width,(v.clientY-r.top)/r.height,sig(e)].concat(spot(v.clientX,v.clientY)),dx:0,dy:0,t:0};
+  if(!d.z){try{far.setPointerCapture(v.pointerId)}catch(x){}press(e);d.map=!!e.closest('.map,[data-drag=map]')&&!pen&&!far.querySelector('#ch-t .fab.on[data-act=pen]');d.n=''+Date.now().toString(36)+(++count);sl={id:d.n,x:0,y:0};send(['down'].concat(d.q,d.n))}});
 far.addEventListener('pointermove',function(v){
   if(fingers[v.pointerId])fingers[v.pointerId]=[v.clientX,v.clientY];
-  if(two){var i=Object.keys(fingers);if(i.length<2)return;var a=fingers[i[0]],b=fingers[i[1]],l=Math.hypot(a[0]-b[0],a[1]-b[1]),f=l/two.l;if((f>1.22||f<.82)&&two.e&&far.contains(two.e)){var r=two.e.getBoundingClientRect(),p=where(two.e);if(p&&r.width)send(['wheel',p,(two.x-r.left)/r.width,(two.y-r.top)/r.height,sig(two.e),f>1?-1:1]);two.l=l}return}
+  if(two){var i=Object.keys(fingers);if(i.length<2)return;var a=fingers[i[0]],b=fingers[i[1]],l=Math.hypot(a[0]-b[0],a[1]-b[1]),f=l/two.l;if((f>1.22||f<.82)&&two.e&&far.contains(two.e)){var r=two.e.getBoundingClientRect(),p=where(two.e);if(p&&r.width)send(['wheel',p,(two.x-r.left)/r.width,(two.y-r.top)/r.height,sig(two.e)].concat(spot(two.x,two.y),f>1?-1:1));two.l=l}return}
   if(!d||v.pointerId!==d.id)return;d.dx=(v.clientX-d.x)/k;d.dy=(v.clientY-d.y)/k;if(d.z)return;
-  var l2=v.getCoalescedEvents&&pen?v.getCoalescedEvents():[v];(l2.length?l2:[v]).forEach(function(c){var q=queue[queue.length-1],m=['move',Math.round((c.clientX-d.x)/k*10)/10,Math.round((c.clientY-d.y)/k*10)/10];if(!pen&&q&&q[0]==='move')queue[queue.length-1]=m;else queue.push(m)});
+  if(sl){sl.x=d.dx;sl.y=d.dy;slide()}var l2=v.getCoalescedEvents&&!d.map?v.getCoalescedEvents():[v];(l2.length?l2:[v]).forEach(function(c){var q=queue[queue.length-1],m=['move',Math.round((c.clientX-d.x)/k*10)/10,Math.round((c.clientY-d.y)/k*10)/10];if(d.map&&q&&q[0]==='move')queue[queue.length-1]=m;else queue.push(m)});
   if(Date.now()-d.t>25){d.t=Date.now();send()}});
 function up(v){
   delete fingers[v.pointerId];if(two){if(!Object.keys(fingers).length)two=null;return}if(!d||v.pointerId!==d.id)return;var q=d,off=v.type==='pointercancel';d=null;
-  if(q.z){if(!off&&Math.abs(q.dx)+Math.abs(q.dy)<14)send(['tap'].concat(q.q));return}send(['up',Math.round(q.dx*10)/10,Math.round(q.dy*10)/10,!off])}
+  if(q.z){if(!off&&Math.abs(q.dx)+Math.abs(q.dy)<14){press(v.target.closest?v.target:far);send(['tap'].concat(q.q))}return}if(sl){sl.x=Math.round(q.dx*10)/10;sl.y=Math.round(q.dy*10)/10;sl.end=Date.now();setTimeout(slide,950)}send(['up',Math.round(q.dx*10)/10,Math.round(q.dy*10)/10,!off])}
 far.addEventListener('pointerup',up);far.addEventListener('pointercancel',up);
 far.addEventListener('scroll',function(v){var e=v.target,p;if(!e.closest||Date.now()-(e._set||0)<400)return;p=where(e);if(!p)return;mine[p]=Date.now();clearTimeout(e._t);e._t=setTimeout(function(){send(['scroll',p,Math.round(e.scrollTop)])},120)},true);
 ['click','contextmenu','gesturestart','dblclick','dragstart'].forEach(function(t){document.addEventListener(t,function(v){v.preventDefault()},{passive:false})});far.addEventListener('mousedown',function(v){if(v.target.tagName==='INPUT')v.preventDefault()});far.addEventListener('focusin',function(v){if(v.target.blur)v.target.blur()});
 document.addEventListener('error',function(v){var i=v.target;if(i&&i.tagName==='IMG'&&far.contains(i))i.style.visibility='hidden'},true);
+/* the screen stays on, and the page can fill it */
+var vd=$('awake'),fs=$('fs'),de=document.documentElement,can=(document.fullscreenEnabled||document.webkitFullscreenEnabled)&&(de.requestFullscreen||de.webkitRequestFullscreen),first=true;
+function full(){return document.fullscreenElement||document.webkitFullscreenElement}
+function wake(){if(vd.paused){var p=vd.play();if(p&&p.catch)p.catch(function(){})}if(navigator.wakeLock&&!wake.l)navigator.wakeLock.request('screen').then(function(l){wake.l=l;l.addEventListener('release',function(){wake.l=null})},function(){})}
+function go(){try{var p=can.call(de,{navigationUI:'hide'});if(p&&p.catch)p.catch(function(){})}catch(e){}}
+function bar(){fs.className=can&&!full()?'on':''}
+vd.src=base+'awake.mp4';vd.muted=true;wake();bar();fs.addEventListener('click',go);
+['fullscreenchange','webkitfullscreenchange'].forEach(function(t){document.addEventListener(t,function(){bar();setTimeout(size,200)})});
+document.addEventListener('pointerup',function(v){wake();if(first&&v.pointerType==='touch'&&can&&!full()&&v.target!==fs){first=false;setTimeout(go,0)}});document.addEventListener('visibilitychange',function(){if(!document.hidden)wake()});
 ask();
 })();
 </script></body></html>
