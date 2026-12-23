@@ -485,7 +485,7 @@ const DC6_GROUPS = {
     wx: [["weather", "Weather"], ["atc", "Controllers"]],
     note: [["notes", "Notes"]],
     ground: [["ramp", "Ramp", (t) => t.ground()], ["upkeep", "Upkeep"]],
-    eng: [["power", "Power settings"], ["engineer", "Engineer"], ["engines", "Engines"], ["health", "History"]],
+    eng: [["engineer", "Engineer"], ["power", "Power settings"], ["engines", "Engines"], ["health", "History"]],
     book: [["log", "Flight log"]]
 };
 const DC6_LIVE = { home: 1, ramp: 1, load: 1, engineer: 1, upkeep: 1, engines: 1, options: 1, pto: 1, pld: 1, power: 1, checks: 1, weather: 1, route: 1, notes: 1, fuelf: 1, descent: 1, log: 1, nlog: 1, atc: 1, health: 1 };
@@ -497,7 +497,7 @@ class DC6Efb extends BaseInstrument {
 
     connectedCallback() {
         super.connectedCallback();
-        this.tab = "home"; this.last = { maps: "map", ground: "ramp", plan: "summary", load: "load", perf: "pto", fly: "fuelf", land: "descent", lists: "checks", wx: "weather", note: "notes", eng: "power", book: "log" }; this.app = "home"; this.strokes = {}; this.pen = "";
+        this.tab = "home"; this.last = { maps: "map", ground: "ramp", plan: "summary", load: "load", perf: "pto", fly: "fuelf", land: "descent", lists: "checks", wx: "weather", note: "notes", eng: "engineer", book: "log" }; this.app = "home"; this.strokes = {}; this.pen = "";
         this.fl = {}; this.extra = []; DC6Online.changed = () => { this.next = 0; }; this.eco = DC6Store.get("ECO") === "ON"; this.net = DC6Store.get("NET") === "IVAO" ? "IVAO" : "VATSIM";
         DC6Files.done = (n) => { if (n === "airports") { Object.keys(DC6Data.rw).forEach((i) => { if (!DC6Data.rw[i].list.length) { delete DC6Data.rw[i]; } }); this.hereAt = 0; } else { this.vrTried = ""; } this.next = 0; if (this.tab === "map" && !this.kb) { this.mapFor = ""; this.render(); } };
         DC6Data.changed = () => { this.next = 0; if (this.tab === "map" && !this.kb && this.mapFor !== this.dep() + this.arr()) { this.render(); } };
@@ -2697,17 +2697,17 @@ Object.assign(DC6Efb.prototype, {
         if (busy) { b.push(this.btn("Finish", "slow:finish"), this.btn("Stop", "slow:stop", "rd")); }
         else if (pl) { b.push(this.matched() ? this.box("font-size:36px;font-weight:700;color:#2c5f43;padding:0 14px", "", this.mode() === "own" ? "Matches your plan" : "Matches SimBrief") : this.btn(this.mode() === "own" ? isFinite(pl.pax) || isFinite(pl.low) ? "Load your plan" : "Load planned fuel" : "Load from SimBrief", "loadplan", "dk")); }
         this.head(p, b.concat(this.unitBtns()));
-        const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:58px;top:114px;width:900px;bottom:0"), R = this.box("position:absolute;left:1030px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
+        const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:0;top:114px;width:932px;bottom:0"), R = this.box("position:absolute;left:1004px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
         const head = (t, r) => dc6Add(this.box("display:flex;height:56px;line-height:52px;border-bottom:4px solid #212326"), this.box("flex:1 1 auto;font-size:40px;font-weight:800", "", t), this.box("font-size:32px;color:#55585c", "", r || "")); L.appendChild(head("On board", "Tap a figure to write it"));
         const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : w.gross; let y = 56;
         /* label, figure, buttons or limit. note: red pen beside the figure */
         const row = (o) => {
-            const H = 94, r = this.box("position:absolute;left:0;top:" + y + "px;width:900px;height:" + H + "px;border-bottom:2px solid #a9abaa"), v = String(o.v); y += H;
+            const H = 94, r = this.box("position:absolute;left:0;top:" + y + "px;width:932px;height:" + H + "px;border-bottom:2px solid #a9abaa"), v = String(o.v); y += H;
             r.appendChild(this.box("position:absolute;left:0;top:0;line-height:" + (o.sub ? 56 : 94) + "px;font-size:37px;white-space:nowrap;font-weight:" + (o.sum ? 800 : 500), "", o.n)); if (o.sub) { r.appendChild(this.box("position:absolute;left:0;top:50px;font-size:29px;line-height:36px;white-space:nowrap;color:#55585c", "", o.sub)); }
             r.appendChild(this.hand("position:absolute;right:" + (o.act ? 226 : 226) + "px;top:10px;font-size:74px;line-height:80px;text-align:right" + (o.bad ? ";color:#b32f35" : ""), v, o.act ? o.act + "set" : null));
-            if (o.act) { const s = (t, a, l, d) => { const x = dc6El("x-step", t, a); x.style.cssText = "position:absolute;top:9px;left:" + l + "px;width:92px;height:76px;line-height:64px" + (d ? ";background:#212326;color:#f3f3f0" : ""); return x; }; dc6Add(r, s("-", o.act + "-1", 706, 0), s("+", o.act + "1", 808, 1)); }
+            if (o.act) { const s = (t, a, l, d) => { const x = dc6El("x-step", t, a); x.style.cssText = "position:absolute;top:9px;left:" + l + "px;width:92px;height:76px;line-height:64px" + (d ? ";background:#212326;color:#f3f3f0" : ""); return x; }; dc6Add(r, s("-", o.act + "-1", 738, 0), s("+", o.act + "1", 840, 1)); }
             else if (o.max) { r.appendChild(this.box("position:absolute;right:0;top:0;width:206px;line-height:94px;font-size:32px;text-align:right;white-space:nowrap;color:#55585c", "", o.max)); }
-            if (o.bad) { const cw = v.length * 29 + 46; r.appendChild(this.ring(900 - 226 - cw + 20, 4, cw, 84)); if (o.note) { r.appendChild(this.hand("position:absolute;right:" + (226 + cw + 6) + "px;top:20px;font-size:48px;line-height:54px;color:#b32f35;transform:rotate(-3deg)", o.note, o.fix || null)); } } L.appendChild(r);
+            if (o.bad) { const cw = v.length * 29 + 46; r.appendChild(this.ring(932 - 226 - cw + 20, 4, cw, 84)); if (o.note) { r.appendChild(this.hand("position:absolute;right:" + (226 + cw + 6) + "px;top:20px;font-size:48px;line-height:54px;color:#b32f35;transform:rotate(-3deg)", o.note, o.fix || null)); } } L.appendChild(r);
         };
         row({ n: this.corrected() ? "Aircraft and crew" : "Aircraft", v: num(w.empty + this.crew()) });
         this.holds().slice().reverse().forEach((h) => {
@@ -2722,20 +2722,20 @@ Object.assign(DC6Efb.prototype, {
         row({ n: "Landing weight", v: num(ldg), max: "of " + num(DC6_MLW), bad: ldg > DC6_MLW + 1, note: "too heavy" });
         row({ n: "Balance", v: isFinite(cg) ? cg.toFixed(1) + "%" : "--", max: bl[0].toFixed(bl[0] % 1 ? 1 : 0) + " to " + bl[1] + "%", bad: !!cbad, note: cbad < 0 ? "nose heavy" : "tail heavy" });
         const bads = [cbad > 0 ? this.balanceFix(w, cbad) : "", over > 1 ? "Over by " + this.wt(over) : "", zf > DC6_MZFW + 1 ? "Zero fuel over by " + this.wt(zf - DC6_MZFW) : "", cbad < 0 ? this.balanceFix(w, cbad) : "", ldg > DC6_MLW + 1 ? "Landing over by " + this.wt(ldg - DC6_MLW) : ""].filter((x) => x), c = bads.length ? "#b32f35" : "#2c5f43";
-        L.appendChild(this.box("position:absolute;left:0;top:" + (y + 26) + "px;width:540px;height:100px;line-height:100px;text-align:center;font-size:36px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;border-radius:20px;background:" + c, "", bads[0] || "Within limits, " + this.wt(-over) + " left"));
-        const fm = this.btn("Fuel to maximum", "fuel:max"); fm.style.cssText = "position:absolute;left:564px;top:" + (y + 26) + "px;width:336px;height:100px;line-height:92px;padding:0"; L.appendChild(fm);
-        L.appendChild(this.box("position:absolute;left:0;bottom:0;width:900px;font-size:31px;line-height:40px", "x-mut", busy ? this.slowText() : "Hold + or - to keep changing."));
+        L.appendChild(this.box("position:absolute;left:0;top:" + (y + 26) + "px;width:572px;height:100px;line-height:100px;text-align:center;font-size:36px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;border-radius:20px;background:" + c, "", bads[0] || "Within limits, " + this.wt(-over) + " left"));
+        const fm = this.btn("Fuel to maximum", "fuel:max"); fm.style.cssText = "position:absolute;left:596px;top:" + (y + 26) + "px;width:336px;height:100px;line-height:92px;padding:0"; L.appendChild(fm);
+        L.appendChild(this.box("position:absolute;left:0;bottom:0;width:932px;font-size:31px;line-height:40px", "x-mut", busy ? this.slowText() : "Hold + or - to keep changing."));
         /* fuel by tank, left to right as they sit in the wing */
-        R.appendChild(head("Fuel by tank", "Tap a tank")); const cw = 906;
+        R.appendChild(head("Fuel by tank", "Tap a tank")); const cw = 932;
         R.appendChild(this.svg(0, 70, cw, 250, "", [20, 90, 160].map((v) => this.line_("M0 " + v + " H" + cw, "#a9abaa", 1.5)).join("") + this.line_("M0 230 H" + cw, "#212326", 4)));
         [0, 4, 1, 5, 6, 2, 7, 3].forEach((i, n) => {
-            const lb = this.tankLb(i), cap = this.tankCap(i), f = Math.max(0, Math.min(1, lb / cap || 0)), on = this.tankSel === i, main = i < 4, x = 12 + n * 113, d = this.box("position:absolute;left:" + x + "px;top:70px;width:100px;height:350px", "", null, "tsel:" + i);
+            const lb = this.tankLb(i), cap = this.tankCap(i), f = Math.max(0, Math.min(1, lb / cap || 0)), on = this.tankSel === i, main = i < 4, x = 10 + n * 116, d = this.box("position:absolute;left:" + x + "px;top:70px;width:100px;height:350px", "", null, "tsel:" + i);
             d.appendChild(this.box("position:absolute;left:10px;top:20px;width:80px;height:210px;border:3px dashed #66696c;border-bottom:0")); d.appendChild(this.box("position:absolute;left:10px;width:80px;top:" + (230 - f * 210).toFixed(1) + "px;height:" + (f * 210).toFixed(1) + "px;background:" + (main ? "#4f8e6c" : "#8d93d8")));
             if (on) { d.appendChild(this.box("position:absolute;left:-6px;top:238px;width:112px;height:44px;background:" + (this.dark ? "#6b5f1e" : DC6_HI))); }
             dc6Add(d, this.box("position:absolute;left:-10px;right:-10px;top:240px;font-size:30px;line-height:40px;text-align:center;white-space:nowrap;font-weight:" + (on ? 800 : 500), "", (main ? "Main " : "Alt ") + (i % 4 + 1)), this.hand("position:absolute;left:-14px;right:-14px;top:284px;font-size:42px;line-height:46px;text-align:center", num(lb))); R.appendChild(d);
         });
         const ti = this.tankSel, tr = this.box("position:absolute;left:0;top:420px;width:" + cw + "px;height:96px;border-top:2px solid #a9abaa;border-bottom:2px solid #a9abaa"), st = (t, a, l, d) => { const x = dc6El("x-step", t, a); x.style.cssText = "position:absolute;top:9px;left:" + l + "px;width:92px;height:76px;line-height:64px" + (d ? ";background:#212326;color:#f3f3f0" : ""); return x; };
-        dc6Add(tr, this.box("position:absolute;left:0;top:0;line-height:92px;font-size:37px;font-weight:800", "", DC6_TANKS[ti][0]), this.hand("position:absolute;left:190px;top:8px;font-size:66px;line-height:76px", num(this.tankLb(ti)), "tank:" + ti + ",set"), this.box("position:absolute;left:400px;top:0;line-height:92px;font-size:32px;color:#55585c;white-space:nowrap", "", "of " + this.wt(this.tankCap(ti))), st("-", "tank:" + ti + ",-1", 712, 0), st("+", "tank:" + ti + ",1", 814, 1)); R.appendChild(tr);
+        dc6Add(tr, this.box("position:absolute;left:0;top:0;line-height:92px;font-size:37px;font-weight:800", "", DC6_TANKS[ti][0]), this.hand("position:absolute;left:190px;top:8px;font-size:66px;line-height:76px", num(this.tankLb(ti)), "tank:" + ti + ",set"), this.box("position:absolute;left:400px;top:0;line-height:92px;font-size:32px;color:#55585c;white-space:nowrap", "", "of " + this.wt(this.tankCap(ti))), st("-", "tank:" + ti + ",-1", 738, 0), st("+", "tank:" + ti + ",1", 840, 1)); R.appendChild(tr);
         /* weight and balance */
         const hd = head("Weight and balance", ""); hd.style.position = "absolute"; hd.style.left = "0"; hd.style.top = "560px"; hd.style.width = cw + "px"; R.appendChild(hd);
         const k = this.units === "kg" ? KG_PER_LB : 1, x0 = 74, cx = (v) => x0 + (Math.max(4, Math.min(37, v)) - 4) * (cw - x0 - 20) / 33, cy = (v) => 540 - (Math.max(54000, Math.min(108000, v)) - 54000) * 480 / 54000, rear = bl[1], top = Math.min(w.max || DC6_MTOW, 108000), F = (v) => v.toFixed(1), fw = g ? 14 : 12;

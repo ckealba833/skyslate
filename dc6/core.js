@@ -485,7 +485,7 @@ const DC6_GROUPS = {
     wx: [["weather", "Weather"], ["atc", "Controllers"]],
     note: [["notes", "Notes"]],
     ground: [["ramp", "Ramp", (t) => t.ground()], ["upkeep", "Upkeep"]],
-    eng: [["power", "Power settings"], ["engineer", "Engineer"], ["engines", "Engines"], ["health", "History"]],
+    eng: [["engineer", "Engineer"], ["power", "Power settings"], ["engines", "Engines"], ["health", "History"]],
     book: [["log", "Flight log"]]
 };
 const DC6_LIVE = { home: 1, ramp: 1, load: 1, engineer: 1, upkeep: 1, engines: 1, options: 1, pto: 1, pld: 1, power: 1, checks: 1, weather: 1, route: 1, notes: 1, fuelf: 1, descent: 1, log: 1, nlog: 1, atc: 1, health: 1 };
@@ -497,7 +497,7 @@ class DC6Efb extends BaseInstrument {
 
     connectedCallback() {
         super.connectedCallback();
-        this.tab = "home"; this.last = { maps: "map", ground: "ramp", plan: "summary", load: "load", perf: "pto", fly: "fuelf", land: "descent", lists: "checks", wx: "weather", note: "notes", eng: "power", book: "log" }; this.app = "home"; this.strokes = {}; this.pen = "";
+        this.tab = "home"; this.last = { maps: "map", ground: "ramp", plan: "summary", load: "load", perf: "pto", fly: "fuelf", land: "descent", lists: "checks", wx: "weather", note: "notes", eng: "engineer", book: "log" }; this.app = "home"; this.strokes = {}; this.pen = "";
         this.fl = {}; this.extra = []; DC6Online.changed = () => { this.next = 0; }; this.eco = DC6Store.get("ECO") === "ON"; this.net = DC6Store.get("NET") === "IVAO" ? "IVAO" : "VATSIM";
         DC6Files.done = (n) => { if (n === "airports") { Object.keys(DC6Data.rw).forEach((i) => { if (!DC6Data.rw[i].list.length) { delete DC6Data.rw[i]; } }); this.hereAt = 0; } else { this.vrTried = ""; } this.next = 0; if (this.tab === "map" && !this.kb) { this.mapFor = ""; this.render(); } };
         DC6Data.changed = () => { this.next = 0; if (this.tab === "map" && !this.kb && this.mapFor !== this.dep() + this.arr()) { this.render(); } };
