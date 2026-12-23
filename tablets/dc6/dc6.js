@@ -2652,8 +2652,8 @@ Object.assign(DC6Efb.prototype, {
     /* ----- front page ----- */
     pIndex(p) {
         const w = this.weights(), g = this.ground(), dep = this.dep(), arr = this.arr(), l = this.left(), z = this.sim("E:ZULU TIME", "seconds"), two = (n) => ("0" + Math.floor(n)).slice(-2), nm = (i) => { const a = DC6Data.airport(i); return a ? a.name : i; }, plane = this.cargoPlane() ? "DC-6A" : "DC-6B";
-        p.appendChild(this.box("position:absolute;left:58px;top:96px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? dep : "No flight", "tab:summary")); p.appendChild(this.box("position:absolute;left:58px;top:228px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? "to " + arr : "yet", "tab:summary"));
-        p.appendChild(this.box("position:absolute;left:64px;top:378px;width:860px;font-size:35px;line-height:46px;font-weight:700;white-space:nowrap;overflow:hidden", "", dep && arr ? plane + ", " + (l && !g ? dc6Thousands(l.nm) + " nm to go" + (isFinite(l.sec) ? ", about " + this.hm(l.sec) : "") : this.flightLine()) : plane + (dep ? " at " + nm(dep) : "")));
+        p.appendChild(this.box("position:absolute;left:0;top:96px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? dep : "No flight", "tab:summary")); p.appendChild(this.box("position:absolute;left:0;top:228px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? "to " + arr : "yet", "tab:summary"));
+        p.appendChild(this.box("position:absolute;left:0;top:378px;width:860px;font-size:35px;line-height:46px;font-weight:700;white-space:nowrap;overflow:hidden", "", dep && arr ? plane + ", " + (l && !g ? dc6Thousands(l.nm) + " nm to go" + (isFinite(l.sec) ? ", about " + this.hm(l.sec) : "") : this.flightLine()) : plane + (dep ? " at " + nm(dep) : "")));
         /* the flight in five steps. The one to do now is highlighted */
         const st = this.stage(), now = [1, 2, 3, 3, 4, 5, 6][st], loadable = this.loadTime(), pl = loadable ? this.planLoad() : null, diff = pl ? this.planDiff(pl) : [], side = g ? "to" : "ld";
         const perf = (s) => { const q = this.perfInputs(s), miss = [q.lb, q.elev, q.oat, q.wind].some((x) => !isFinite(x[0])); return miss ? null : { q: q, r: this.perfResult(s, q) }; }, T = perf("to"), D = perf("ld");
@@ -2666,19 +2666,19 @@ Object.assign(DC6Efb.prototype, {
             ["Fly", fly > 0 ? dc6Thousands(fly) + " ft" + (l && isFinite(l.sec) && !g ? ", " + this.hm(l.sec) + " left" : "") : "Fuel and navigation log", "fly", false],
             ["Land", arr && D ? "Runway " + (D.q.rwy[0] || "--") + ", " + D.r.speeds[0][1].replace(" kt", " knots") + (D.r.bad ? ". " + D.r.stamp : "") : arr ? "Waiting for the weather" : "Speeds and runway", "land", !!(arr && D && D.r.bad)]];
         steps.forEach((s, i) => {
-            const n = i + 1, y = 458 + i * 156, done = n < now && now < 7 && !(n === 2 && s[3]), on = n === now, b = this.box("position:absolute;left:58px;top:" + y + "px;width:880px;height:136px" + (done ? ";color:#66696c" : ""), "", null, on && now === 6 ? "forget" : "tab:" + s[2]);
+            const n = i + 1, y = 458 + i * 156, done = n < now && now < 7 && !(n === 2 && s[3]), on = n === now, b = this.box("position:absolute;left:0;top:" + y + "px;width:880px;height:136px" + (done ? ";color:#66696c" : ""), "", null, on && now === 6 ? "forget" : "tab:" + s[2]);
             b.appendChild(this.box("position:absolute;left:0;top:14px;font-size:92px;line-height:92px;font-weight:800;letter-spacing:-3px", "", String(n)));
             if (on) { b.appendChild(this.box("position:absolute;left:90px;top:12px;width:" + (s[0].length * 23 + 34) + "px;height:48px;background:" + (this.dark ? "#6b5f1e" : DC6_HI))); }
             b.appendChild(this.box("position:absolute;left:104px;top:8px;font-size:43px;line-height:54px;font-weight:800", "", s[0])); b.appendChild(this.box("position:absolute;left:104px;top:62px;width:776px;font-size:34px;line-height:46px;white-space:nowrap;overflow:hidden" + (s[3] && !done ? ";color:#b32f35;font-weight:700" : ""), "", s[1]));
             if (done) { b.appendChild(this.strike(94, 26, s[0].length * 23 + 28, i)); } p.appendChild(b);
         });
-        if (now === 6) { p.appendChild(this.red(64, 1262, "flight finished, tap here for a new one", 54, "forget")); }
-        else if (loadable && diff.length && now === 2) { p.appendChild(this.ring(144, 672, Math.min(790, load[0].length * 17 + 44), 62)); }
+        if (now === 6) { p.appendChild(this.red(4, 1262, "flight finished, tap here for a new one", 54, "forget")); }
+        else if (loadable && diff.length && now === 2) { p.appendChild(this.ring(86, 672, Math.min(790, load[0].length * 17 + 44), 62)); }
         /* what needs attention, in red pen */
         const al = now === 6 ? [] : this.alerts().filter((x) => !/^(Over maximum|Tail heavy|The tail is|Too much weight)/.test(x[0]));
-        al.slice(0, 3).forEach((x, i) => p.appendChild(this.red(64 + i * 14, 1256 + i * 60, i === 2 && al.length > 3 ? "and " + (al.length - 2) + " more things" : x[0].charAt(0).toLowerCase() + x[0].slice(1), 54, x[1])));
+        al.slice(0, 3).forEach((x, i) => p.appendChild(this.red(4 + i * 14, 1256 + i * 60, i === 2 && al.length > 3 ? "and " + (al.length - 2) + " more things" : x[0].charAt(0).toLowerCase() + x[0].slice(1), 54, x[1])));
         /* right: date, picture, apps */
-        const e = DC6Data.weather(g ? dep : arr), k = e && e.raw ? dc6Sky(e.raw) : null, X = 992, W = 906;
+        const e = DC6Data.weather(g ? dep : arr), k = e && e.raw ? dc6Sky(e.raw) : null, X = 1030, W = 906;
         p.appendChild(this.box("position:absolute;left:" + X + "px;top:36px;width:" + W + "px;text-align:right;font-size:34px;line-height:44px;font-weight:700", "", (isFinite(z) ? two(z / 3600) + ":" + two(z % 3600 / 60) + " UTC" : ""), "tab:weather"));
         p.appendChild(this.box("position:absolute;left:" + X + "px;top:80px;width:" + W + "px;text-align:right;font-size:34px;line-height:44px;font-weight:700;white-space:nowrap;overflow:hidden", "", k ? [(g ? dep : arr), k.temp, k.wind].filter((y) => y).join(", ") : "", "tab:weather"));
         p.appendChild(this.box("position:absolute;left:" + X + "px;top:148px;width:" + W + "px;height:470px", "x-photo"));
@@ -2755,9 +2755,9 @@ Object.assign(DC6Efb.prototype, {
     /* ----- checklists: pencil ticks, finished lines crossed out, the next one highlighted ----- */
     pChecks(p) {
         this.autoTick(); const c = this.ck, ph = DC6_CHECKS[c.phase], isDone = (i) => c.done[c.phase + "." + i] > 0, done = (n) => DC6_CHECKS[n][1].filter((x, i) => c.done[n + "." + i] > 0).length, next = ph[1].findIndex((x, i) => !isDone(i));
-        const hd = this.box("display:flex;align-items:center;height:96px"); hd.appendChild(this.box("flex:1 1 auto;font-size:56px;font-weight:800;letter-spacing:-1px;padding-left:58px", "", ph[0]));
+        const hd = this.box("display:flex;align-items:center;height:96px"); hd.appendChild(this.box("flex:1 1 auto;font-size:56px;font-weight:800;letter-spacing:-1px", "", ph[0]));
         [this.btn("Clear list", "untick:one"), this.btn(this.armed === "untick" ? "Press again" : "Clear all", "untick:all", this.armed === "untick" ? "rd" : ""), this.btn("Non-normal", "tab:nn", "dk")].forEach((x) => { x.style.marginLeft = "14px"; hd.appendChild(x); }); p.appendChild(hd);
-        const L = this.box("position:absolute;left:58px;top:118px;width:1240px;bottom:0"), R = this.box("position:absolute;left:1390px;right:30px;top:118px;bottom:0"); dc6Add(p, L, R);
+        const L = this.box("position:absolute;left:0;top:118px;width:1310px;bottom:0"), R = this.box("position:absolute;left:1390px;right:0;top:118px;bottom:0"); dc6Add(p, L, R);
         const H = Math.min(94, Math.floor(1100 / ph[1].length));
         ph[1].forEach((x, i) => {
             const on = isDone(i), hi = i === next, live = x[2] ? x[2](this) : null, r = this.box("position:relative;display:flex;align-items:center;height:" + H + "px;border-bottom:2px solid #a9abaa;font-size:38px;padding-right:16px" + (on ? ";color:#66696c" : hi ? ";font-weight:700" : ""), "", null, "tick:" + i);
@@ -2765,7 +2765,7 @@ Object.assign(DC6Efb.prototype, {
             r.appendChild(this.box("position:relative;width:48px;height:48px;border:4px solid #212326;margin:0 32px 0 8px;flex:0 0 auto")); r.appendChild(this.box("position:relative;flex:1 1 auto;white-space:nowrap", "", x[0]));
             if (live && !on) { r.appendChild(this.box("position:relative;margin-right:26px;font-size:42px;color:" + (live[0] ? "#2c5f43" : "#b32f35"), "x-hand", "now " + live[1].toLowerCase())); }
             r.appendChild(this.box("position:relative;white-space:nowrap", "", x[1]));
-            if (on) { const j = i * 7 % 5; r.appendChild(this.svg(4, H / 2 - 44, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); r.appendChild(this.strike(82, H / 2 - 10, 1146, i)); } L.appendChild(r);
+            if (on) { const j = i * 7 % 5; r.appendChild(this.svg(4, H / 2 - 44, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); r.appendChild(this.strike(82, H / 2 - 10, 1216, i)); } L.appendChild(r);
         });
         const n = done(c.phase), full = n === ph[1].length, f = this.box("position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;height:104px"); f.appendChild(this.box("flex:1 1 auto;font-size:36px;font-weight:700", full ? "" : "x-mut", full ? "List complete." : ""));
         if (c.phase) { f.appendChild(this.btn("Previous", "phase:" + (c.phase - 1))); } if (c.phase + 1 < DC6_CHECKS.length) { const b = this.btn("Next: " + DC6_CHECKS[c.phase + 1][0].toLowerCase(), "phase:" + (c.phase + 1), full ? "dk" : ""); b.style.marginLeft = "14px"; f.appendChild(b); } L.appendChild(f);
@@ -2869,12 +2869,12 @@ Object.assign(DC6Efb.prototype, {
     pNn(p) {
         const n = this.nn, l = this.nnGet(n.id); if (!l) {
             this.head(p); const cols = [[0, 3], [1, 2], [4, 5]]; cols.forEach((c, i) => {
-                const b = this.box("position:absolute;top:114px;width:596px;left:" + (i * 644) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
+                const b = this.box("position:absolute;top:114px;width:612px;left:" + (i * 662) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
             }); return;
         }
         this.head(p, [this.btn("Clear list", "nn:clear"), this.btn(n.back[n.back.length - 1] ? "Back" : "All lists", "nn:back", "dk")]);
-        p.appendChild(this.box("position:absolute;left:58px;right:0;top:108px;font-size:56px;line-height:70px;font-weight:800;letter-spacing:-1px;white-space:nowrap", "", l[1])); if (l[2]) { p.appendChild(this.box("position:absolute;left:58px;right:0;top:178px;font-size:35px;line-height:46px", "x-mut", l[2])); }
-        const a = this.box("left:58px;right:60px;bottom:112px;top:" + (l[2] ? 240 : 196) + "px", "x-scroll"), done = n.done[n.id] || {}, rows = []; a.id = "xScroll"; a.setAttribute("data-drag", "nn:" + n.id); p.appendChild(a); l[3].forEach((r) => { if (r[0] === "=") { rows.push.apply(rows, DC6_NNDOWN); } else { rows.push(r); } });
+        p.appendChild(this.box("position:absolute;left:0;right:0;top:108px;font-size:56px;line-height:70px;font-weight:800;letter-spacing:-1px;white-space:nowrap", "", l[1])); if (l[2]) { p.appendChild(this.box("position:absolute;left:0;right:0;top:178px;font-size:35px;line-height:46px", "x-mut", l[2])); }
+        const a = this.box("left:0;right:0;bottom:112px;top:" + (l[2] ? 240 : 196) + "px", "x-scroll"), done = n.done[n.id] || {}, rows = []; a.id = "xScroll"; a.setAttribute("data-drag", "nn:" + n.id); p.appendChild(a); l[3].forEach((r) => { if (r[0] === "=") { rows.push.apply(rows, DC6_NNDOWN); } else { rows.push(r); } });
         rows.forEach((r, i) => {
             const k = r[0];
             if (k === "?") { a.appendChild(this.box("font-size:40px;line-height:52px;font-weight:800;padding:26px 0 12px;border-bottom:4px solid #212326", "", r[1])); return; }
@@ -2885,7 +2885,7 @@ Object.assign(DC6Efb.prototype, {
             dc6Add(b, this.box("width:48px;height:48px;border:4px solid #212326;margin:0 32px 0 8px;flex:0 0 auto"), this.box("flex:1 1 auto;padding-right:30px", "", r[0]), this.box("text-align:right;font-weight:700", "", r[1])); if (on) { const j = i * 7 % 5; b.appendChild(this.svg(4, 0, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); } a.appendChild(b);
         });
         const ft = this.box("position:absolute;left:0;right:0;bottom:0;height:92px;display:flex;align-items:center"), u = this.btn("Up", "scroll:up"), dn = this.btn("Down", "scroll:down"); u.style.width = dn.style.width = "170px"; dn.style.marginLeft = "12px";
-        dc6Add(ft, this.box("flex:1 1 auto;padding-left:58px;font-size:31px", "x-mut", "Based on the DC-6 operation manual. The simulated aircraft may not have every item."), u, dn); p.appendChild(ft);
+        dc6Add(ft, this.box("flex:1 1 auto;font-size:31px", "x-mut", "Based on the DC-6 operation manual. The simulated aircraft may not have every item."), u, dn); p.appendChild(ft);
     },
 
     same() {

@@ -123,7 +123,7 @@
 #xTabs{position:absolute;left:0;top:0;width:2048px;height:104px}
 .x-fold{position:absolute;left:0;top:0;width:150px;height:116px}
 .x-title{position:absolute;left:150px;top:14px;height:96px;line-height:92px;font-size:88px;font-weight:800;letter-spacing:-4px;white-space:nowrap}
-.x-trip{position:absolute;right:96px;top:30px;height:60px;line-height:60px;font-size:36px;font-weight:700;text-align:right;white-space:nowrap}
+.x-trip{position:absolute;right:56px;top:30px;height:60px;line-height:60px;font-size:36px;font-weight:700;text-align:right;white-space:nowrap}
 #xInk{position:absolute;left:0;top:0;width:2048px;height:1502px;overflow:hidden;pointer-events:none}
 #xPens{position:absolute;right:0;top:700px;width:300px;height:690px;pointer-events:none}
 .x-pen,.x-wipe,.x-pens{pointer-events:auto}

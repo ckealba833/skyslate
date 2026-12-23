@@ -34,12 +34,12 @@ Object.assign(DC6Efb.prototype, {
     pNn(p) {
         const n = this.nn, l = this.nnGet(n.id); if (!l) {
             this.head(p); const cols = [[0, 3], [1, 2], [4, 5]]; cols.forEach((c, i) => {
-                const b = this.box("position:absolute;top:114px;width:596px;left:" + (i * 644) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
+                const b = this.box("position:absolute;top:114px;width:612px;left:" + (i * 662) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
             }); return;
         }
         this.head(p, [this.btn("Clear list", "nn:clear"), this.btn(n.back[n.back.length - 1] ? "Back" : "All lists", "nn:back", "dk")]);
-        p.appendChild(this.box("position:absolute;left:58px;right:0;top:108px;font-size:56px;line-height:70px;font-weight:800;letter-spacing:-1px;white-space:nowrap", "", l[1])); if (l[2]) { p.appendChild(this.box("position:absolute;left:58px;right:0;top:178px;font-size:35px;line-height:46px", "x-mut", l[2])); }
-        const a = this.box("left:58px;right:60px;bottom:112px;top:" + (l[2] ? 240 : 196) + "px", "x-scroll"), done = n.done[n.id] || {}, rows = []; a.id = "xScroll"; a.setAttribute("data-drag", "nn:" + n.id); p.appendChild(a); l[3].forEach((r) => { if (r[0] === "=") { rows.push.apply(rows, DC6_NNDOWN); } else { rows.push(r); } });
+        p.appendChild(this.box("position:absolute;left:0;right:0;top:108px;font-size:56px;line-height:70px;font-weight:800;letter-spacing:-1px;white-space:nowrap", "", l[1])); if (l[2]) { p.appendChild(this.box("position:absolute;left:0;right:0;top:178px;font-size:35px;line-height:46px", "x-mut", l[2])); }
+        const a = this.box("left:0;right:0;bottom:112px;top:" + (l[2] ? 240 : 196) + "px", "x-scroll"), done = n.done[n.id] || {}, rows = []; a.id = "xScroll"; a.setAttribute("data-drag", "nn:" + n.id); p.appendChild(a); l[3].forEach((r) => { if (r[0] === "=") { rows.push.apply(rows, DC6_NNDOWN); } else { rows.push(r); } });
         rows.forEach((r, i) => {
             const k = r[0];
             if (k === "?") { a.appendChild(this.box("font-size:40px;line-height:52px;font-weight:800;padding:26px 0 12px;border-bottom:4px solid #212326", "", r[1])); return; }
@@ -50,7 +50,7 @@ Object.assign(DC6Efb.prototype, {
             dc6Add(b, this.box("width:48px;height:48px;border:4px solid #212326;margin:0 32px 0 8px;flex:0 0 auto"), this.box("flex:1 1 auto;padding-right:30px", "", r[0]), this.box("text-align:right;font-weight:700", "", r[1])); if (on) { const j = i * 7 % 5; b.appendChild(this.svg(4, 0, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); } a.appendChild(b);
         });
         const ft = this.box("position:absolute;left:0;right:0;bottom:0;height:92px;display:flex;align-items:center"), u = this.btn("Up", "scroll:up"), dn = this.btn("Down", "scroll:down"); u.style.width = dn.style.width = "170px"; dn.style.marginLeft = "12px";
-        dc6Add(ft, this.box("flex:1 1 auto;padding-left:58px;font-size:31px", "x-mut", "Based on the DC-6 operation manual. The simulated aircraft may not have every item."), u, dn); p.appendChild(ft);
+        dc6Add(ft, this.box("flex:1 1 auto;font-size:31px", "x-mut", "Based on the DC-6 operation manual. The simulated aircraft may not have every item."), u, dn); p.appendChild(ft);
     },
 
     same() {
