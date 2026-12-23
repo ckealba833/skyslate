@@ -7,12 +7,12 @@ Better tablets for the PMDG 777, 737 and DC-6 in Microsoft Flight Simulator 2024
 | 777 | 737 | DC-6 |
 |---|---|---|
 | <img src="mgr/assets/previews/777.jpg" width="270" alt="The 777 tablet"> | <img src="mgr/assets/previews/737.jpg" width="270" alt="The 737 tablet"> | <img src="mgr/assets/previews/dc6.jpg" width="270" alt="The DC-6 tablet"> |
-| Home Screen, apps and folders, guided flight, fuel trend, descent with the wind, charts with your position, ground, performance, holding, diversions, ETOPS, landing reports | The same tablet, made for the 737 | A paper tablet you can write on: VOR route builder, load sheet, navigation log, normal and non-normal checklists, power settings, engine history, engine start smoke |
+| Home Screen, apps and folders, guided flight, fuel trend, descent with the wind, charts with your position, ground, performance, runway comparison, cross-check, weather along the route, NOTAMs in plain words, holding, diversions, ETOPS, technical log, flight reports | The same tablet, made for the 737 | A paper tablet you can write on: VOR route builder, load sheet, forecast, NOTAMs, nearest airports, navigation log, normal and non-normal checklists, power settings, engine history, engine start smoke |
 
 ## Get it
 
 1. Download **SkySlate.exe** from [Releases](../../releases/latest).
-2. Close MSFS. If you use EFB+, uninstall it first.
+2. Close MSFS. If you use another add-on that changes the tablet, uninstall it first.
 3. Open SkySlate.exe, then click **Install** on your aircraft.
 4. Start MSFS and open the tablet.
 
@@ -40,6 +40,7 @@ Add wallpapers, manuals (PDF, pictures or text) and checklists in the app. They 
 
 - `src/` is the 777 and 737 tablet, and `dc6/` is the DC-6 tablet. `python build.py` joins them into `tablets/` (run `npm install` first, for the small icons).
 - `tablets/tablets.json` holds each tablet's version, its "What's new" list and the oldest app that can install it. **Raise the version whenever a tablet changes**, or the build stops and says so.
+- `link/words.js` puts NOTAMs into plain words for all three tablets.
 - `link/link.js` sends the screen to a real tablet and does what is touched there, for all three aircraft. `mgr/real.go` carries it, `mgr/startlist.go` handles `exe.xml`, and `mgr/assets/real.html` is the page on the real tablet.
 - `mgr/` is the Windows app, in Go. `tablets/` is committed, so GitHub only needs Go and Python to build.
 - `python pack.py out` packs the tablets. To try them with the app, set `SKYSLATE_TABLETS` to that folder.

@@ -1,6 +1,6 @@
 /* SkySlate EFB, the 737 and 777 tablet - by Ridgeback.
  * Adds apps to PMDG's own tablet at run time. Contains no PMDG code.
- * LIDO chart access and georeferencing adapted from EFB+ by tomwhoca (MIT License). */
+ * Parts of the LIDO chart code are used under the MIT License: see LICENSES.txt. */
 var SKY = { v: '__VERSION__', apps: {}, order: [], S: 1, gs: {} };
 var CFG = window.SKYSLATE_CONFIG || { family: '777', base: '/Pages/VCockpit/Instruments/SkySlate777' };
 var USER = window.SKYSLATE_USER || { wallpapers: [], checklists: [], liveries: {} };
@@ -28,7 +28,7 @@ function tn(n) { return n === null || n === undefined || !isFinite(n) ? '--' : (
    The 737 and the 777 each keep their own settings. What was saved before they were separate is taken over once,
    except what belongs to one flight. */
 var Store = {
-    mem: {}, pre: 'skyslate' + CFG.family + '-', flight: /^(log|leg|ticks|notes|seen|skip|pinned|tr|open|plan|ink-)/,
+    mem: {}, pre: 'skyslate' + CFG.family + '-', flight: /^(log|leg|ticks|notes|seen|skip|pinned|tr|open|plan|ink-|fl-|tech)/,
     get: function (k, d) {
         if (k in this.mem) { return this.mem[k]; }
         var s = this, v = safe(function () { return DataStoreWrapper.get(s.pre + k); });
@@ -155,7 +155,7 @@ var Plan = {
         var no = misfit(o); if (no) { dialog('Wrong aircraft', no); return; }
         var np; try { np = this.build(o); } catch (e) { log('plan failed', e && e.stack || e); toast('This SimBrief plan could not be read.', 'warning'); return; }
         var same = this.p && this.p.key === np.key; this.ofp = o; this.p = np;
-        if (!same) { this.log = {}; this.leg = 0; Store.set('log', {}); Store.set('leg', 0); Store.set('notes', {}); Store.set('tr', []); this.warned = {}; }
+        if (!same) { this.log = {}; this.leg = 0; Store.set('log', {}); Store.set('leg', 0); Store.set('notes', {}); Store.set('tr', []); flightReset(); this.warned = {}; }
         Store.setBig('plan', np);
         if (np.xml) { var r = Store.get('recent', []).filter(function (x) { return x.xml !== np.xml; }); r.unshift({ xml: np.xml, t: np.dep.icao + ' to ' + np.arr.icao, no: np.no, gen: np.gen }); Store.set('recent', r.slice(0, 8)); }
         this.progress(); emit('plan'); toast(np.dep.icao + ' to ' + np.arr.icao + ' loaded', 'check_circle');
@@ -190,10 +190,13 @@ var Plan = {
         for (i = 1; i < fx.length; i++) { if (fx[i].k === 'tod') { tod = fx[i]; } }
         if (!tod) { tod = { d: p.dist - ((p.fl || 35000) - p.arr.elev) / 318 - 8 }; tod.t = null; for (i = 1; i < fx.length; i++) { if (fx[i].d >= tod.d) { a = fx[i - 1]; b = fx[i]; tod.t = a.t + (b.t - a.t) * (tod.d - a.d) / Math.max(.1, b.d - a.d); break; } } }
         var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : 0, res = (p.fuel.alt || 0) + (p.fuel.res || 0), K = fly ? this.trend(pf) : 1, land = fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[fx.length - 1].f) * K : fx[fx.length - 1].f + dF;
+        /* The plan's times for what is left, stretched by how fast you really go over the ground. Only in the cruise, and only up to the top of descent */
+        var L0 = fb.d - fa.d, T0 = fb.t - fa.t, hi = Math.max(fa.alt || 0, fb.alt || 0) > (p.fl || 35000) * 0.8, tt = tod.t || 0; if (!fly) { this.sp = null; } else if (hi && L0 > 15 && T0 > 90 && d.gs > 250 && Math.abs(d.vs) < 400) { var sr = clamp(L0 / T0 * 3600 / d.gs, 0.8, 1.25); this.sp = this.sp ? this.sp + (sr - this.sp) * 0.08 : sr; }
+        var K2 = this.sp && pt < tt ? this.sp - 1 : 0, more = function (t) { return K2 ? Math.max(0, Math.min(t, tt) - pt) * K2 : 0; }, end = fx[fx.length - 1].t;
         this.now = {
-            leg: best.i, f: best.f, off: best.off, d: best.d, togo: Math.max(0, p.dist - best.d), next: fb, nextD: Math.max(0, fb.d - best.d), nextT: Math.max(0, fb.t - pt), fly: !!fly, dF: dF, k: K, land: land, res: res, margin: land - res, planLand: fx[fx.length - 1].f, pf: pf,
-            eta: base + fx[fx.length - 1].t, tod: tod, todD: tod.d - best.d, todT: tod.t - pt, late: fly && p.off !== null ? wrap(base - p.off % 86400) : 0,
-            etaAt: function (j) { return base + fx[j].t; }, efob: function (j) { return fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[j].f) * K : fx[j].f + dF; }
+            leg: best.i, f: best.f, off: best.off, d: best.d, togo: Math.max(0, p.dist - best.d), next: fb, nextD: Math.max(0, fb.d - best.d), nextT: Math.max(0, fb.t - pt + more(fb.t)), fly: !!fly, dF: dF, k: K, land: land, res: res, margin: land - res, planLand: fx[fx.length - 1].f, pf: pf,
+            eta: base + end + more(end), sp: K2 ? this.sp : 1, tod: tod, todD: tod.d - best.d, todT: tod.t - pt, late: fly && p.off !== null ? wrap(base + more(end) - p.off % 86400) : 0,
+            etaAt: function (j) { return base + fx[j].t + more(fx[j].t); }, efob: function (j) { return fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[j].f) * K : fx[j].f + dF; }
         };
         /* the descent, with the wind on the way down */
         var N = this.now, td = N.togo, D = Desc.get(p, d, fly, tod), a0 = d.alt || 0, to = td > 24 ? td - 12 : 0;
@@ -280,23 +283,43 @@ function plane(m) { safe(function () { MessageService.postPlaneMessage(m); }); }
 
 /* ---------- weather text ---------- */
 var Wx = {
-    parse: function (m) {
+    /* as: read the report as it is written, without what the aircraft measures */
+    parse: function (m, as) {
         if (!m) { return null; } var o = { raw: m }, x;
         if ((x = /\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)\b/.exec(m))) { var k = x[4] === 'MPS' ? 1.94384 : 1; o.dir = x[1] === 'VRB' ? null : +x[1]; o.spd = Math.round(x[2] * k); o.gust = x[3] ? Math.round(x[3] * k) : null; o.wind = (x[1] === 'VRB' ? 'Variable' : x[1]) + ' at ' + o.spd + (o.gust ? ' gusting ' + o.gust : '') + ' kt'; }
-        if ((x = /\s(M?\d{2})\/(M?\d{2})?\b/.exec(m))) { o.t = +x[1].replace('M', '-'); o.dp = x[2] ? +x[2].replace('M', '-') : null; }
+        if ((x = /\s(M?\d{2})\/(M?\d{2})?(?:\/\/)?(?=[\s=]|$)/.exec(m))) { o.t = +x[1].replace('M', '-'); o.dp = x[2] ? +x[2].replace('M', '-') : null; }
         if ((x = /\bQ(\d{4})\b/.exec(m))) { o.q = +x[1]; } else if ((x = /\bA(\d{4})\b/.exec(m))) { o.q = x[1] / 100 / 0.02953; }
         var vis = 9999; if (/\bCAVOK\b/.test(m)) { vis = 9999; } else if ((x = /\s(\d{4})(?:NDV)?\s/.exec(m.replace(/^\S*\s?\S+\s\d{6}Z/, '')))) { vis = +x[1]; } else if ((x = /\s(?:(\d+)\s)?(M)?(\d+)(?:\/(\d+))?SM\b/.exec(m))) { vis = ((+x[1] || 0) + x[3] / (x[4] || 1)) * 1609; }
         o.vis = vis; var ceil = null, re = /\b(FEW|SCT|BKN|OVC|VV)(\d{3})/g, c, cl = []; while ((c = re.exec(m))) { cl.push(c); if (/BKN|OVC|VV/.test(c[1]) && (ceil === null || c[2] * 100 < ceil)) { ceil = c[2] * 100; } }
         o.ceil = ceil; o.cloud = cl.length ? { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Obscured' }[cl[0][1]] + ' ' + tn(cl[0][2] * 100) + ' ft' : 'Clear';
         var cv = ceil === null ? 99999 : ceil; o.cat = cv < 500 || vis < 1600 ? 'LIFR' : cv < 1000 || vis < 4800 ? 'IFR' : cv <= 3000 || vis <= 8000 ? 'MVFR' : 'VFR';
+        if (/ SIM$/.test(m)) { o.sim = true; o.cloud = 'Look outside'; if (vis > 8000) { o.cat = '--'; } }
         if ((x = /\b(\d{2})(\d{2})(\d{2})Z\b/.exec(m))) { o.age = Math.round(((Sim.d.zulu || 0) - (x[2] * 3600 + x[3] * 60)) / 60); if (o.age < -720) { o.age += 1440; } }
+        var M = this.M; if (!as && M && M.at && m.indexOf(M.at) === 0) { o.meas = true; o.q = M.q; o.t = Math.round(M.t); o.spd = Math.round(M.spd); o.dir = Math.round(M.dir / 10) * 10 || 360; o.gust = null; o.wind = o.spd ? pad(o.dir, 3) + ' at ' + o.spd + ' kt' : 'Calm'; }
         return o;
     },
+    /* The sim's weather is the one you fly in. Where the aircraft stands it is measured. For other airports the sim's own report comes first
+       and the internet is the backup. When the sim does not fly with live weather, reports are made from what the aircraft measures. */
+    mode: function () { var s = Store.get('wxsrc', 'auto'); return s === 'auto' ? (Store.get('wxown', false) ? 'sim' : 'real') : s; }, M: null,
+    look: function () {
+        var d = Sim.d, n = Date.now(), s = this, p = Plan.p; if (!d.ground || d.gs > 40) { this.M = null; return; } var q = Sim.n('SEA LEVEL PRESSURE', 'millibars'), t = Sim.n('AMBIENT TEMPERATURE', 'celsius'), v = Sim.n('AMBIENT VISIBILITY', 'meters'); if (!(q > 850) || t === null) { return; }
+        /* gusts move the wind every second, so about the last minute counts */
+        var x = d.wspd * Math.sin(d.wdir * Geo.r), y = d.wspd * Math.cos(d.wdir * Geo.r), m = this.M || { x: x, y: y, at: '' }, k = 0.04; m.x += (x - m.x) * k; m.y += (y - m.y) * k; m.q = q; m.t = t; m.v = v; m.spd = Math.sqrt(m.x * m.x + m.y * m.y); m.dir = (Math.atan2(m.x, m.y) / Geo.r + 360) % 360; this.M = m;
+        if (n - (this.lk || 0) < 60000 && this.lp === (p && p.key)) { return; } this.lk = n; this.lp = p && p.key; Store.set('wxat', { q: q, t: t, dir: m.dir, spd: m.spd, v: v, alt: d.alt || 0 }); var a = p && [p.dep, p.arr].concat(p.alt).filter(function (z) { return z.lat !== null && Geo.dist(d.lat, d.lon, z.lat, z.lon) < 6; })[0]; m.at = a ? a.icao : ''; if (!a || Store.get('wxsrc', 'auto') !== 'auto') { return; }
+        this.net(a.icao, function (r, old) { var w = r && !old && s.parse(r, true); if (!w || !w.q || w.t === undefined) { return; } var own = Math.abs(w.q - q) > 4 || Math.abs(w.t - t) > 7; if (own !== Store.get('wxown', false)) { Store.set('wxown', own); Ready.w = null; notify(own ? 'Your sim does not use live weather, so SkySlate now uses the weather in your sim everywhere' : 'Your sim uses live weather', 'partly_cloudy_day'); Home.wi = null; if (['airports', 'ready', 'briefing'].indexOf(SKY.cur) >= 0) { SKY.redraw(); } } });
+    },
+    mine: function (icao) {
+        var a = Store.get('wxat', null), d = Sim.d, p = Plan.p, ap = p && [p.dep, p.arr].concat(p.alt).filter(function (x) { return x.icao === icao; })[0], q; if (!a) { return null; } q = Sim.n('SEA LEVEL PRESSURE', 'millibars'); q = q > 850 ? q : a.q; var t = Math.round(a.t + (ap ? (a.alt - ap.elev) * 0.00198 : 0)), T = (t < 0 ? 'M' : '') + pad(Math.abs(t)), z = Math.floor((d.zulu || 0) / 60);
+        return icao + ' ' + pad(d.day || 1) + pad(Math.floor(z / 60)) + pad(z % 60) + 'Z ' + (a.spd >= 1 ? pad(Math.round(a.dir / 10) * 10 || 360, 3) + pad(Math.round(a.spd)) : '00000') + 'KT ' + (a.v > 0 && a.v < 9500 ? pad(Math.round(a.v / 100) * 100, 4) : '9999') + ' ' + T + '/// Q' + pad(Math.round(q), 4) + ' SIM';
+    },
     metar: function (icao, cb) {
+        if (this.mode() === 'sim') { var m = this.mine(icao); if (m) { cb(m); return; } } var s = this, dn = false, go = function (r) { if (dn) { return; } dn = true; r = r && (r.metarString || r.metar || r); r = typeof r === 'string' ? r.replace(/^(METAR|SPECI)\s+/, '').trim() : ''; if (r.indexOf(icao) === 0 && r.length > 14 && Store.get('wxsrc', 'auto') !== 'real') { cb(r); } else { s.net(icao, cb); } };
+        setTimeout(go, 3000); try { Coherent.call('GET_METAR_BY_IDENT', icao).then(go, function () { go(null); }); } catch (x) { go(null); }
+    },
+    net: function (icao, cb) {
         http('https://metar.vatsim.net/' + icao, function (e, t) {
             t = (t || '').trim().split('\n')[0]; if (!e && t.indexOf(icao) >= 0) { var c = Store.get('wx', {}); c[icao] = t; var k = Object.keys(c); if (k.length > 12) { delete c[k[0]]; } Store.set('wx', c); cb(t); return; }
-            var p = Plan.p, o = Store.get('wx', {})[icao] || (p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao; }).map(function (a) { return a.metar; })[0]); if (o) { cb(o, true); return; }
-            try { Coherent.call('GET_METAR_BY_IDENT', icao).then(function (r) { cb(r && (r.metarString || r.metar) || (typeof r === 'string' ? r : null)); }, function () { cb(null); }); } catch (x) { cb(null); }
+            var p = Plan.p; cb(Store.get('wx', {})[icao] || (p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao; }).map(function (a) { return a.metar; })[0]) || null, true);
         });
     },
     taf: function (icao, cb) { var p = Plan.p, o = p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao && a.taf; })[0]; if (o) { cb(o.taf); return; } try { Coherent.call('GET_TAF_BY_IDENT', icao).then(function (r) { cb(r && (r.tafString || r.taf) || (typeof r === 'string' ? r : null)); }, function () { cb(null); }); } catch (x) { cb(null); } },

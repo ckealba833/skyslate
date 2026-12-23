@@ -1,8 +1,7 @@
 "use strict";
 /*
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
- * The LIDO chart access (DC6Charts, dc6Lcc, dc6Georef) is adapted from
- * "EFB+ for PMDG 737 & 777" by tomwhoca, MIT License. See LICENSE.txt.
+ * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
 const DC6_VERSION = "__VERSION__";
 const KG_PER_LB = 0.45359237; // exact, by definition
@@ -678,6 +677,7 @@ class DC6Efb extends BaseInstrument {
         else if (k === "wx") { this.weatherAct(a); }
         else if (k === "nn") { this.nnAct(a); }
         else if (k === "net") { this.netAct(a); }
+        else if (k === "more") { this.moreAct(a); }
         else if (k === "nl") { this.nlAct(a); }
         else if (k === "eco") { this.eco = !this.eco; this.save("ECO", this.eco ? "ON" : "OFF"); this.rootClass(); }
         else if (k === "healthclear") { if (armed === "healthclear") { const o = this.hist; this.hist = []; this.save(this.hKey(), ""); this.toast("History cleared.", 8000, () => { this.hist = o; this.save(this.hKey(), JSON.stringify(o)); }); } else { this.armed = "healthclear"; } }
@@ -2449,7 +2449,7 @@ class DC6Efb extends BaseInstrument {
         if (theirs && this.showing && !this.on(this.showing)) { this.showing = ""; this.send([["L:TabletMode", 4], ["L:DC6EFB_PMDG", 0]]); }
         if (this.toastEnd && now > this.toastEnd) { this.toast(""); }
         if (now < this.next) { return; } const due = this.next === 0;
-        this.next = now + (this.eco ? 2000 : 700); this.themeCheck(); this.autoPage(); if (now - (this.aidAt || 0) > 2500) { this.aidAt = now; this.aidsWant(); }
+        this.next = now + (this.eco ? 2000 : 700); this.themeCheck(); this.autoPage(); if (now - (this.aidAt || 0) > 2500) { this.aidAt = now; this.aidsWant(); this.moreTick(); }
         if (this.smokePending) {
             this.smokePending = false;
             const s = DC6Store.get("SMOKE");

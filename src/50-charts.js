@@ -1,5 +1,5 @@
 /* ================= Charts ================= */
-/* The sim's built-in LIDO charts. Request flow adapted from EFB+ (MIT). */
+/* The sim's built-in LIDO charts. Parts are used under the MIT License: see LICENSES.txt. */
 var Lido = {
     req: {}, id: 0, chain: Promise.resolve(),
     up: function () { var s = this; if (this.ready) { return this.ready; } this.ready = new Promise(function (ok) { try { s.L = RegisterViewListener('JS_LISTENER_CHARTS', function () { ok(); }, true); var h = function (k) { return function (i, d) { var f = s.req[k + i]; if (f) { delete s.req[k + i]; f(d); } }; }; s.L.on('SendChartIndex', h('i')); s.L.on('SendChartPages', h('p')); s.L.on('SendLiveViewName', h('v')); setTimeout(ok, 4000); } catch (e) { log('lido', e); ok(); } }); return this.ready; },

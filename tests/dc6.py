@@ -29,6 +29,7 @@ def boot(p,store=None,setup=''):
         if u=='http://t.local/':return r.fulfill(body=doc,content_type='text/html')
         if 'metar.vatsim' in u:
             i=u.split('/')[-1];return r.fulfill(body=METAR.get(i,''),headers={'access-control-allow-origin':'*'})
+        if 'open-meteo' in u:return r.fulfill(body=json.dumps({'hourly':{'time':['2026-12-23T%02d:00'%((7+i)%24) for i in range(13)],'wind_speed_10m':[8+i for i in range(13)],'wind_direction_10m':[80]*13,'wind_gusts_10m':[12+i*2 for i in range(13)],'visibility':[24000,20000,9000,8000,5000,4000,1200]+[24000]*6,'temperature_2m':[29]*13,'weather_code':[1,1,2,3,61,61,95,95,80,80,3,2,0]}}),headers={'access-control-allow-origin':'*'})
         if 'SkySlateDC6' in u:
             f=D+u.split('SkySlateDC6')[1]
             if os.path.exists(f):return r.fulfill(path=f)

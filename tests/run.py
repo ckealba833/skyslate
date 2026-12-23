@@ -11,6 +11,20 @@ def chart():
     for i in range(8): d.line((60+i*154,200,60+i*154,1400),fill='#ccc');d.line((60,200+i*171,1140,200+i*171),fill='#ccc')
     d.text((80,80),'TEST CHART',fill='black',font_size=60);b=io.BytesIO();im.save(b,'PNG');return b.getvalue()
 CH=chart(); tile=Image.new('RGB',(1024,1024),'#232B33');ImageDraw.Draw(tile).rectangle((0,0,1023,1023),outline='#3a4550',width=3);b=io.BytesIO();tile.save(b,'JPEG');TL=b.getvalue()
+def meteo(u):
+    # a made-up forecast: strong wind change with height in the middle, storms near the end
+    from urllib.parse import urlparse,parse_qs
+    from datetime import datetime,timedelta
+    q={k:v[0] for k,v in parse_qs(urlparse(u).query).items()}; n=len(q['latitude'].split(',')); a,b=[datetime.fromisoformat(q[k]) for k in('start_hour','end_hour')]; T=[(a+timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M') for i in range(int((b-a).total_seconds()//3600)+1)]; out=[]
+    for i in range(n):
+        H={'time':T}; mid=n>1 and 0.35<i/(n-1)<0.55; st=n>1 and i/(n-1)>0.82
+        for v in q['hourly'].split(','):
+            x=dict(cape=1500 if st else 100,showers=1.2 if st else 0,weather_code=95 if st else 2,wind_speed_10m=9,wind_direction_10m=60,wind_gusts_10m=14,visibility=24000,temperature_2m=21).get(v)
+            if x is None:
+                l=int(re.search(r'(\d+)hPa',v).group(1)); x=(20+(1000-l)*.03+(38 if mid and l<=250 else 0)) if 'speed' in v else 55 if 'direction' in v else 18-(1000-l)*.085 if 'temp' in v else (90 if st and l>=300 else 10)
+            H[v]=[x]*len(T)
+        out.append({'hourly':H})
+    return json.dumps(out if n>1 else out[0])
 def route(r):
     u=r.request.url; p=re.sub(r'^https?://[^/]+','',u).split('?')[0]
     if u.startswith('http://t.local'):
@@ -25,6 +39,7 @@ def route(r):
     if 'fetcher' in u: return r.fulfill(body=ofp,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'})
     if 'metar.vatsim' in u:
         i=p[1:];m={'RPLL':'RPLL 220700Z 08008KT 9999 FEW020 29/23 Q1010 NOSIG','VHHH':'VHHH 220730Z 05012KT 9999 FEW018 SCT030 19/12 Q1021 NOSIG'}.get(i); return r.fulfill(body=m or '',headers={'Access-Control-Allow-Origin':'*'})
+    if 'open-meteo' in u: return r.fulfill(body=meteo(u),content_type='application/json',headers={'Access-Control-Allow-Origin':'*'})
     if 'vatsim-data' in u: return r.fulfill(body=json.dumps({'controllers':[{'callsign':'VHHH_TWR','frequency':'118.200','facility':4}],'atis':[{'callsign':'VHHH_ATIS','text_atis':['HONG KONG ATIS K','RWY 07L']}]}),headers={'Access-Control-Allow-Origin':'*'})
     if 'maps.pmdg' in u: return r.fulfill(body=TL,content_type='image/jpeg')
     if False or '.gif' in u: return r.fulfill(body=CH,content_type='image/png')
