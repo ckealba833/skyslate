@@ -1,6 +1,6 @@
 /* ================= SkySlate OS: home pages, folders, lock screen, panels ================= */
 var CSS2 = `
-#sky-home{padding:0}.wg{position:absolute;left:40px;right:40px;top:40px;display:flex;height:264px;color:#191C20}.wg>*{margin-right:16px}.wg>*:last-child{margin-right:0}.wd{border-radius:30px;padding:22px 26px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.wd .k{color:#42474E}.wd.fl{background:#1E4FA3;color:#fff}.wd.fl .k{color:#fff}.wd.wt{background:#D9EEFF;color:#06263F}.wd.wt .k{color:#0A3A5E}
+#sky-home{padding:0}.wg{position:absolute;left:40px;right:40px;top:66px;display:flex;height:264px;color:#191C20}.wg>*{margin-right:16px}.wg>*:last-child{margin-right:0}.wd{border-radius:30px;padding:22px 26px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.wd .k{color:#42474E}.wd.fl{background:#1E4FA3;color:#fff}.wd.fl .k{color:#fff}.wd.wt{background:#D9EEFF;color:#06263F}.wd.wt .k{color:#0A3A5E}
 .nx{position:absolute;left:40px;right:40px;height:104px;border-radius:30px;background:#fff;color:#191C20;display:flex;align-items:center;padding:0 20px}.nx .t{flex:1 1 0;min-width:0;padding:0 18px}.nx .t b{font-size:26px;font-weight:700}.nx .t div{font-size:19px;color:#42474E}#sky .nx .btn{height:62px;border-radius:31px;padding:0 38px;font-size:21px;font-weight:700}#sky .nx .sk{height:62px;padding:0 24px;font-size:20px;font-weight:500;color:#42474E}.nx .pr{display:flex;margin-right:10px}.nx .pr i{width:30px;height:11px;border-radius:6px;background:#D5D9DF;margin-left:8px}
 .pgs{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden}.pg{position:absolute;top:96px;width:1140px;display:flex;flex-wrap:wrap;align-content:flex-start;transition:left .3s ease-out}.edit .pg{padding-top:0}
 .tile{width:228px;height:198px;display:flex;flex-direction:column;align-items:center;color:#fff;font-size:21px;font-weight:500;cursor:pointer;text-shadow:0 1px 4px rgba(0,0,0,.9)}
@@ -17,7 +17,7 @@ var CSS2 = `
 .lkc .tm{font-size:176px;font-weight:500;line-height:1;margin-top:128px}.lkc .dt{font-size:30px;font-weight:500;margin-bottom:10px}.lkn{width:640px;border-radius:26px;background:rgba(18,24,32,.72);padding:18px 24px;margin-top:14px;font-size:20px;display:flex;align-items:center;text-shadow:none}
 #sky-setup{position:absolute;left:0;top:0;width:100%;height:100%;z-index:968;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center}.sbx{width:820px;min-height:520px;display:flex;flex-direction:column}
 #sky #sky-setup h1{font-size:46px;font-weight:500;margin-bottom:12px}#sky-setup p{font-size:23px;color:var(--ov);margin-bottom:30px!important}#sky #sky-setup .btn{height:60px;border-radius:30px;font-size:21px;padding:0 34px}#sky #sky-setup .fld{height:66px;font-size:26px;border-radius:16px}
-#sky-quick{position:absolute;left:40px;right:40px;top:40px;z-index:940;display:none}.qc{border-radius:32px;background:var(--c1);padding:24px;box-shadow:0 10px 44px rgba(0,0,0,.6);max-height:900px}#sky-shade{position:absolute;left:0;top:0;width:100%;height:100%;z-index:935;background:rgba(0,0,0,.5);display:none}
+#sky-quick{position:absolute;left:40px;right:40px;top:66px;z-index:940;display:none}.qc{border-radius:32px;background:var(--c1);padding:24px;box-shadow:0 10px 44px rgba(0,0,0,.6);max-height:900px}#sky-shade{position:absolute;left:0;top:0;width:100%;height:100%;z-index:935;background:rgba(0,0,0,.5);display:none}
 .qt{display:flex;flex-wrap:wrap;margin:0 -6px 8px}#sky .qb{width:50%;padding:6px}.qb{cursor:pointer}.qb div{height:80px;border-radius:26px;background:var(--c2);display:flex;align-items:center;padding:0 20px;font-size:19px;font-weight:500;text-align:left}.qb .ic{margin-right:14px}.qb.on div{background:var(--p);color:var(--op)}
 #sky.eco *{animation:none!important;transition:none!important}
 .stp{display:flex;align-items:center;min-height:78px;border-top:1px solid var(--line);font-size:21px;padding:8px 0}.stp:first-child{border-top:0}.stp .m{width:46px;height:46px;border-radius:23px;margin-right:20px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--c3);color:var(--ov)}.stp .m.ok{background:#1B6B3C;color:#fff}.stp .m.no{background:#BA1A1A;color:#fff}.stp .m.see{background:var(--wc);color:var(--owc)}
@@ -44,8 +44,8 @@ var Home = {
     },
     /* which cards are shown, and where the icons start under them */
     has: function (k) { return Store.get('hc' + k, true); },
-    top: function (n) { if (this.edit) { return 268; } if (n) { return 96; } var c = this.has('Flight') || this.has('Fuel') || this.has('Wx'), y = c ? 320 : 40; if (this.has('Next')) { y += 104 + 46; } else { y += 40; } return y; },
-    cap: function (n) { return n ? 15 : 5 * clamp(Math.floor((900 - (this.edit ? 320 + 150 : this.top(0))) / 190), 2, 3); },
+    top: function (n) { if (this.edit) { return 268; } if (n) { return 96; } var c = this.has('Flight') || this.has('Fuel') || this.has('Wx'), y = c ? 346 : 66; if (this.has('Next')) { y += 104 + 46; } else { y += 40; } return y; },
+    cap: function (n) { return n ? 15 : 5 * clamp(Math.floor((900 - (this.edit ? 346 + 150 : this.top(0))) / 190), 2, 3); },
     /* too many icons on one page move on to the next */
     flow: function () { var P = this.L.pages, i; for (i = 0; i < P.length; i++) { while (P[i].length > this.cap(i)) { if (!P[i + 1]) { P.push([]); } P[i + 1].unshift(P[i].pop()); } } },
     save: function () { var s = this; this.flow(); if (!this.edit) { this.L.pages = this.L.pages.filter(function (p, i) { return i === 0 || p.length; }); } Store.set('home2', this.L); this.page = clamp(this.page, 0, s.L.pages.length - 1); },
@@ -91,7 +91,7 @@ var Home = {
         if (this.has('Wx')) {
             var w = p ? this.w : null; h += '<div class="wd wt" style="flex:1 1 0"><div class="sb" style="font-size:20px;height:44px"><span style="white-space:nowrap;overflow:hidden">' + esc(p ? city(p.arr) + ' weather' : 'Outside') + '</span>' + (w ? '<span class="chip ' + { VFR: 'g', MVFR: 'b', IFR: 'r', LIFR: 'v' }[w.cat] + '" style="font-weight:700">' + w.cat + '</span>' : '') + '</div>' + (p && !w ? '<div style="font-size:21px">Waiting for the weather</div><span></span>' : '<div class="sb"><span style="font-size:50px;font-weight:700">' + U.temp(p ? w.t : Sim.n('AMBIENT TEMPERATURE', 'celsius')).replace(' °', '°').replace(/[CF]$/, '') + '</span>' + wxPic(w, 112) + '</div><div class="sk-row" style="font-size:20px">' + ic('air', 27, 'margin-right:11px;color:#1D64B8') + (p ? esc(w.wind || 'Calm') : deg3(d.wdir || 0) + ' at ' + Math.round(d.wspd || 0) + ' kt') + '</div>') + '</div>';
         }
-        set('sky-wg', h); set('sky-nx', nx ? Flow.card(h ? 320 : 40) : '');
+        set('sky-wg', h); set('sky-nx', nx ? Flow.card(h ? 346 : 66) : '');
     },
     phase: function (n, d) { if (!n || !n.fly) { return Plan.log[0] ? 'Arrived' : d.eng ? (d.gs > 3 ? 'Taxi' : 'Engines running') : 'Before departure'; } if (n.todD > 0) { return d.vs > 500 && (d.alt || 0) < (Plan.p.fl || 0) - 1500 ? 'Climb' : 'Cruise'; } return n.togo < 30 ? 'Approach' : 'Descent'; }
 };
