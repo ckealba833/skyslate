@@ -2,6 +2,9 @@
    Terrain is NASA's coloured relief (GIBS, ASTER GDEM), which looks the same in the cockpit and on a real tablet and costs the sim nothing.
    The sim's own map is only started for its weather radar. Very close to the ground the streets say more, so there the drawn map takes over. */
 var PLANE = 'M12 2c1 0 1.6 1.3 1.6 3v4.6L21 14v2l-7.4-2.2V18l2.4 1.8V21L12 20l-4 1v-1.2L10.4 18v-4.2L3 16v-2l7.4-4.4V5c0-1.7.6-3 1.6-3z';
+var BING = { EWeatherRadar: { OFF: 'Off', TOPVIEW: 'Topview', HORIZONTAL: 'Horizontal', VERTICAL: 'Vertical' }, EBingReference: { SEA: 'Sea', PLANE: 'Plane', AERIAL: 'Aerial' },
+    EBingMode: { CURSOR: 'Cursor', PLANE: 'Plane', VFR: 'Vfr', HORIZON: 'Horizon', TOPVIEW: 'Topview' }, BingMapsFlags: { FL_BINGMAP_REF_PLANE: 1, FL_BINGMAP_REF_AERIAL: 2, FL_BINGMAP_3D: 4, FL_BINGMAP_3D_TOPVIEW: 8 } };
+Object.keys(BING).forEach(function (k) { if (typeof window[k] === 'undefined') { window[k] = BING[k]; } });
 function SkyMap(el) {
     var s = this; this.el = el; this.lat = 14.5; this.lon = 121; this.z = 6; this.follow = true; this.style = Store.get('map', 'terrain'); this.tiles = {}; this.on = false;
     el.className = 'map'; el.innerHTML = '<div class="maptr"></div><div class="maptl"></div><div></div>'; this.eT = el.children[0]; this.eL = el.children[1]; this.eO = el.children[2];
@@ -39,16 +42,17 @@ SkyMap.prototype = {
         } }
         Object.keys(this.tiles).forEach(function (q) { if (!need[q]) { s.eL.removeChild(s.tiles[q]); delete s.tiles[q]; } });
     },
-    /* the sim draws its own world map (terrain and weather radar) into an image for us */
+    /* the sim draws its own world map (terrain and weather radar) into an image for us. The words it wants are in a file of the sim
+       that PMDG's tablet does not load, so they are given here when they are missing */
     bing: function () {
         var side = Math.max(this.W, this.Ht), mpp = 2 * Math.PI * 6378137 * Math.cos(this.lat * Geo.r) / this.u(), s = this;
         if (this.noBing) { return; } if (!this.bc) {
             try {
                 this.eT.innerHTML = '<div></div>'; var ref = FSComponent.createRef(), cols = BingComponent.createEarthColorsArray('#12395C', [{ elev: 0, color: '#4C6B3A' }, { elev: 1500, color: '#5F7A41' }, { elev: 4000, color: '#8A8450' }, { elev: 8000, color: '#8C6F4C' }, { elev: 14000, color: '#A08C78' }, { elev: 20000, color: '#E4E4E4' }], 0, 24000, 61);
-                this.wxr = Subject.create({ mode: EWeatherRadar.OFF, arcRadians: Math.PI }); FSComponent.render(FSComponent.buildComponent(BingComponent, { ref: ref, id: 'skyslate-map-' + side_() + '-' + (SkyMap.n = (SkyMap.n || 0) + 1), mode: EBingMode.PLANAR, resolution: Vec2Subject.create(Vec2Math.create(1024, 1024)), earthColors: ArraySubject.create(cols), earthColorsElevationRange: Vec2Subject.create(Vec2Math.create(0, 24000)), wxrMode: this.wxr, onBoundCallback: function () { s.bound = true; s.soon(); freshen([200, 1500, 4000]); } }), this.eT.firstChild); this.bc = ref.instance;
+                this.wxr = Subject.create({ mode: EWeatherRadar.OFF, arcRadians: Math.PI }); FSComponent.render(FSComponent.buildComponent(BingComponent, { ref: ref, id: 'skyslate-map-' + side_() + '-' + (SkyMap.n = (SkyMap.n || 0) + 1), resolution: Vec2Subject.create(Vec2Math.create(1024, 1024)), earthColors: ArraySubject.create(cols), earthColorsElevationRange: Vec2Subject.create(Vec2Math.create(0, 24000)), wxrMode: this.wxr, onBoundCallback: function () { s.bound = true; s.soon(); freshen([200, 1500, 4000]); } }), this.eT.firstChild); this.bc = ref.instance;
                 /* the sim can be slow to hand over its first map: wait, try once more, then use the drawn map and say so */
-                var late = function (n) { setTimeout(function () { if (s.bound || !s.bc) { return; } if (!s.on) { late(n); return; } if (n) { log('terrain map is late, trying again'); try { s.bc.sleep(); s.bc.wake(); } catch (x) { log('terrain', x); } s.draw(); late(0); return; } s.noBing = true; s.radar = false; log('radar map did not start'); toast('The sim did not start its weather radar picture', 'rainy'); s.draw(); if (s.onfollow) { s.onfollow(); } if (s.onstyle) { s.onstyle(); } }, 14000); }; late(1);
-            } catch (e) { log('terrain', e && e.stack || e); this.noBing = true; this.radar = false; return; }
+                var late = function (n) { setTimeout(function () { if (s.bound || !s.bc) { return; } if (!s.on) { late(n); return; } if (n) { log('radar map is late, trying again'); try { if (!s.bc.isListenerRegistered) { s.bc.registerListener(); } s.bc.sleep(); s.bc.wake(); } catch (x) { log('terrain', x); } s.draw(); late(0); return; } s.noBing = true; s.radar = false; log('radar map did not start'); toast('The sim did not start its weather radar picture', 'rainy'); s.draw(); if (s.onfollow) { s.onfollow(); } if (s.onstyle) { s.onstyle(); } }, n ? 5000 : 14000); }; late(1);
+            } catch (e) { log('terrain', e && e.stack || e); this.noBing = true; this.radar = false; toast('The sim did not start its weather radar picture', 'rainy'); return; }
         }
         var b = this.eT.firstChild; b.style.cssText = 'position:absolute;width:' + side + 'px;height:' + side + 'px;left:' + (this.W - side) / 2 + 'px;top:' + (this.Ht - side) / 2 + 'px'; var im = b.querySelector('img'); if (im) { im.style.width = im.style.height = side + 'px'; im.style.left = im.style.top = '0px'; }
         try { this.bc.setPositionRadius(new LatLong(this.lat, this.lon), side / 2 * mpp); this.wxr.set({ mode: this.radar ? EWeatherRadar.TOPVIEW : EWeatherRadar.OFF, arcRadians: Math.PI }); } catch (e2) { log('terrain', e2); }

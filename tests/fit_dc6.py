@@ -11,7 +11,7 @@ def run(tag):
   os.makedirs('/tmp/mm',exist_ok=True)
   with sync_playwright() as p:
     b,pg,er=D6.boot(p); w=pg.wait_for_timeout; J=pg.evaluate; pg.set_default_timeout(4000)
-    tap=lambda a:(pg.locator(f'[data-act="{a}"]').first.click(),w(350)); key=lambda t:([pg.locator(f'[data-act="key:{k}"]').click() for k in t],pg.locator('[data-act="key:OK"]').click(),w(400))
+    tap=lambda a:(pg.locator(f'[data-act="{a}"]').first.click(),w(350)); key=lambda t:([pg.locator(f'[data-act="key:{k}"]').click() for k in t],pg.locator('[data-act="key:OK"]').click(),pg.evaluate('!!(T.kb&&T.kb.at)') and pg.locator('[data-act="key:OK"]').click(),w(400))
     def M(n): pg.screenshot(path=f'/tmp/mm/{tag}{n}.png'); print(f'{n:11}',J(OV))
     w(6000); pg.mouse.click(1000,900); w(300); M('home0'); J("T.go('summary')"); w(700); M('plan0')
     tap('wx:arr') if pg.locator('[data-act="wx:arr"]').count() else (tap('tab:plan'),tap('wx:arr')); key('RPVM'); key('54'); key('1620'); w(1200); J("T.go('load')"); w(800); M('load0'); tap('loadplan'); w(15000)

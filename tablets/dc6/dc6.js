@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.6.0";
+const DC6_VERSION = "1.7.0";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -522,10 +522,10 @@ class DC6Efb extends BaseInstrument {
         this.plan = null; this.planMsg = ""; this.busy = false;
         this.ch = { icao: "", list: [], cat: "APT", msg: "", cur: null, pages: [], page: 0, surf: "", vmsg: "", night: false, zoom: 1, x: 0, y: 0, w: 0, h: 0, geo: null, seq: 0 };
         this.map = null; this.navSrc = ""; this.vr = null; this.pick = null; this.ofpZ = 1;
-        this.menu = ""; this.edit = false; this.rowSel = -1; this.shows = { trk: true, apt: true, vor: true, ndb: true }; this.fp = { p: "1100" }; this.notes = {}; this.tankSel = 0; this.sum = null; this.flown = false; this.logTab = "flights";
+        this.menu = ""; this.edit = false; this.rowSel = -1; this.cops = {}; this.shows = { cop: true, trk: true, apt: true, vor: true, ndb: true }; this.fp = { p: "1100" }; this.notes = {}; this.tankSel = 0; this.sum = null; this.flown = false; this.logTab = "flights";
         this.typeWish = DC6Store.get("TYPING") === "ON"; this.autoOpen = DC6Store.get("AUTOPAGE") === "ON"; this.size = DC6Store.get("TEXT") || "NORMAL";
         this.pw = { p: "1100", auto: true }; this.size = this.size || "NORMAL"; this.cmp = false; this.vrTried = ""; this.ds = { rate: 500 }; this.logs = []; this.lg = null; this.gr = null;
-        this.theme = DC6Store.get("THEME") || "DAY"; this.slow = DC6Store.get("GRADUAL") === "ON"; this.dark = false; this.logRead();
+        this.theme = DC6Store.get("THEME") || "DAY"; this.speedRead(); this.dark = false; this.logRead();
         this.smokePending = true; this.next = 0; this.scrollPos = {}; this.html = ""; this.queue = Promise.resolve();
         const root = this.el("xRoot");
         root.addEventListener("mousedown", (e) => this.down(e));
@@ -657,6 +657,8 @@ class DC6Efb extends BaseInstrument {
         else if (k === "pw") { this.powerAct(a); }
         else if (k === "ds") { this.descentAct(a); }
         else if (k === "slow") { this.slowAct(a); }
+        else if (k === "speed") { this.speedAct(a); }
+        else if (k === "cop") { this.copAct(Number(a)); return; }
         else if (k === "theme") { this.theme = a; this.save("THEME", a); this.themeCheck(); }
         else if (k === "logclear") { const o = this.logs; this.logs = []; DC6Store.set("LOG", "[]"); this.toast("Flight log cleared.", 10000, () => { this.logs = o; DC6Store.set("LOG", JSON.stringify(o)); }); }
         else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.mapFor = ""; }); }
@@ -709,7 +711,7 @@ class DC6Efb extends BaseInstrument {
         const f = this.kept.SMOKE ? "" : DC6Store.get("SMOKE"); if (f && !this.smokePending && f !== this.smokeSet) { this.smokeSet = f; this.send([["L:DC6EFB_SMOKE_OFF", f === "OFF" ? 1 : 0]]); }
         if (id && id !== this.sbId && !this.kb) { this.sbId = id; this.next = 0; }
         const t = this.kept.THEME ? "" : DC6Store.get("THEME"); if (t && t !== this.theme) { this.theme = t; this.themeCheck(); }
-        const gl = this.kept.GRADUAL ? "" : DC6Store.get("GRADUAL"); if (gl) { this.slow = gl === "ON"; }
+        if (!this.kept.LOADSPEED) { this.speedRead(); } if (!this.kept.COPS) { try { this.cops = JSON.parse(DC6Store.get("COPS") || "{}") || {}; } catch (e) { this.cops = {}; } }
         const x = (n) => this.kept[n] ? "" : DC6Store.get(n); if (x("ECO") && !this.eco && x("ECO") === "ON") { this.eco = true; this.rootClass(); } if (x("NET")) { this.net = x("NET") === "IVAO" ? "IVAO" : "VATSIM"; } if (x("TYPING")) { this.typeWish = x("TYPING") === "ON"; } if (x("AUTOPAGE")) { this.autoOpen = x("AUTOPAGE") === "ON"; } if (x("TEXT") && x("TEXT") !== this.size) { this.size = x("TEXT"); this.rootClass(); this.next = 0; }
         if (!this.logs.length) { this.logRead(); }
     }
@@ -805,7 +807,7 @@ class DC6Efb extends BaseInstrument {
         const f = this.fj && this.fj.tanks ? this.fj : { tanks: {} };
         targets.forEach((t) => { this.wish("T" + t[0], t[1]); f.tanks[t[0]] = t[1]; }); this.fuelStart(f);
     }
-    setTotal(lb, now) { this.wish("total", lb); const s = this.slow && !now; this.fuelStart(s ? { total: lb, slow: true, told: true } : { total: lb }); }
+    setTotal(lb, now) { this.wish("total", lb); const v = this.spd.fuel; this.fuelStart(v !== "I" && !now ? { total: lb, slow: true, told: true } : { total: lb }); }
     fuelStart(job) { const run = !!this.fj; job.miss = 0; this.fj = job; if (!run) { this.fuelStep(); } }
     fuelNext() {
         const f = this.fj, pick = (d, sizes) => sizes.filter((x) => x <= Math.abs(d) + 5)[0] || 10;
@@ -833,7 +835,7 @@ class DC6Efb extends BaseInstrument {
         const was = n[1](), t0 = Date.now(); this.send([n[0]]);
         const wait = () => {
             if (!this.fj) { return; }
-            if (Math.abs(n[1]() - was) > 0.5) { this.fj.miss = 0; if (f.slow && this.fj === f) { this.next = 0; setTimeout(() => { if (this.fj) { this.fuelStep(); } }, 900); } else { this.fuelStep(); } return; }
+            if (Math.abs(n[1]() - was) > 0.5) { this.fj.miss = 0; if (f.slow && this.fj === f) { this.next = 0; setTimeout(() => { if (this.fj && !this.slowHalt()) { this.fuelStep(); } }, this.spd.fuel === "R" ? 2900 : 900); } else { this.fuelStep(); } return; }
             if (Date.now() - t0 < 1000) { setTimeout(wait, 40); return; }
             if (++this.fj.miss < 4) { this.fuelStep(); return; }
             this.fj = null; this.wishes = {}; this.toast("PMDG didn't change the fuel" + (n[2] ? " in " + n[2] : "") + ". Try once more.", 12000);
@@ -872,7 +874,7 @@ class DC6Efb extends BaseInstrument {
         this.toast(cut.length ? "Loading your plan. More than the aircraft holds, so limited " + cut.join(" and ") + "." : p.own ? isFinite(p.pax) || isFinite(p.low) ? "Loading " + [isFinite(p.pax) ? "passengers" : "", isFinite(p.low) ? "cargo" : ""].filter((x) => x).join(", ") + " and fuel from your plan." : "Loading the planned fuel." : "Loading passengers, cargo and fuel from your SimBrief plan.", 12000, undo);
     }
     putLoad(h, x, now) {
-        if (this.slow && !now) { const g = this.gr = this.gr || { items: [], at: 0 }; g.items = g.items.filter((q) => q[0][3] !== h[3]).concat([[h, h[0] === "pax" ? Math.round(Math.max(0, Math.min(h[4], x))) : Math.max(0, Math.min(h[4], x))]]); return; }
+        if (this.spd[h[0] === "pax" ? "pax" : "cargo"] !== "I" && !now) { const g = this.gr = this.gr || { items: [], at: 0 }; g.items = g.items.filter((q) => q[0][3] !== h[3]).concat([[h, h[0] === "pax" ? Math.round(Math.max(0, Math.min(h[4], x))) : Math.max(0, Math.min(h[4], x))]]); return; }
         const v = "L:" + h[3], code = h[0] === "pax" ? 30 : 31; x = Math.max(0, Math.min(h[4], h[0] === "pax" ? Math.round(x) : x));
         this.wish(h[3], x); this.send([[v, x]]); if (this.wcReady()) { this.wcLoad(h, x); } else { this.send([code]); }
         let n = 0; const check = () => {
@@ -916,10 +918,13 @@ class DC6Efb extends BaseInstrument {
     }
 
     /* ----- keyboard, on screen so typing never reaches the aircraft ----- */
-    keyboard(title, val, max, num, done, long) { this.typeOff(); this.kb = { title: title, val: val || "", max: max, num: num, done: done, long: !!long && !num }; this.renderKb(); if (this.typeWish) { this.typeOn(); } }
+    /* sure(value), optional: what to show before the value is taken, as { v: big, s: explanation, n: what comes after }. Only Confirm takes it then */
+    keyboard(title, val, max, num, done, long, sure) { this.typeOff(); this.kb = { title: title, val: val || "", max: max, num: num, done: done, long: !!long && !num, sure: sure }; this.renderKb(); if (this.typeWish) { this.typeOn(); } }
     key(k) {
         const kb = this.kb;
         if (!kb) { return; }
+        if (kb.at) { if (k === "Change") { kb.at = null; this.renderKb(); return; } if (k !== "OK" && k !== "Cancel") { return; } }
+        else if (k === "OK" && kb.sure && (kb.at = kb.sure(kb.val.trim()))) { this.renderKb(); return; }
         if (k === "Cancel" || k === "OK") {
             this.typeOff(); this.kb = null; this.renderKb();
             if (k === "OK") { kb.done(kb.val.trim()); this.render(); }
@@ -937,6 +942,11 @@ class DC6Efb extends BaseInstrument {
         const num = this.kb.num, box = dc6El("x-kb"), v = dc6El("x-kbv x-t" + (this.kb.long ? " long" : ""), this.kb.val), mk = dc6El("x-kbm", "", "type");
         v.id = "xKbv"; mk.id = "xKbM"; box.appendChild(mk);
         dc6Add(box, dc6El("x-kbt", this.kb.title), v);
+        if (this.kb.at) {
+            const a = this.kb.at, b = dc6El("x-kr"), d = this.box("position:absolute;left:136px;right:136px;top:470px;font-size:46px;line-height:66px", "", a.s); v.textContent = a.v; if (!this.typing) { mk.style.display = "none"; } b.style.top = "760px";
+            [["Change", "Change", ""], ["Confirm", "OK", " go"]].forEach((x) => { const y = dc6El("x-key w" + x[2], x[0], "key:" + x[1]); y.style.width = "640px"; b.appendChild(y); });
+            dc6Add(h, dc6Add(box, d, b)); if (a.n) { box.appendChild(this.box("position:absolute;left:0;right:0;top:960px;text-align:center;font-size:36px;opacity:.75", "", "Next: " + a.n)); } this.typeMark(); return;
+        }
         (num ? ["123", "456", "789", this.kb.num === "sign" ? "-0." : "0"] : ["1234567890", "QWERTYUIOP", "ASDFGHJKL", this.kb.long ? "ZXCVBNM.,/-" : "ZXCVBNM_-."]).forEach((r, i) => {
             const row = dc6El("x-kr"); row.style.top = 440 + i * 190 + "px";
             r.split("").forEach((c) => row.appendChild(dc6El("x-key" + (num ? " num" : ""), c, "key:" + c)));
@@ -1079,6 +1089,7 @@ class DC6Efb extends BaseInstrument {
             if (g && this.on("TractorTowBar")) { add("Tow bar attached", "tab:ramp"); }
         }
         if (!g) {
+            const co = this.copNow(); if (co && co.past && !this.copTuned(co)) { add("Change to " + co.b.id + " " + co.b.f, "tab:route"); }
             const d = this.descent(); if (!d.err && d.drop > 1500 && d.go > 10 && d.till < 5) { add(d.till < -3 ? "Past the descent point" : "Start down now", "tab:descent"); }
             const fp = this.fuelPlan(); if ([0, 1, 2, 3].some((i) => this.tankMins(fp, i) < 10)) { add("Tank running low, under 10 min", "tab:fuelf"); } else if (!fp.ok && this.sim("PLANE ALT ABOVE GROUND", "feet") > 3000) { add("Fuel selectors need changing", "tab:fuelf"); }
         }
@@ -1133,10 +1144,11 @@ class DC6Efb extends BaseInstrument {
 
     /* ----- weather ----- */
     weatherAct(a) {
-        const p = a.split(","), icao = (t, f) => this.keyboard(t, "", 4, false, (v) => { if (!v) { return; } if (/^[A-Z][A-Z0-9]{2,3}$/.test(v)) { f(v); DC6Data.weather(v, true); } else { this.toast("Enter an airport's ICAO code, such as RPLL."); } });
+        const p = a.split(","), icao = (t, f, sure) => this.keyboard(t, "", 4, false, (v) => { if (!v) { return; } if (/^[A-Z][A-Z0-9]{2,3}$/.test(v)) { f(v); DC6Data.weather(v, true); } else { this.toast("Enter an airport's ICAO code, such as RPLL."); } }, false, sure);
+        const named = (next) => (v) => { if (!/^[A-Z][A-Z0-9]{2,3}$/.test(v)) { return null; } const x = DC6Data.airport(v); return { v: v, s: x ? x.name : "This airport is not in the tablet's list. Check the code.", n: next }; }, ask = !isFinite(this.fp.pax) && !isFinite(this.fp.cargo) && this.ground() && this.mode() !== "sb";
         const add = (v) => { this.extra = [v].concat(this.extra.filter((x) => x !== v)).slice(0, 6); this.wxShow = v; };
-        if (p[0] === "dep") { icao("Departure airport, ICAO code", (v) => { this.fl.dep = v; this.fp = { p: this.fp.p, pax: this.fp.pax, cargo: this.fp.cargo }; }); }
-        else if (p[0] === "arr") { icao("Arrival airport, ICAO code", (v) => { this.fl.dep = this.fl.dep || this.dep(); this.fl.arr = v; this.flown = false; this.fp = { p: this.fp.p, pax: this.fp.pax, cargo: this.fp.cargo }; setTimeout(() => this.askLoad(), 60); }); }
+        if (p[0] === "dep") { icao("Departure airport, ICAO code", (v) => { this.fl.dep = v; this.fp = { p: this.fp.p, pax: this.fp.pax, cargo: this.fp.cargo }; }, named("")); }
+        else if (p[0] === "arr") { icao("Arrival airport, ICAO code", (v) => { this.fl.dep = this.fl.dep || this.dep(); this.fl.arr = v; this.flown = false; this.fp = { p: this.fp.p, pax: this.fp.pax, cargo: this.fp.cargo }; setTimeout(() => this.askLoad(), 60); }, named(ask ? this.cargoPlane() ? "cargo" : "passengers" : "")); }
         else if (p[0] === "find") { icao("Search weather by ICAO code", add); }
         else if (p[0] === "show") { this.wxShow = p[1]; }
         else if (p[0] === "refresh") { [this.dep(), this.arr(), this.wxShow].forEach((i) => { if (i) { DC6Data.weather(i, true); } }); }
@@ -1275,7 +1287,7 @@ class DC6Efb extends BaseInstrument {
         if (this.qr) { this.pReal(p); return; }
         this.head(p);
         const col = (l) => { const c = this.box("position:absolute;top:114px;width:892px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(964);
-        const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 106) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
+        const row = (c, n, bs, h, wd) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 106) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : wd || 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
         a.appendChild(dc6El("x-sec", "Realism"));
         DC6_OPTS.forEach((o, i) => { const on = this.on(o[1]); a.appendChild(dc6Add(dc6El("x-sw", null, "opt:" + i), dc6El("n", o[0]), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off"))); });
         const off = this.on("DC6EFB_SMOKE_OFF"), g = this.L("GPSandRadioOptions"), sel = (x) => x ? "sel" : "";
@@ -1290,7 +1302,7 @@ class DC6Efb extends BaseInstrument {
         row(a, "Radios", [this.btn("GNS 430", "radio:gns", sel(g === 0)), this.btn("Bendix", "radio:bendix", sel(g === 2))]);
         const sw = (n, on, act, d) => b.appendChild(dc6Add(dc6El("x-sw", null, act), dc6Add(dc6El("n"), this.box("line-height:46px", "", n), this.box(DC6_ST.sub, "x-mut", d)), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off")));
         row(b, "Cockpit lights", ["Off", "White", "Red", "Flood"].map((n, i) => { const y = this.btn(n, "light:" + i, sel(this.L("CockpitLighting") === i)); return y; }));
-        sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Loading takes about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
+        sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); row(b, "Loading speed", [["Instant", "I"], ["Fast", "F"], ["Realistic", "R"]].map((x) => this.btn(x[0], "speed:all," + x[1], sel(this.speedAll() === x[1]))), 0, 178); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
         row(a, "Your real tablet", [this.btn("Show the code", "real:on")]);
         const bad = [this.linked() ? "" : "The cockpit file isn't ours. Another package may be replacing it.", this.saveOk ? "" : "The sim didn't save your settings, so you may need to enter them again next flight."].filter((x) => x).join(" ");
         if (bad) { b.appendChild(this.box("font-size:32px;line-height:42px;margin-top:26px;color:#b32f35", "", bad)); }
@@ -1573,7 +1585,7 @@ class DC6Efb extends BaseInstrument {
         const W = 1928, H = 1208, M = 300, me = this.me();
         if (m.follow && me && (fresh || !m.at || Math.abs((me.lon - m.cx) * m.k) > 160 || Math.abs((this.merc(me.lat) - m.cy) * m.k) > 160)) { m.cx = me.lon; m.cy = this.merc(me.lat); m.at = 1; }
         m.cx = ((m.cx + 540) % 360 + 360) % 360 - 180;
-        const near = (lon, c) => lon + 360 * Math.round((c - lon) / 360), r = this.routePts(), key = [m.k, JSON.stringify(this.shows), this.dark, r.src, r.pts.map((q) => q.n + q.lat.toFixed(2)).join()].join("|");
+        const near = (lon, c) => lon + 360 * Math.round((c - lon) / 360), r = this.routePts(), key = [m.k, JSON.stringify(this.shows), this.dark, r.src, r.pts.map((q) => q.n + q.lat.toFixed(2)).join(), this.copList().map((c) => c.at.toFixed(0)).join()].join("|");
         let b = this.drawn, sx = b ? (near(b.cx, m.cx) - m.cx) * m.k : 0, sy = b ? (m.cy - b.cy) * m.k : 0;
         if (fresh || !b || b.key !== key || !hold.firstChild || Math.abs(sx) > M || Math.abs(sy) > M) {
             const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k };
@@ -1630,6 +1642,7 @@ class DC6Efb extends BaseInstrument {
         const open = !r.src, xy = r.pts.map((q) => [X(q.lon), Y(this.merc(q.lat)), q]), used = [], seen = {}, on = (x, y) => x > -20 && x < W + 20 && y > -20 && y < H + 20;
         const put = (t, x, y) => { const b = [x + 14, y - 32, x + 22 + g.measureText(t).width, y + 6]; if (used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) { return false; } used.push(b); g.fillText(t, x + 18, y - 6); return true; };
         if (xy.length > 1 && !open) { g.strokeStyle = this.ink("#b32f35"); g.lineWidth = 9; g.beginPath(); xy.forEach((q, i) => { if (i) { const d = q[0] - xy[i - 1][0]; if (Math.abs(d) > 180 * k) { g.moveTo(q[0], q[1]); } else { g.lineTo(q[0], q[1]); } } else { g.moveTo(q[0], q[1]); } }); g.stroke(); }
+        const cops = this.shows.cop && !open ? this.copList() : [];
         /* magnetic track and distance along each leg */
         if (this.shows.trk && !open) {
             g.font = "700 28px Paper"; g.textAlign = "center";
@@ -1638,12 +1651,20 @@ class DC6Efb extends BaseInstrument {
                 /* Label the part of the leg that is on the screen. */
                 let lo = 0, hi = 1; [[-dx, a[0] - 300], [dx, W - 300 - a[0]], [-dy, a[1] - 300], [dy, H - 300 - a[1]]].forEach((e) => { if (Math.abs(e[0]) < 1e-9) { if (e[1] < 0) { hi = -1; } } else { const t = e[1] / e[0]; if (e[0] < 0) { lo = Math.max(lo, t); } else { hi = Math.min(hi, t); } } });
                 if (hi <= lo) { continue; }
-                const l = this.leg(a[2], b[2]), f = (lo + hi) / 2, x = a[0] + dx * f, y = a[1] + dy * f, t = this.deg(l.out) + "\u00b0  " + Math.round(l.nm) + " nm", w = g.measureText(t).width + 20; let an = Math.atan2(dy, dx); if (an > Math.PI / 2 || an <= -Math.PI / 2) { an += Math.PI; }
+                const l = this.leg(a[2], b[2]), f = lo + (hi - lo) * (cops.some((c) => c.seg === i) ? 0.25 : 0.5), x = a[0] + dx * f, y = a[1] + dy * f, t = this.deg(l.out) + "\u00b0  " + Math.round(l.nm) + " nm", w = g.measureText(t).width + 20; let an = Math.atan2(dy, dx); if (an > Math.PI / 2 || an <= -Math.PI / 2) { an += Math.PI; }
                 g.save(); g.translate(x, y); g.rotate(an); g.fillStyle = this.dark ? "#d9cdb2" : "#212326"; g.fillRect(-w / 2, -21, w, 42); g.fillStyle = this.dark ? "#1d1b17" : "#ffffff"; g.fillText(t, 0, 10); g.restore();
                 used.push([x - 60, y - 40, x + 60, y + 40]);
             }
             g.textAlign = "left";
         }
+        /* changeover points: a bar across the leg, with the miles from each VOR */
+        cops.forEach((c) => {
+            const a = xy[c.seg - 1], b = xy[c.seg], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy), x = a[0] + dx * c.f, y = a[1] + dy * c.f; if (Math.abs(dx) > 180 * k || len < 60 || !on(x, y)) { return; }
+            const blue = this.dark ? "#8f9bff" : "#3b45b4"; let an = Math.atan2(dy, dx), l = c.at, m = c.nm - c.at; if (an > Math.PI / 2 || an <= -Math.PI / 2) { an += Math.PI; const s = l; l = m; m = s; }
+            g.save(); g.translate(x, y); g.rotate(an); g.fillStyle = blue; g.fillRect(-6, -30, 12, 60);
+            if (len > 300) { g.font = "700 28px Paper"; g.textAlign = "center"; const t = (l === c.at ? Math.round(l) + " | " + (Math.round(c.nm) - Math.round(l)) : (Math.round(c.nm) - Math.round(m)) + " | " + Math.round(m)), w = g.measureText(t).width + 24; g.fillRect(-w / 2, 34, w, 40); g.fillStyle = this.dark ? "#1d1b17" : "#ffffff"; g.fillText(t, 0, 64); g.textAlign = "left"; }
+            g.restore(); used.push([x - 70, y - 70, x + 70, y + 70]);
+        });
         g.font = "700 32px Paper"; g.fillStyle = this.ink("#212326");
         xy.filter((q) => q[2].end).concat(xy.filter((q) => !q[2].end)).forEach((q) => { seen[q[2].n] = 1; if (!on(q[0], q[1])) { return; } g.beginPath(); if (q[2].end) { g.arc(q[0], q[1], 13, 0, 7); } else { g.moveTo(q[0], q[1] - 11); g.lineTo(q[0] + 10, q[1] + 7); g.lineTo(q[0] - 10, q[1] + 7); } g.fill(); put(q[2].n + (q[2].aid && k > 25 ? " " + q[2].aid.f : ""), q[0], q[1]); });
         /* airports and radio aids thin out as the view widens */
@@ -2016,20 +2037,41 @@ class DC6Efb extends BaseInstrument {
         else { l.forEach((x) => a.appendChild(tr([x[0], rt(x), this.hm(x[3]), this.hm(x[4]), x[7] + " nm", this.wt(x[5]), ld(x[6])]))); }
     }
 
-    /* ----- gradual loading: one passenger every four seconds, about five minutes for a full aircraft ----- */
+    /* ----- loading speed, for fuel, passengers and cargo: I instant, F fast, R realistic -----
+       Fast is about five minutes for a full aircraft, one passenger every four seconds. Realistic is an estimate of a real turnaround:
+       100 lb of fuel every three to four seconds, one passenger every twelve, and 20 to 30 minutes for full holds */
+    speedRead() { const s = (DC6Store.get("LOADSPEED") || (DC6Store.get("GRADUAL") === "ON" ? "F,F,F" : "I,I,I")).split(","), ok = (x) => /^[IFR]$/.test(x) ? x : "I"; this.spd = { fuel: ok(s[0]), pax: ok(s[1]), cargo: ok(s[2]) }; }
+    speedAll() { const s = this.spd; return this.cargoPlane() ? s.fuel === s.cargo ? s.fuel : "" : s.fuel === s.pax && s.pax === s.cargo ? s.fuel : ""; }
+    speedAct(a) {
+        const p = a.split(","), next = { I: "F", F: "R", R: "I" }, all = p[0] === "all", v = p[1] || next[all ? this.speedAll() || "R" : this.spd[p[0]]], k = all ? ["fuel", "pax", "cargo"] : [p[0]]; k.forEach((x) => { this.spd[x] = v; }); this.save("LOADSPEED", [this.spd.fuel, this.spd.pax, this.spd.cargo].join(","));
+        if (!p[1]) { this.menu = "speed"; } if (v !== "I" || !this.slowBusy()) { return; }
+        /* what was going slowly and is now instant goes aboard at once */
+        const g = this.gr; if (g) { const now = g.items.filter((q) => k.indexOf(q[0][0] === "pax" ? "pax" : "cargo") >= 0); g.items = g.items.filter((q) => now.indexOf(q) < 0); if (!g.items.length) { this.gr = null; } now.forEach((q) => this.putLoad(q[0], q[1], true)); }
+        if (k.indexOf("fuel") >= 0 && this.fj && this.fj.slow) { const t = this.fj.total; this.fj = null; this.wishes = {}; setTimeout(() => this.setTotal(t, true), 1200); }
+    }
+    /* how much goes in every four seconds */
+    slowStep(h) { const r = this.spd[h[0] === "pax" ? "pax" : "cargo"] === "R"; return h[0] === "pax" ? r ? 1 / 3 : 1 : h[4] / (!r ? 75 : h[4] > 10000 ? 450 : 300); }
+    slowLeft() {
+        let s = 0; if (this.gr) { this.gr.items.forEach((q) => { const at = q[2] === undefined ? this.aboard(q[0]) / (q[0][0] === "pax" ? 185 : 1) : q[2]; s = Math.max(s, Math.abs(q[1] - at) / this.slowStep(q[0]) * 4); }); }
+        if (this.fj && this.fj.slow) { s = Math.max(s, Math.abs(this.fj.total - this.totalLb()) / 100 * (this.spd.fuel === "R" ? 3.1 : 1.1)); } return s;
+    }
+    /* loading stops when an engine turns or the aircraft moves */
+    slowHalt() {
+        if (!this.slowBusy()) { return false; } const eng = [1, 2, 3, 4].some((i) => this.sim("GENERAL ENG RPM:" + i, "rpm") > 300), go = this.sim("GROUND VELOCITY", "knots") > 1; if (!eng && !go && this.ground()) { return false; }
+        this.gr = null; if (this.fj && this.fj.slow) { this.fj = null; this.wishes = {}; } this.next = 0; this.toast("Loading has stopped, because " + (eng ? "an engine is running" : "the aircraft is moving") + ". Load again when you are parked.", 15000); return true;
+    }
     gradTick() {
         const g = this.gr; if (!g || Date.now() - g.at < 4000) { return; } g.at = Date.now();
-        if (!this.ground()) { this.gr = null; return; }
-        g.items = g.items.filter((q) => { const h = q[0], pax = h[0] === "pax", have = pax ? Math.round(this.aboard(h) / 185) : this.aboard(h), at = q[2] === undefined ? Math.min(have, h[4]) : q[2], d = q[1] - at, st = pax ? 1 : h[4] / 75; if (Math.abs(d) < 0.5 && q[2] !== undefined) { return false; } q[2] = Math.abs(d) <= st ? q[1] : at + st * (d < 0 ? -1 : 1); this.putLoad(h, q[2], true); return true; });
+        if (this.slowHalt()) { return; }
+        g.items = g.items.filter((q) => { const h = q[0], pax = h[0] === "pax", have = pax ? Math.round(this.aboard(h) / 185) : this.aboard(h), at = q[2] === undefined ? Math.min(have, h[4]) : q[2], d = q[1] - at, st = this.slowStep(h); if (Math.abs(d) < (pax ? 0.01 : 0.5) && q[2] !== undefined) { return false; } q[2] = Math.abs(d) <= st ? q[1] : at + st * (d < 0 ? -1 : 1); if (!pax || Math.floor(q[2] + 1e-6) !== q[3]) { q[3] = Math.floor(q[2] + 1e-6); this.putLoad(h, pax ? q[3] : q[2], true); } return true; });
         if (!g.items.length) { this.gr = null; this.next = 0; }
     }
     slowBusy() { return !!this.gr || !!(this.fj && this.fj.slow); }
     slowAct(a) {
-        if (a === "toggle") { this.slow = !this.slow; this.save("GRADUAL", this.slow ? "ON" : "OFF"); if (this.slow || !this.slowBusy()) { return; } a = "finish"; this.toast("Loading the rest now.", 4000); }
         const g = this.gr, t = this.fj && this.fj.slow ? this.fj.total : undefined; this.gr = null; if (t !== undefined) { this.fj = null; this.wishes = {}; }
         if (a === "finish") { if (g) { g.items.forEach((q) => this.putLoad(q[0], q[1], true)); } if (t !== undefined) { setTimeout(() => this.setTotal(t, true), 1200); } }
     }
-    slowText() { const o = []; if (this.gr) { this.gr.items.forEach((q) => { const pax = q[0][0] === "pax", v = q[2] === undefined ? 0 : q[2]; o.push(q[0][2] + " " + (pax ? v + " of " + q[1] : this.wt(v) + " of " + this.wt(q[1]))); }); } if (this.fj && this.fj.slow) { o.push("Fuel " + this.wt(this.totalLb()) + " of " + this.wt(this.fj.total)); } return o.join(".  "); }
+    slowText() { const o = []; if (this.gr) { this.gr.items.forEach((q) => { const pax = q[0][0] === "pax", v = q[2] === undefined ? 0 : q[2]; o.push(q[0][2] + " " + (pax ? Math.floor(v + 1e-6) + " of " + q[1] : this.wt(v) + " of " + this.wt(q[1]))); }); } if (this.fj && this.fj.slow) { o.push("Fuel " + this.wt(this.totalLb()) + " of " + this.wt(this.fj.total)); } const m = Math.ceil(this.slowLeft() / 60); return o.join(".  ") + (o.length ? ".  " + (m <= 1 ? "Under a minute" : m + " min") + " left" : ""); }
 
     /* ----- day and night ----- */
     isNight() { if (this.theme !== "AUTO") { return this.theme === "NIGHT"; } const t = this.sim("E:TIME OF DAY", "enum"); return t === 3; }
@@ -2154,7 +2196,7 @@ class DC6Efb extends BaseInstrument {
     flightLine() { const m = this.mode(); if (m === "none") { return ""; } const n = this.routeNm(), c = this.cruise(), f = m === "own" && this.ground() ? this.fuelNeed(this.planIn()) : null; return [this.routeName() || "No VORs on the way", isFinite(n) ? dc6Thousands(n) + " nm" : "", c > 0 ? dc6Thousands(c) + " ft" : "", f ? this.hm(f.hr * 3600) : ""].filter((x) => x).join(", "); }
     showMenu(p, css) {
         if (this.menu !== "show") { return; } const s = this.shows;
-        this.menuBox(p, css, [["Tracks and distances", "On each leg", "show:trk", s.trk], ["Airports", "More appear as you zoom in", "show:apt", s.apt], ["VORs", "Tap one to tune it", "show:vor", s.vor], ["NDBs", "Tap one to tune it", "show:ndb", s.ndb]]);
+        this.menuBox(p, css, [["Tracks and distances", "On each leg", "show:trk", s.trk], ["Changeover points", "Where to change to the next VOR", "show:cop", s.cop], ["Airports", "More appear as you zoom in", "show:apt", s.apt], ["VORs", "Tap one to tune it", "show:vor", s.vor], ["NDBs", "Tap one to tune it", "show:ndb", s.ndb]]);
     }
     /* What kind of point it is, in the same colours as the map. */
     aidTag(q, on) {
@@ -2188,6 +2230,7 @@ class DC6Efb extends BaseInstrument {
             dc6Add(line, name, cell(1, q.aid ? q.aid.f : "", "x-t", ";font-size:42px"), cell(2, l ? this.deg(l.inn) : "", "x-t", ";font-size:42px"), cell(3, l ? Math.round(d) + (on ? " to go" : " nm") : "", "x-t", ";font-size:" + (on ? 34 : 38) + "px"), cell(4, l ? this.hm(d / kt * 3600) : "", "x-t", ";font-size:34px"));
             const bs = this.box("width:360px;display:flex;justify-content:flex-end"), sm = (t, ac, wd) => { const b = this.btn(t, ac); b.style.cssText = "width:" + wd + "px;padding:0;height:78px;line-height:70px;font-size:33px;margin-left:10px" + (on ? ";border-color:#f3f3f0;background:#212326;color:#f3f3f0" : ""); bs.appendChild(b); };
             if (this.edit && now === "vor") { if (q.aid) { sm("Remove", "nav:drop," + this.aidKey(q.aid), 180); } } else if (sel) { if (q.aid && !q.aid.v) { sm("Tune ADF", "nav:adf," + i, 220); } else if (a) { sm("NAV 1", "nav:tune,1," + i, 160); sm("NAV 2", "nav:tune,2," + i, 160); } else { bs.appendChild(this.box("font-size:32px", "", "Nothing to tune")); } }
+            if (!this.edit) { this.copList().filter((c) => c.seg === i).forEach((c) => area.appendChild(this.copLine(c))); }
             area.appendChild(dc6Add(line, bs));
         });
         p.appendChild(area);
@@ -2245,8 +2288,8 @@ class DC6Efb extends BaseInstrument {
     }
     /* A new flight without SimBrief: who and what is coming along, one question after the other. Both can be skipped. */
     askLoad() { if (this.kb || this.mode() !== "own" || !this.ground() || isFinite(this.fp.pax) || isFinite(this.fp.cargo)) { return; } if (this.cargoPlane()) { this.askCargo(); } else { this.askPax(() => this.askCargo()); } }
-    askPax(then) { const o = this.fp; this.keyboard("Passengers on this flight (0 to 68)", "", 2, true, (v) => { const x = Number(v); if (v === "") { delete o.pax; } else if (x <= 68) { o.pax = x; } else { this.toast("The DC-6B has 68 seats."); return; } if (then) { setTimeout(then, 60); } }); }
-    askCargo() { const o = this.fp, m = this.cargoPlane() ? 5230 + 23608 : 9310; this.keyboard((this.cargoPlane() ? "Cargo" : "Baggage and cargo") + " on this flight (0 to " + this.wt(m) + ")", "", 6, true, (v) => { const x = this.toLb(Number(v)); if (v === "") { delete o.cargo; } else if (x <= m + 2) { o.cargo = Math.min(m, x); } else { this.toast("That's more than fits. The most is " + this.wt(m) + "."); } }); }
+    askPax(then) { const o = this.fp; this.keyboard("Passengers on this flight (0 to 68)", "", 2, true, (v) => { const x = Number(v); if (v === "") { delete o.pax; } else if (x <= 68) { o.pax = x; } else { this.toast("The DC-6B has 68 seats."); return; } if (then) { setTimeout(then, 60); } }, false, (v) => v === "" ? { v: "No number", s: "You can enter the passengers later, on the Plan page.", n: then ? "baggage and cargo" : "" } : Number(v) <= 68 ? { v: String(Number(v)), s: (Number(v) === 1 ? "One passenger, " : Number(v) + " passengers, ") + this.wt(Number(v) * 185), n: then ? "baggage and cargo" : "" } : null); }
+    askCargo() { const o = this.fp, m = this.cargoPlane() ? 5230 + 23608 : 9310; this.keyboard((this.cargoPlane() ? "Cargo" : "Baggage and cargo") + " on this flight (0 to " + this.wt(m) + ")", "", 6, true, (v) => { const x = this.toLb(Number(v)); if (v === "") { delete o.cargo; } else if (x <= m + 2) { o.cargo = Math.min(m, x); } else { this.toast("That's more than fits. The most is " + this.wt(m) + "."); } }, false, (v) => v === "" ? { v: "No weight", s: "You can enter the cargo later, on the Plan page.", n: "" } : this.toLb(Number(v)) <= m + 2 ? { v: this.wt(Math.min(m, this.toLb(Number(v)))), s: (this.cargoPlane() ? "Cargo" : "Baggage and cargo") + " on this flight", n: "" } : null); }
     /* Balance once the plan is loaded, with the fuel aboard now. */
     planCg() { const q = this.planLoad(); if (!q || !this.wc) { return NaN; } const h = this.holds(), w = this.wc.want.slice(), cab = isFinite(q.pax) ? q.pax : q.deck; if (isFinite(cab)) { this.wcCabin(h[1], cab).forEach((v, i) => { w[2 + i] = v; }); } if (isFinite(q.low)) { w[10] = w[11] = q.low / 2; } return this.cg(this.wcTrim(w)); }
     planAct(a) {
@@ -2721,7 +2764,8 @@ Object.assign(DC6Efb.prototype, {
         const w = this.weights(), busy = this.slowBusy(), b = [], g = this.ground(), pl = this.loadTime() ? this.planLoad() : null, diff = pl && g ? this.planDiff(pl) : [], off = (k) => diff.indexOf(k) >= 0;
         if (busy) { b.push(this.btn("Finish", "slow:finish"), this.btn("Stop", "slow:stop", "rd")); }
         else if (pl) { b.push(this.matched() ? this.box("font-size:36px;font-weight:700;color:#2c5f43;padding:0 14px", "", this.mode() === "own" ? "Matches your plan" : "Matches SimBrief") : this.btn(this.mode() === "own" ? isFinite(pl.pax) || isFinite(pl.low) ? "Load your plan" : "Load planned fuel" : "Load from SimBrief", "loadplan", "dk")); }
-        this.head(p, b.concat(this.unitBtns()));
+        const W = { I: "Instant", F: "Fast", R: "Realistic" }; this.head(p, [this.ddBtn("Speed: " + (W[this.speedAll()] || "Mixed"), "speed")].concat(b, this.unitBtns()));
+        if (this.menu === "speed") { this.menuBox(p, "right:0;top:104px", [["Everything", "all"], ["Fuel", "fuel"]].concat(this.cargoPlane() ? [] : [["Passengers", "pax"]], [["Cargo", "cargo"]]).map((x) => [x[0] + ": " + (W[x[1] === "all" ? this.speedAll() : this.spd[x[1]]] || "Mixed"), "Tap for the next speed", "speed:" + x[1], (x[1] === "all" ? this.speedAll() : this.spd[x[1]]) !== "I"])); }
         const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:0;top:114px;width:892px;bottom:0"), R = this.box("position:absolute;left:964px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
         const head = (t, r) => dc6Add(this.box("display:flex;height:56px;line-height:52px;border-bottom:4px solid #212326"), this.box("flex:1 1 auto;font-size:40px;font-weight:800", "", t), this.box("font-size:32px;color:#55585c", "", r || "")); L.appendChild(head("On board", "Tap a figure to write it"));
         const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : w.gross; let y = 56;
@@ -2737,7 +2781,7 @@ Object.assign(DC6Efb.prototype, {
         row({ n: this.corrected() ? "Aircraft and crew" : "Aircraft", v: num(w.empty + this.crew()) });
         this.holds().slice().reverse().forEach((h) => {
             const pax = h[0] === "pax", v = this.L(h[3]) || 0, bad = off(pax ? "pax" : h[3]), want = pl ? (pax ? pl.pax : h[3] === "MainCargoLBS" ? pl.deck : pl.low) : NaN, act = pax ? "pax:" : "cargo:" + h[1] + ",", out = this.unloaded(h), tip = !pax && h[1] === "0" && g ? Math.max(0, Math.floor(this.bagsFor(30) / 100) * 100) : NaN;
-            row({ n: h[2], sub: pax ? "68 seats, " + num(w.people) + " " + this.units : tip < h[4] ? "Tail tips over at " + this.wt(tip) : "Up to " + this.wt(h[4]) + (h[1] === "0" && this.corrected() && w.cargo > 1 ? ", " + num(this.stations(11, 11)) + " front, " + num(this.stations(12, 12)) + " rear" : ""), v: pax ? String(Math.round(v)) : num(v), act: act, bad: bad || out, note: out ? "tap to load" : isFinite(want) ? "plan " + (pax ? want : num(want)) : "", fix: out ? act + "load" : null });
+            row({ n: h[2], sub: pax ? "68 seats, " + num(w.people) + " " + this.units : tip < h[4] ? "Tail tips over at " + this.wt(tip) : "Up to " + this.wt(h[4]) + (h[1] === "0" && !bad && this.corrected() && w.cargo > 1 ? ", " + num(this.stations(11, 11)) + " front, " + num(this.stations(12, 12)) + " rear" : ""), v: pax ? String(Math.round(v)) : num(v), act: act, bad: bad || out, note: out ? "tap to load" : isFinite(want) ? "plan " + (pax ? want : num(want)) : "", fix: out ? act + "load" : null });
         });
         const all = DC6_TANKS.reduce((x, t, i) => x + this.tankCap(i), 0);
         row({ n: "Zero fuel weight", v: num(zf), max: "of " + num(DC6_MZFW), sum: 1, bad: zf > DC6_MZFW + 1, note: "too heavy" });
@@ -2960,7 +3004,7 @@ Object.assign(DC6Efb.prototype, {
             const pf = isFinite(n.trip) && all > 0 ? f0 - n.trip * cum[i] / all : NaN, less = P && isFinite(pf) && P[1] < pf - Math.max(200, n.trip * 0.05), T = ";font-size:38px;position:relative";
             const nm = this.box("position:relative;" + DC6_ST.grow); dc6Add(nm, this.box("font-size:44px;line-height:50px;font-weight:700", "", q.n), this.box("font-size:30px;line-height:36px;color:#55585c", "", q.aid ? (q.aid.nm ? q.aid.nm + " " : "") + q.aid.f : q.end ? (DC6Data.airport(q.n) || {}).name || "" : "Waypoint"));
             dc6Add(line, nm, cell(1, l ? this.deg(l.inn) : "", T, "x-t"), cell(2, l ? Math.round(l.nm) + " nm" : "", T, "x-t"), cell(3, l ? this.hm(l.nm / kt * 3600).replace(" min", "") + (l.nm / kt < 1 ? " min" : "") : "", T, "x-t"), cell(4, ahead && !P && isFinite(togo) ? hm(z + togo / kt * 3600) : "", T, "x-t"), cell(5, num(pf), T, "x-t"));
-            [P ? hm(P[0]) : "", P ? num(P[1]) : ""].forEach((t, k) => { const c = cell(6 + k, null, "position:relative;height:98px"); if (t) { c.appendChild(this.hand("font-size:64px;line-height:92px;transform:rotate(" + (j * 0.8).toFixed(1) + "deg)" + (k && less ? ";color:#b32f35" : ""), t)); } else { c.appendChild(this.box("position:absolute;left:26px;right:26px;bottom:20px;border-bottom:2px dashed #66696c")); } line.appendChild(c); }); area.appendChild(line);
+            [P ? hm(P[0]) : "", P ? num(P[1]) : ""].forEach((t, k) => { const c = cell(6 + k, null, "position:relative;height:98px"); if (t) { c.appendChild(this.hand("font-size:64px;line-height:92px;transform:rotate(" + (j * 0.8).toFixed(1) + "deg)" + (k && less ? ";color:#b32f35" : ""), t)); } else { c.appendChild(this.box("position:absolute;left:26px;right:26px;bottom:20px;border-bottom:2px dashed #66696c")); } line.appendChild(c); }); this.copList().filter((c) => c.seg === i).forEach((c) => area.appendChild(this.copLine(c))); area.appendChild(line);
         });
         const ft = this.box("position:absolute;left:0;right:0;bottom:0;height:92px;display:flex;align-items:center"), u = this.btn("Up", "scroll:up"), dn = this.btn("Down", "scroll:down"); u.style.width = dn.style.width = "170px"; dn.style.marginLeft = "12px";
         dc6Add(ft, this.box("flex:1 1 auto;font-size:35px;font-weight:600", "", dc6Thousands(all) + " nm at " + Math.round(kt) + " kt. " + (g && !Object.keys(n.pass).length ? "Fills in by itself after takeoff." : "Tap a line to write or rub out a time.")), u, dn); p.appendChild(ft);
@@ -3048,7 +3092,46 @@ const dc6NetWeather = DC6Data.weather, dc6RealWeather = function (icao, force) {
 const DC6Net = { raw: {}, ask(icao) { const o = this.raw[icao]; if (o && Date.now() - o.at < 900000) { return o; } const e = this.raw[icao] = { at: Date.now(), raw: "" }; try { const x = new XMLHttpRequest(); x.open("GET", "https://metar.vatsim.net/" + icao, true); x.timeout = 15000; x.onload = () => { const t = String(x.responseText || "").trim().split("\n")[0]; if (t.indexOf(icao) === 0) { e.raw = t; } }; x.send(); } catch (err) { /* none */ } return e; } };
 DC6Data.weather = function (icao, force) { const r = icao && (this.own && this.own(icao) || this.here && this.here(icao)); return r ? { raw: r, at: Date.now(), busy: false, msg: "" } : dc6RealWeather.call(this, icao, force); };
 Object.assign(DC6Efb.prototype, {
+    /* ----- changeover points: where to go from the VOR behind to the one ahead -----
+       Halfway between two VORs, the usual rule, or nearer to one of them when the other cannot be heard that far. Points published on airway
+       charts are not in the sim's data, so the pilot can write in the distance from the chart. */
+    copReach(a, alt) { return Math.min(this.reach(a), 1.23 * Math.sqrt(Math.max(1000, alt))); },
+    copAlt() { if (Date.now() - (this.copT || 0) > 3000) { this.copT = Date.now(); this.copA = this.planIn().alt || 10000; } return this.copA; },
+    copList() {
+        const R = this.routePts(), r = R.pts, alt = this.copAlt(), key = r.map((q) => q.n + q.lat.toFixed(2)).join() + "|" + Math.round(alt / 500) + "|" + JSON.stringify(this.cops); if (this.copC && this.copC.key === key) { return this.copC.l; }
+        const l = []; let from = -1; if (R.src) { r.forEach((q, i) => {
+            if (!q.aid || !q.aid.v) { return; } if (from >= 0) {
+                const a = r[from].aid, b = q.aid, cum = [0]; for (let j = from + 1; j <= i; j++) { cum.push(cum[cum.length - 1] + this.gc(r[j - 1], r[j])); } const nm = cum[cum.length - 1];
+                if (nm >= 10) {
+                    const ra = this.copReach(a, alt), rb = this.copReach(b, alt), id = this.aidKey(a) + ">" + this.aidKey(b), back = this.aidKey(b) + ">" + this.aidKey(a), own = this.cops[id] !== undefined ? this.cops[id] : this.cops[back] !== undefined ? nm - this.cops[back] : NaN;
+                    const at = own > 0 && own < nm ? own : ra + rb >= nm ? Math.max(nm - rb, Math.min(ra, nm / 2)) : nm / 2; let s = 1; while (s < cum.length - 1 && cum[s] < at) { s++; } const f = (at - cum[s - 1]) / Math.max(0.01, cum[s] - cum[s - 1]), p = r[from + s - 1], n = r[from + s];
+                    l.push({ a: a, b: b, id: id, nm: nm, at: at, own: own > 0 && own < nm, gap: Math.max(0, nm - ra - rb), seg: from + s, to: i, from: from, f: f, crs: this.leg(p, n).inn });
+                }
+            } from = i;
+        }); }
+        this.copC = { key: key, l: l }; return l;
+    },
+    copLine(c) {
+        const d = this.box("display:flex;align-items:center;height:74px;padding:0 14px 0 40px;border-bottom:2px solid #a9abaa;font-size:33px;color:#3b45b4;font-weight:600;white-space:nowrap;overflow:hidden", "", null, "cop:" + c.to);
+        dc6Add(d, this.box("width:12px;height:44px;background:#3b45b4;margin-right:22px;flex:none"), this.box("flex:1 1 auto;overflow:hidden", "", "Change to " + c.b.id + " " + c.b.f + ", " + Math.round(c.at) + " nm from " + c.a.id + ", " + (Math.round(c.nm) - Math.round(c.at)) + " nm to go"), this.box("font-size:29px;font-weight:500" + (c.gap > 3 ? ";color:#b32f35" : ""), "", c.gap > 3 ? "About " + Math.round(c.gap) + " nm without a signal" : c.own ? "Yours" : "Calculated")); return d;
+    },
+    copAct(to) {
+        const c = this.copList().filter((x) => x.to === to)[0]; if (!c) { return; }
+        this.keyboard("Miles from " + c.a.id + " to the changeover point (1 to " + Math.floor(c.nm - 1) + "). Empty is automatic", "", 3, "nm", (v) => { const back = this.aidKey(c.b) + ">" + this.aidKey(c.a); if (v === "") { delete this.cops[c.id]; delete this.cops[back]; } else if (Number(v) >= 1 && Number(v) <= c.nm - 1) { delete this.cops[back]; const k = Object.keys(this.cops); if (k.length > 40) { delete this.cops[k[0]]; } this.cops[c.id] = Number(v); } else { this.toast("Use a number from 1 to " + Math.floor(c.nm - 1) + "."); return; } this.save("COPS", JSON.stringify(this.cops)); this.drawn = null; });
+    },
+    /* the one that belongs to the part of the route being flown */
+    copNow() {
+        const r = this.routePts().pts, me = this.me(); if (this.ground() || !me || r.length < 2) { return null; } const i = this.legNow(r), c = this.copList().filter((x) => i > x.from && i <= x.to)[0]; if (!c) { return null; }
+        const seg = Math.max(0.1, this.gc(r[i - 1], r[i])), done = Math.min(seg, this.gc(r[i - 1], me)); c.past = i > c.seg || i === c.seg && done >= seg * c.f - 0.5; return c;
+    },
+    copTuned(c) { return Math.abs(this.sim("NAV ACTIVE FREQUENCY:1", "MHz") - Number(c.b.f)) < 0.01; },
+    copTick() {
+        if (this.ground()) { this.copSaid = ""; return; }
+        const c = this.copNow(); if (!c || !c.past || this.copSaid === c.id) { return; } this.copSaid = c.id; const r = this.routePts().pts, near = this.gc(this.me(), r[c.to]) > (c.nm - c.at) - 15;
+        if (near) { this.toast("Changeover point. " + (this.copTuned(c) ? c.b.id + " " + c.b.f + " is already on NAV 1" : "Change to " + c.b.id + " " + c.b.f) + ", course " + this.deg(c.crs) + ".", 25000); this.next = 0; }
+    },
     moreTick() {
+        this.copTick();
         const g = this.ground(), q = this.sim("SEA LEVEL PRESSURE", "millibars"), t = this.sim("AMBIENT TEMPERATURE", "celsius"); if (!g || !(q > 850) || !isFinite(t) || this.sim("GROUND VELOCITY", "knots") > 40) { return; } if (Date.now() - (this.ownAt || 0) < 30000) { return; } this.ownAt = Date.now();
         const at = this.here(), a = DC6Data.airport(at), e = at && DC6Net.ask(at); this.meas = { q: q, t: t, d: this.sim("AMBIENT WIND DIRECTION", "degrees"), s: this.sim("AMBIENT WIND VELOCITY", "knots"), el: a ? a.elev : 0, at: at }; DC6Data.here = (i) => this.ground() && i === this.meas.at && this.sim("GROUND VELOCITY", "knots") < 40 ? this.hereReport(i) : null;
         if (!e || !e.raw) { return; } const m = dc6Metar(e.raw); if (!isFinite(m.hpa) || !isFinite(m.oat)) { return; } const own = Math.abs(m.hpa - q) > 4 || Math.abs(m.oat - t) > 7; if (own === !!DC6Data.own) { return; }

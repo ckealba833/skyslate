@@ -26,7 +26,46 @@ const dc6NetWeather = DC6Data.weather, dc6RealWeather = function (icao, force) {
 const DC6Net = { raw: {}, ask(icao) { const o = this.raw[icao]; if (o && Date.now() - o.at < 900000) { return o; } const e = this.raw[icao] = { at: Date.now(), raw: "" }; try { const x = new XMLHttpRequest(); x.open("GET", "https://metar.vatsim.net/" + icao, true); x.timeout = 15000; x.onload = () => { const t = String(x.responseText || "").trim().split("\n")[0]; if (t.indexOf(icao) === 0) { e.raw = t; } }; x.send(); } catch (err) { /* none */ } return e; } };
 DC6Data.weather = function (icao, force) { const r = icao && (this.own && this.own(icao) || this.here && this.here(icao)); return r ? { raw: r, at: Date.now(), busy: false, msg: "" } : dc6RealWeather.call(this, icao, force); };
 Object.assign(DC6Efb.prototype, {
+    /* ----- changeover points: where to go from the VOR behind to the one ahead -----
+       Halfway between two VORs, the usual rule, or nearer to one of them when the other cannot be heard that far. Points published on airway
+       charts are not in the sim's data, so the pilot can write in the distance from the chart. */
+    copReach(a, alt) { return Math.min(this.reach(a), 1.23 * Math.sqrt(Math.max(1000, alt))); },
+    copAlt() { if (Date.now() - (this.copT || 0) > 3000) { this.copT = Date.now(); this.copA = this.planIn().alt || 10000; } return this.copA; },
+    copList() {
+        const R = this.routePts(), r = R.pts, alt = this.copAlt(), key = r.map((q) => q.n + q.lat.toFixed(2)).join() + "|" + Math.round(alt / 500) + "|" + JSON.stringify(this.cops); if (this.copC && this.copC.key === key) { return this.copC.l; }
+        const l = []; let from = -1; if (R.src) { r.forEach((q, i) => {
+            if (!q.aid || !q.aid.v) { return; } if (from >= 0) {
+                const a = r[from].aid, b = q.aid, cum = [0]; for (let j = from + 1; j <= i; j++) { cum.push(cum[cum.length - 1] + this.gc(r[j - 1], r[j])); } const nm = cum[cum.length - 1];
+                if (nm >= 10) {
+                    const ra = this.copReach(a, alt), rb = this.copReach(b, alt), id = this.aidKey(a) + ">" + this.aidKey(b), back = this.aidKey(b) + ">" + this.aidKey(a), own = this.cops[id] !== undefined ? this.cops[id] : this.cops[back] !== undefined ? nm - this.cops[back] : NaN;
+                    const at = own > 0 && own < nm ? own : ra + rb >= nm ? Math.max(nm - rb, Math.min(ra, nm / 2)) : nm / 2; let s = 1; while (s < cum.length - 1 && cum[s] < at) { s++; } const f = (at - cum[s - 1]) / Math.max(0.01, cum[s] - cum[s - 1]), p = r[from + s - 1], n = r[from + s];
+                    l.push({ a: a, b: b, id: id, nm: nm, at: at, own: own > 0 && own < nm, gap: Math.max(0, nm - ra - rb), seg: from + s, to: i, from: from, f: f, crs: this.leg(p, n).inn });
+                }
+            } from = i;
+        }); }
+        this.copC = { key: key, l: l }; return l;
+    },
+    copLine(c) {
+        const d = this.box("display:flex;align-items:center;height:74px;padding:0 14px 0 40px;border-bottom:2px solid #a9abaa;font-size:33px;color:#3b45b4;font-weight:600;white-space:nowrap;overflow:hidden", "", null, "cop:" + c.to);
+        dc6Add(d, this.box("width:12px;height:44px;background:#3b45b4;margin-right:22px;flex:none"), this.box("flex:1 1 auto;overflow:hidden", "", "Change to " + c.b.id + " " + c.b.f + ", " + Math.round(c.at) + " nm from " + c.a.id + ", " + (Math.round(c.nm) - Math.round(c.at)) + " nm to go"), this.box("font-size:29px;font-weight:500" + (c.gap > 3 ? ";color:#b32f35" : ""), "", c.gap > 3 ? "About " + Math.round(c.gap) + " nm without a signal" : c.own ? "Yours" : "Calculated")); return d;
+    },
+    copAct(to) {
+        const c = this.copList().filter((x) => x.to === to)[0]; if (!c) { return; }
+        this.keyboard("Miles from " + c.a.id + " to the changeover point (1 to " + Math.floor(c.nm - 1) + "). Empty is automatic", "", 3, "nm", (v) => { const back = this.aidKey(c.b) + ">" + this.aidKey(c.a); if (v === "") { delete this.cops[c.id]; delete this.cops[back]; } else if (Number(v) >= 1 && Number(v) <= c.nm - 1) { delete this.cops[back]; const k = Object.keys(this.cops); if (k.length > 40) { delete this.cops[k[0]]; } this.cops[c.id] = Number(v); } else { this.toast("Use a number from 1 to " + Math.floor(c.nm - 1) + "."); return; } this.save("COPS", JSON.stringify(this.cops)); this.drawn = null; });
+    },
+    /* the one that belongs to the part of the route being flown */
+    copNow() {
+        const r = this.routePts().pts, me = this.me(); if (this.ground() || !me || r.length < 2) { return null; } const i = this.legNow(r), c = this.copList().filter((x) => i > x.from && i <= x.to)[0]; if (!c) { return null; }
+        const seg = Math.max(0.1, this.gc(r[i - 1], r[i])), done = Math.min(seg, this.gc(r[i - 1], me)); c.past = i > c.seg || i === c.seg && done >= seg * c.f - 0.5; return c;
+    },
+    copTuned(c) { return Math.abs(this.sim("NAV ACTIVE FREQUENCY:1", "MHz") - Number(c.b.f)) < 0.01; },
+    copTick() {
+        if (this.ground()) { this.copSaid = ""; return; }
+        const c = this.copNow(); if (!c || !c.past || this.copSaid === c.id) { return; } this.copSaid = c.id; const r = this.routePts().pts, near = this.gc(this.me(), r[c.to]) > (c.nm - c.at) - 15;
+        if (near) { this.toast("Changeover point. " + (this.copTuned(c) ? c.b.id + " " + c.b.f + " is already on NAV 1" : "Change to " + c.b.id + " " + c.b.f) + ", course " + this.deg(c.crs) + ".", 25000); this.next = 0; }
+    },
     moreTick() {
+        this.copTick();
         const g = this.ground(), q = this.sim("SEA LEVEL PRESSURE", "millibars"), t = this.sim("AMBIENT TEMPERATURE", "celsius"); if (!g || !(q > 850) || !isFinite(t) || this.sim("GROUND VELOCITY", "knots") > 40) { return; } if (Date.now() - (this.ownAt || 0) < 30000) { return; } this.ownAt = Date.now();
         const at = this.here(), a = DC6Data.airport(at), e = at && DC6Net.ask(at); this.meas = { q: q, t: t, d: this.sim("AMBIENT WIND DIRECTION", "degrees"), s: this.sim("AMBIENT WIND VELOCITY", "knots"), el: a ? a.elev : 0, at: at }; DC6Data.here = (i) => this.ground() && i === this.meas.at && this.sim("GROUND VELOCITY", "knots") < 40 ? this.hereReport(i) : null;
         if (!e || !e.raw) { return; } const m = dc6Metar(e.raw); if (!isFinite(m.hpa) || !isFinite(m.oat)) { return; } const own = Math.abs(m.hpa - q) > 4 || Math.abs(m.oat - t) > 7; if (own === !!DC6Data.own) { return; }
