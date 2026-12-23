@@ -1217,7 +1217,7 @@ class DC6Efb extends BaseInstrument {
         this.head(p, [this.btn("Stop engineer", "afe:-1", cur ? "rd" : "")]);
         const m = this.box("font-size:42px;line-height:56px;height:84px", "", cur ? "Working on: " + cur[0].toLowerCase() + "." : "Standing by. Choose a phase and the flight engineer runs it.");
         const g = this.box(DC6_ST.wrap); dc6Add(p, m, g);
-        DC6_AFE.forEach((x, i) => { const on = this.on(x[1]), b = this.btn(x[0], "afe:" + i, on ? "sel" : ""); b.style.cssText = "width:626px;height:200px;line-height:190px;font-size:52px;margin:0 " + (i % 3 === 2 ? 0 : 28) + "px 28px 0" + (on ? "" : ";background:#f3f3f0"); g.appendChild(b); });
+        DC6_AFE.forEach((x, i) => { const on = this.on(x[1]), b = this.btn(x[0], "afe:" + i, on ? "sel" : ""); b.style.cssText = "width:600px;height:200px;line-height:190px;font-size:52px;margin:0 " + (i % 3 === 2 ? 0 : 28) + "px 28px 0" + (on ? "" : ";background:#f3f3f0"); g.appendChild(b); });
     }
     grid4(p, rows) {
         rows.forEach((r) => {
