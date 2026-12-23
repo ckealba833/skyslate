@@ -1144,7 +1144,7 @@ class DC6Efb extends BaseInstrument {
     }
     pRamp(p) {
         this.head(p);
-        const c = this.box("position:absolute;top:114px;left:1336px;width:600px"), D = this.box("position:absolute;left:0;top:114px;width:1230px;height:1140px"), ex = (n) => this.sim("EXIT OPEN:" + n, "percent"); D.appendChild(this.drawPlane()); dc6Add(p, D, c);
+        const c = this.box("position:absolute;top:114px;left:1326px;width:530px"), D = this.box("position:absolute;left:0;top:114px;width:1230px;height:1140px"), ex = (n) => this.sim("EXIT OPEN:" + n, "percent"); D.appendChild(this.drawPlane()); dc6Add(p, D, c);
         /* Each tag sits beside its place on the aircraft, with a line to it. x and s: inches from the centre line and from the nose. */
         const tag = (l, y, n, st, on, act, x, s) => {
             const wd = y === 312 ? 262 : 292, px = 615 + x * 0.868, py = 30 + s * 0.868, x0 = l ? wd : 1230 - wd, ym = y + 47, k = l ? 1 : -1, bend = Math.max(12, Math.min(Math.abs(px - x0) - 10, Math.abs(px - x0) - Math.abs(py - ym) * 0.8)), col = on ? "#3b45b4" : "#8d9092", ln = this.box("position:absolute;left:0;top:0;width:1230px;height:1140px;pointer-events:none");
@@ -1251,7 +1251,7 @@ class DC6Efb extends BaseInstrument {
     }
     pOptions(p) {
         this.head(p);
-        const col = (l) => { const c = this.box("position:absolute;top:114px;width:920px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(1016);
+        const col = (l) => { const c = this.box("position:absolute;top:114px;width:892px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(964);
         const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 112) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
         a.appendChild(dc6El("x-sec", "Realism"));
         DC6_OPTS.forEach((o, i) => { const on = this.on(o[1]); a.appendChild(dc6Add(dc6El("x-sw", null, "opt:" + i), dc6El("n", o[0]), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off"))); });
@@ -1267,7 +1267,7 @@ class DC6Efb extends BaseInstrument {
         row(a, "Radios", [this.btn("GNS 430", "radio:gns", sel(g === 0)), this.btn("Bendix", "radio:bendix", sel(g === 2))]);
         const sw = (n, on, act, d) => b.appendChild(dc6Add(dc6El("x-sw", null, act), dc6Add(dc6El("n"), this.box("line-height:46px", "", n), this.box(DC6_ST.sub, "x-mut", d)), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off")));
         row(b, "Cockpit lights", ["Off", "White", "Red", "Flood"].map((n, i) => { const y = this.btn(n, "light:" + i, sel(this.L("CockpitLighting") === i)); return y; }));
-        sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Passengers, cargo and fuel over about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
+        sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Loading takes about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
         const bad = [this.linked() ? "" : "The cockpit file isn't ours. Another package may be replacing it.", this.saveOk ? "" : "The sim didn't save your settings, so you may need to enter them again next flight."].filter((x) => x).join(" ");
         if (bad) { b.appendChild(this.box("font-size:32px;line-height:42px;margin-top:26px;color:#b32f35", "", bad)); }
     }
@@ -1383,7 +1383,7 @@ class DC6Efb extends BaseInstrument {
         const pw = to ? this.toPower(q) : null;
         if (to) { name("Engine power"); add(this.btn("Wet", "pf:mode,wet", pw.m === "wet" ? "sel" : ""), 210); add(this.btn("Dry", "pf:mode,dry", pw.m === "dry" ? "sel" : ""), 210, true); name("Runway"); add(this.btn("Dry", "pf:slush,0", o.slush ? "" : "sel"), 210); add(this.btn("Slush or water", "pf:slush,1", o.slush ? "sel" : ""), 340); }
         else { name("Flaps"); add(this.btn("Full", "pf:mode,f50", o.mode === "f50" ? "sel" : ""), 210); add(this.btn("40 degrees", "pf:mode,f40", o.mode === "f40" ? "sel" : ""), 280); }
-        const L = this.box("position:absolute;left:0;top:236px;width:860px"), R = this.box("position:absolute;left:912px;right:0;top:236px;bottom:0;padding:22px 36px", "x-card"); dc6Add(p, top, L, R);
+        const L = this.box("position:absolute;left:0;top:236px;width:824px"), R = this.box("position:absolute;left:872px;right:0;top:236px;bottom:0;padding:22px 36px", "x-card"); dc6Add(p, top, L, R);
         L.appendChild(dc6El("x-sec", "Conditions, tap to change"));
         const row = (n, v, src, act) => { const r = this.box("display:flex;align-items:center;height:90px;border-bottom:2px solid #a9abaa", "", null, "pf:" + act); dc6Add(r, this.box("width:290px;font-size:38px", "", n), this.box("flex:1 1 auto;font-size:40px;white-space:nowrap;overflow:hidden" + (v ? "" : ";color:#b32f35"), "x-t", v || "Enter"), this.box(DC6_ST.side, "x-mut", src)); L.appendChild(r); };
         const has = (x) => isFinite(x[0]);
@@ -2171,9 +2171,9 @@ class DC6Efb extends BaseInstrument {
     }
     /* Two ways to begin, side by side. Nothing else until one is chosen. */
     startPage(p) {
-        const c = (l, n, t, s) => { const x = this.box("position:absolute;top:210px;left:" + l + "px;width:950px;height:620px;padding:40px 44px", "x-card"); dc6Add(x, this.box(DC6_ST.title, "", t), this.box("font-size:38px;line-height:52px;margin:8px 0 40px;height:104px", "x-mut", s)); p.appendChild(x); return x; };
+        const c = (l, n, t, s) => { const x = this.box("position:absolute;top:210px;left:" + l + "px;width:910px;height:620px;padding:40px 44px", "x-card"); dc6Add(x, this.box(DC6_ST.title, "", t), this.box("font-size:38px;line-height:52px;margin:8px 0 40px;height:104px", "x-mut", s)); p.appendChild(x); return x; };
         p.appendChild(this.box("position:absolute;left:0;top:112px;font-size:46px;line-height:64px", "", "How do you want to plan this flight?"));
-        const a = c(0, 1, "With SimBrief", this.sbId ? "Loads your latest DC-6 plan: route, passengers, cargo and fuel." : "Add your SimBrief ID in Settings once. The tablet remembers it."), b = c(986, 2, "Without SimBrief", "Pick two airports. The VOR route, altitude and fuel are worked out for you.");
+        const a = c(0, 1, "With SimBrief", this.sbId ? "Loads your latest DC-6 plan: route, passengers, cargo and fuel." : "Add your SimBrief ID in Settings once. The tablet remembers it."), b = c(946, 2, "Without SimBrief", "Pick two airports. The VOR route, altitude and fuel are worked out for you.");
         if (this.planMsg && !this.busy) { const m = a.children[1]; m.textContent = this.planMsg; m.style.color = "#b32f35"; }
         const w = (t, ac, k) => { const x = this.btn(t, ac, k); x.style.cssText = "height:124px;line-height:116px;font-size:46px;margin-bottom:24px"; return x; }, nm = (i) => { const x = DC6Data.airport(i); return i ? i + (x ? ", " + x.name : "") : "choose"; };
         a.appendChild(this.sbId ? w(this.busy ? "Loading" : "Load SimBrief", "load", "dk") : w("Open Settings", "tab:options", "dk"));
@@ -2653,7 +2653,7 @@ Object.assign(DC6Efb.prototype, {
     pIndex(p) {
         const w = this.weights(), g = this.ground(), dep = this.dep(), arr = this.arr(), l = this.left(), z = this.sim("E:ZULU TIME", "seconds"), two = (n) => ("0" + Math.floor(n)).slice(-2), nm = (i) => { const a = DC6Data.airport(i); return a ? a.name : i; }, plane = this.cargoPlane() ? "DC-6A" : "DC-6B";
         p.appendChild(this.box("position:absolute;left:0;top:96px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? dep : "No flight", "tab:summary")); p.appendChild(this.box("position:absolute;left:0;top:228px;font-size:138px;line-height:132px;font-weight:800;letter-spacing:-6px;white-space:nowrap", "", dep && arr ? "to " + arr : "yet", "tab:summary"));
-        p.appendChild(this.box("position:absolute;left:0;top:378px;width:860px;font-size:35px;line-height:46px;font-weight:700;white-space:nowrap;overflow:hidden", "", dep && arr ? plane + ", " + (l && !g ? dc6Thousands(l.nm) + " nm to go" + (isFinite(l.sec) ? ", about " + this.hm(l.sec) : "") : this.flightLine()) : plane + (dep ? " at " + nm(dep) : "")));
+        p.appendChild(this.box("position:absolute;left:0;top:378px;width:930px;font-size:35px;line-height:46px;font-weight:700;white-space:nowrap;overflow:hidden", "", dep && arr ? plane + ", " + (l && !g ? dc6Thousands(l.nm) + " nm to go" + (isFinite(l.sec) ? ", about " + this.hm(l.sec) : "") : this.flightLine()) : plane + (dep ? " at " + nm(dep) : "")));
         /* the flight in five steps. The one to do now is highlighted */
         const st = this.stage(), now = [1, 2, 3, 3, 4, 5, 6][st], loadable = this.loadTime(), pl = loadable ? this.planLoad() : null, diff = pl ? this.planDiff(pl) : [], side = g ? "to" : "ld";
         const perf = (s) => { const q = this.perfInputs(s), miss = [q.lb, q.elev, q.oat, q.wind].some((x) => !isFinite(x[0])); return miss ? null : { q: q, r: this.perfResult(s, q) }; }, T = perf("to"), D = perf("ld");
@@ -2666,10 +2666,10 @@ Object.assign(DC6Efb.prototype, {
             ["Fly", fly > 0 ? dc6Thousands(fly) + " ft" + (l && isFinite(l.sec) && !g ? ", " + this.hm(l.sec) + " left" : "") : "Fuel and navigation log", "fly", false],
             ["Land", arr && D ? "Runway " + (D.q.rwy[0] || "--") + ", " + D.r.speeds[0][1].replace(" kt", " knots") + (D.r.bad ? ". " + D.r.stamp : "") : arr ? "Waiting for the weather" : "Speeds and runway", "land", !!(arr && D && D.r.bad)]];
         steps.forEach((s, i) => {
-            const n = i + 1, y = 458 + i * 156, done = n < now && now < 7 && !(n === 2 && s[3]), on = n === now, b = this.box("position:absolute;left:0;top:" + y + "px;width:880px;height:136px" + (done ? ";color:#66696c" : ""), "", null, on && now === 6 ? "forget" : "tab:" + s[2]);
+            const n = i + 1, y = 458 + i * 156, done = n < now && now < 7 && !(n === 2 && s[3]), on = n === now, b = this.box("position:absolute;left:0;top:" + y + "px;width:860px;height:136px" + (done ? ";color:#66696c" : ""), "", null, on && now === 6 ? "forget" : "tab:" + s[2]);
             b.appendChild(this.box("position:absolute;left:0;top:14px;font-size:92px;line-height:92px;font-weight:800;letter-spacing:-3px", "", String(n)));
             if (on) { b.appendChild(this.box("position:absolute;left:90px;top:12px;width:" + (s[0].length * 23 + 34) + "px;height:48px;background:" + (this.dark ? "#6b5f1e" : DC6_HI))); }
-            b.appendChild(this.box("position:absolute;left:104px;top:8px;font-size:43px;line-height:54px;font-weight:800", "", s[0])); b.appendChild(this.box("position:absolute;left:104px;top:62px;width:776px;font-size:34px;line-height:46px;white-space:nowrap;overflow:hidden" + (s[3] && !done ? ";color:#b32f35;font-weight:700" : ""), "", s[1]));
+            b.appendChild(this.box("position:absolute;left:104px;top:8px;font-size:43px;line-height:54px;font-weight:800", "", s[0])); b.appendChild(this.box("position:absolute;left:104px;top:62px;width:756px;font-size:34px;line-height:46px;white-space:nowrap;overflow:hidden" + (s[3] && !done ? ";color:#b32f35;font-weight:700" : ""), "", s[1]));
             if (done) { b.appendChild(this.strike(94, 26, s[0].length * 23 + 28, i)); } p.appendChild(b);
         });
         if (now === 6) { p.appendChild(this.red(4, 1262, "flight finished, tap here for a new one", 54, "forget")); }
@@ -2678,7 +2678,7 @@ Object.assign(DC6Efb.prototype, {
         const al = now === 6 ? [] : this.alerts().filter((x) => !/^(Over maximum|Tail heavy|The tail is|Too much weight)/.test(x[0]));
         al.slice(0, 3).forEach((x, i) => p.appendChild(this.red(4 + i * 14, 1256 + i * 60, i === 2 && al.length > 3 ? "and " + (al.length - 2) + " more things" : x[0].charAt(0).toLowerCase() + x[0].slice(1), 54, x[1])));
         /* right: date, picture, apps */
-        const e = DC6Data.weather(g ? dep : arr), k = e && e.raw ? dc6Sky(e.raw) : null, X = 1030, W = 906;
+        const e = DC6Data.weather(g ? dep : arr), k = e && e.raw ? dc6Sky(e.raw) : null, X = 950, W = 906;
         p.appendChild(this.box("position:absolute;left:" + X + "px;top:36px;width:" + W + "px;text-align:right;font-size:34px;line-height:44px;font-weight:700", "", (isFinite(z) ? two(z / 3600) + ":" + two(z % 3600 / 60) + " UTC" : ""), "tab:weather"));
         p.appendChild(this.box("position:absolute;left:" + X + "px;top:80px;width:" + W + "px;text-align:right;font-size:34px;line-height:44px;font-weight:700;white-space:nowrap;overflow:hidden", "", k ? [(g ? dep : arr), k.temp, k.wind].filter((y) => y).join(", ") : "", "tab:weather"));
         p.appendChild(this.box("position:absolute;left:" + X + "px;top:148px;width:" + W + "px;height:470px", "x-photo"));
@@ -2697,17 +2697,17 @@ Object.assign(DC6Efb.prototype, {
         if (busy) { b.push(this.btn("Finish", "slow:finish"), this.btn("Stop", "slow:stop", "rd")); }
         else if (pl) { b.push(this.matched() ? this.box("font-size:36px;font-weight:700;color:#2c5f43;padding:0 14px", "", this.mode() === "own" ? "Matches your plan" : "Matches SimBrief") : this.btn(this.mode() === "own" ? isFinite(pl.pax) || isFinite(pl.low) ? "Load your plan" : "Load planned fuel" : "Load from SimBrief", "loadplan", "dk")); }
         this.head(p, b.concat(this.unitBtns()));
-        const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:0;top:114px;width:932px;bottom:0"), R = this.box("position:absolute;left:1004px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
+        const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:0;top:114px;width:892px;bottom:0"), R = this.box("position:absolute;left:964px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
         const head = (t, r) => dc6Add(this.box("display:flex;height:56px;line-height:52px;border-bottom:4px solid #212326"), this.box("flex:1 1 auto;font-size:40px;font-weight:800", "", t), this.box("font-size:32px;color:#55585c", "", r || "")); L.appendChild(head("On board", "Tap a figure to write it"));
         const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : w.gross; let y = 56;
         /* label, figure, buttons or limit. note: red pen beside the figure */
         const row = (o) => {
-            const H = 94, r = this.box("position:absolute;left:0;top:" + y + "px;width:932px;height:" + H + "px;border-bottom:2px solid #a9abaa"), v = String(o.v); y += H;
+            const H = 94, r = this.box("position:absolute;left:0;top:" + y + "px;width:892px;height:" + H + "px;border-bottom:2px solid #a9abaa"), v = String(o.v); y += H;
             r.appendChild(this.box("position:absolute;left:0;top:0;line-height:" + (o.sub ? 56 : 94) + "px;font-size:37px;white-space:nowrap;font-weight:" + (o.sum ? 800 : 500), "", o.n)); if (o.sub) { r.appendChild(this.box("position:absolute;left:0;top:50px;font-size:29px;line-height:36px;white-space:nowrap;color:#55585c", "", o.sub)); }
             r.appendChild(this.hand("position:absolute;right:" + (o.act ? 226 : 226) + "px;top:10px;font-size:74px;line-height:80px;text-align:right" + (o.bad ? ";color:#b32f35" : ""), v, o.act ? o.act + "set" : null));
-            if (o.act) { const s = (t, a, l, d) => { const x = dc6El("x-step", t, a); x.style.cssText = "position:absolute;top:9px;left:" + l + "px;width:92px;height:76px;line-height:64px" + (d ? ";background:#212326;color:#f3f3f0" : ""); return x; }; dc6Add(r, s("-", o.act + "-1", 738, 0), s("+", o.act + "1", 840, 1)); }
+            if (o.act) { const s = (t, a, l, d) => { const x = dc6El("x-step", t, a); x.style.cssText = "position:absolute;top:9px;left:" + l + "px;width:92px;height:76px;line-height:64px" + (d ? ";background:#212326;color:#f3f3f0" : ""); return x; }; dc6Add(r, s("-", o.act + "-1", 698, 0), s("+", o.act + "1", 800, 1)); }
             else if (o.max) { r.appendChild(this.box("position:absolute;right:0;top:0;width:206px;line-height:94px;font-size:32px;text-align:right;white-space:nowrap;color:#55585c", "", o.max)); }
-            if (o.bad) { const cw = v.length * 29 + 46; r.appendChild(this.ring(932 - 226 - cw + 20, 4, cw, 84)); if (o.note) { r.appendChild(this.hand("position:absolute;right:" + (226 + cw + 6) + "px;top:20px;font-size:48px;line-height:54px;color:#b32f35;transform:rotate(-3deg)", o.note, o.fix || null)); } } L.appendChild(r);
+            if (o.bad) { const cw = v.length * 29 + 46; r.appendChild(this.ring(892 - 226 - cw + 20, 4, cw, 84)); if (o.note) { r.appendChild(this.hand("position:absolute;right:" + (226 + cw + 6) + "px;top:20px;font-size:48px;line-height:54px;color:#b32f35;transform:rotate(-3deg)", o.note, o.fix || null)); } } L.appendChild(r);
         };
         row({ n: this.corrected() ? "Aircraft and crew" : "Aircraft", v: num(w.empty + this.crew()) });
         this.holds().slice().reverse().forEach((h) => {
@@ -2716,26 +2716,26 @@ Object.assign(DC6Efb.prototype, {
         });
         const all = DC6_TANKS.reduce((x, t, i) => x + this.tankCap(i), 0);
         row({ n: "Zero fuel weight", v: num(zf), max: "of " + num(DC6_MZFW), sum: 1, bad: zf > DC6_MZFW + 1, note: "too heavy" });
-        row({ n: "Fuel", sub: "Tanks hold " + this.wt(all), v: num(w.fuel), act: "fuel:", bad: off("fuel"), note: pl ? "plan " + num(pl.fuel) : "" });
+        row({ n: "Fuel", sub: "Holds " + this.wt(all), v: num(w.fuel), act: "fuel:", bad: off("fuel"), note: pl ? "plan " + num(pl.fuel) : "" });
         const over = w.gross - w.max, cg = this.cg(), bl = this.cgLimits(w.gross), cbad = this.balance(w);
         row({ n: g ? "Takeoff weight" : "Weight now", v: num(w.gross), max: "of " + num(w.max), sum: 1, bad: over > 1, note: "too heavy" });
         row({ n: "Landing weight", v: num(ldg), max: "of " + num(DC6_MLW), bad: ldg > DC6_MLW + 1, note: "too heavy" });
         row({ n: "Balance", v: isFinite(cg) ? cg.toFixed(1) + "%" : "--", max: bl[0].toFixed(bl[0] % 1 ? 1 : 0) + " to " + bl[1] + "%", bad: !!cbad, note: cbad < 0 ? "nose heavy" : "tail heavy" });
         const bads = [cbad > 0 ? this.balanceFix(w, cbad) : "", over > 1 ? "Over by " + this.wt(over) : "", zf > DC6_MZFW + 1 ? "Zero fuel over by " + this.wt(zf - DC6_MZFW) : "", cbad < 0 ? this.balanceFix(w, cbad) : "", ldg > DC6_MLW + 1 ? "Landing over by " + this.wt(ldg - DC6_MLW) : ""].filter((x) => x), c = bads.length ? "#b32f35" : "#2c5f43";
-        L.appendChild(this.box("position:absolute;left:0;top:" + (y + 26) + "px;width:572px;height:100px;line-height:100px;text-align:center;font-size:36px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;border-radius:20px;background:" + c, "", bads[0] || "Within limits, " + this.wt(-over) + " left"));
-        const fm = this.btn("Fuel to maximum", "fuel:max"); fm.style.cssText = "position:absolute;left:596px;top:" + (y + 26) + "px;width:336px;height:100px;line-height:92px;padding:0"; L.appendChild(fm);
-        L.appendChild(this.box("position:absolute;left:0;bottom:0;width:932px;font-size:31px;line-height:40px", "x-mut", busy ? this.slowText() : "Hold + or - to keep changing."));
+        L.appendChild(this.box("position:absolute;left:0;top:" + (y + 26) + "px;width:532px;height:100px;line-height:100px;text-align:center;font-size:36px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;border-radius:20px;background:" + c, "", bads[0] || "Within limits, " + this.wt(-over) + " left"));
+        const fm = this.btn("Fuel to maximum", "fuel:max"); fm.style.cssText = "position:absolute;left:556px;top:" + (y + 26) + "px;width:336px;height:100px;line-height:92px;padding:0"; L.appendChild(fm);
+        L.appendChild(this.box("position:absolute;left:0;bottom:0;width:892px;font-size:31px;line-height:40px", "x-mut", busy ? this.slowText() : "Hold + or - to keep changing."));
         /* fuel by tank, left to right as they sit in the wing */
-        R.appendChild(head("Fuel by tank", "Tap a tank")); const cw = 932;
+        R.appendChild(head("Fuel by tank", "Tap a tank")); const cw = 892;
         R.appendChild(this.svg(0, 70, cw, 250, "", [20, 90, 160].map((v) => this.line_("M0 " + v + " H" + cw, "#a9abaa", 1.5)).join("") + this.line_("M0 230 H" + cw, "#212326", 4)));
         [0, 4, 1, 5, 6, 2, 7, 3].forEach((i, n) => {
-            const lb = this.tankLb(i), cap = this.tankCap(i), f = Math.max(0, Math.min(1, lb / cap || 0)), on = this.tankSel === i, main = i < 4, x = 10 + n * 116, d = this.box("position:absolute;left:" + x + "px;top:70px;width:100px;height:350px", "", null, "tsel:" + i);
+            const lb = this.tankLb(i), cap = this.tankCap(i), f = Math.max(0, Math.min(1, lb / cap || 0)), on = this.tankSel === i, main = i < 4, x = 4 + n * 110, d = this.box("position:absolute;left:" + x + "px;top:70px;width:100px;height:350px", "", null, "tsel:" + i);
             d.appendChild(this.box("position:absolute;left:10px;top:20px;width:80px;height:210px;border:3px dashed #66696c;border-bottom:0")); d.appendChild(this.box("position:absolute;left:10px;width:80px;top:" + (230 - f * 210).toFixed(1) + "px;height:" + (f * 210).toFixed(1) + "px;background:" + (main ? "#4f8e6c" : "#8d93d8")));
             if (on) { d.appendChild(this.box("position:absolute;left:-6px;top:238px;width:112px;height:44px;background:" + (this.dark ? "#6b5f1e" : DC6_HI))); }
             dc6Add(d, this.box("position:absolute;left:-10px;right:-10px;top:240px;font-size:30px;line-height:40px;text-align:center;white-space:nowrap;font-weight:" + (on ? 800 : 500), "", (main ? "Main " : "Alt ") + (i % 4 + 1)), this.hand("position:absolute;left:-14px;right:-14px;top:284px;font-size:42px;line-height:46px;text-align:center", num(lb))); R.appendChild(d);
         });
         const ti = this.tankSel, tr = this.box("position:absolute;left:0;top:420px;width:" + cw + "px;height:96px;border-top:2px solid #a9abaa;border-bottom:2px solid #a9abaa"), st = (t, a, l, d) => { const x = dc6El("x-step", t, a); x.style.cssText = "position:absolute;top:9px;left:" + l + "px;width:92px;height:76px;line-height:64px" + (d ? ";background:#212326;color:#f3f3f0" : ""); return x; };
-        dc6Add(tr, this.box("position:absolute;left:0;top:0;line-height:92px;font-size:37px;font-weight:800", "", DC6_TANKS[ti][0]), this.hand("position:absolute;left:190px;top:8px;font-size:66px;line-height:76px", num(this.tankLb(ti)), "tank:" + ti + ",set"), this.box("position:absolute;left:400px;top:0;line-height:92px;font-size:32px;color:#55585c;white-space:nowrap", "", "of " + this.wt(this.tankCap(ti))), st("-", "tank:" + ti + ",-1", 738, 0), st("+", "tank:" + ti + ",1", 840, 1)); R.appendChild(tr);
+        dc6Add(tr, this.box("position:absolute;left:0;top:0;line-height:92px;font-size:37px;font-weight:800", "", DC6_TANKS[ti][0]), this.hand("position:absolute;left:190px;top:8px;font-size:66px;line-height:76px", num(this.tankLb(ti)), "tank:" + ti + ",set"), this.box("position:absolute;left:400px;top:0;line-height:92px;font-size:32px;color:#55585c;white-space:nowrap", "", "of " + this.wt(this.tankCap(ti))), st("-", "tank:" + ti + ",-1", 698, 0), st("+", "tank:" + ti + ",1", 800, 1)); R.appendChild(tr);
         /* weight and balance */
         const hd = head("Weight and balance", ""); hd.style.position = "absolute"; hd.style.left = "0"; hd.style.top = "560px"; hd.style.width = cw + "px"; R.appendChild(hd);
         const k = this.units === "kg" ? KG_PER_LB : 1, x0 = 74, cx = (v) => x0 + (Math.max(4, Math.min(37, v)) - 4) * (cw - x0 - 20) / 33, cy = (v) => 540 - (Math.max(54000, Math.min(108000, v)) - 54000) * 480 / 54000, rear = bl[1], top = Math.min(w.max || DC6_MTOW, 108000), F = (v) => v.toFixed(1), fw = g ? 14 : 12;
@@ -2748,7 +2748,7 @@ Object.assign(DC6Efb.prototype, {
 
     /* the runway from above: the part this takeoff or landing uses is coloured */
     runway(need, len) {
-        const W = 950, f = Math.max(0.04, Math.min(1, need / len)), bad = need > len, x = f * W, t = (v, a, s, b) => '<text x="' + v + '" y="142" style="font-family:Paper;font-size:30px;font-weight:' + (b ? 700 : 400) + ";fill:" + this.ink("#212326") + ";text-anchor:" + a + '">' + s + "</text>", d = this.box("position:relative;height:160px;margin-top:22px");
+        const W = 912, f = Math.max(0.04, Math.min(1, need / len)), bad = need > len, x = f * W, t = (v, a, s, b) => '<text x="' + v + '" y="142" style="font-family:Paper;font-size:30px;font-weight:' + (b ? 700 : 400) + ";fill:" + this.ink("#212326") + ";text-anchor:" + a + '">' + s + "</text>", d = this.box("position:relative;height:160px;margin-top:22px");
         d.appendChild(this.svg(0, 0, W, 160, "", '<rect x="0" y="16" width="' + W + '" height="78" rx="10" style="fill:' + (this.dark ? "#3a362e" : "#d0d0cb") + '"/><rect x="0" y="16" width="' + x.toFixed(0) + '" height="78" rx="10" style="fill:' + (bad ? "#b32f35" : "#4f8e6c") + '"/>' + '<path d="M26 55 H' + (W - 20) + '" style="fill:none;stroke:#ffffff;stroke-width:5;stroke-dasharray:36 26"/>' + (bad ? t(0, "start", "Needs " + dc6Thousands(need) + " ft, only " + dc6Thousands(len) + " ft here", 1) : this.line_("M" + x.toFixed(0) + " 4 V106", "#212326", 5) + t(Math.max(130, Math.min(W - 330, x)).toFixed(0), "middle", dc6Thousands(need) + " ft needed", 1) + t(W, "end", dc6Thousands(len) + " ft")))); return d;
     },
 
@@ -2757,7 +2757,7 @@ Object.assign(DC6Efb.prototype, {
         this.autoTick(); const c = this.ck, ph = DC6_CHECKS[c.phase], isDone = (i) => c.done[c.phase + "." + i] > 0, done = (n) => DC6_CHECKS[n][1].filter((x, i) => c.done[n + "." + i] > 0).length, next = ph[1].findIndex((x, i) => !isDone(i));
         const hd = this.box("display:flex;align-items:center;height:96px"); hd.appendChild(this.box("flex:1 1 auto;font-size:56px;font-weight:800;letter-spacing:-1px", "", ph[0]));
         [this.btn("Clear list", "untick:one"), this.btn(this.armed === "untick" ? "Press again" : "Clear all", "untick:all", this.armed === "untick" ? "rd" : ""), this.btn("Non-normal", "tab:nn", "dk")].forEach((x) => { x.style.marginLeft = "14px"; hd.appendChild(x); }); p.appendChild(hd);
-        const L = this.box("position:absolute;left:0;top:118px;width:1310px;bottom:0"), R = this.box("position:absolute;left:1390px;right:0;top:118px;bottom:0"); dc6Add(p, L, R);
+        const L = this.box("position:absolute;left:0;top:118px;width:1270px;bottom:0"), R = this.box("position:absolute;left:1330px;right:0;top:118px;bottom:0"); dc6Add(p, L, R);
         const H = Math.min(94, Math.floor(1100 / ph[1].length));
         ph[1].forEach((x, i) => {
             const on = isDone(i), hi = i === next, live = x[2] ? x[2](this) : null, r = this.box("position:relative;display:flex;align-items:center;height:" + H + "px;border-bottom:2px solid #a9abaa;font-size:38px;padding-right:16px" + (on ? ";color:#66696c" : hi ? ";font-weight:700" : ""), "", null, "tick:" + i);
@@ -2765,7 +2765,7 @@ Object.assign(DC6Efb.prototype, {
             r.appendChild(this.box("position:relative;width:48px;height:48px;border:4px solid #212326;margin:0 32px 0 8px;flex:0 0 auto")); r.appendChild(this.box("position:relative;flex:1 1 auto;white-space:nowrap", "", x[0]));
             if (live && !on) { r.appendChild(this.box("position:relative;margin-right:26px;font-size:42px;color:" + (live[0] ? "#2c5f43" : "#b32f35"), "x-hand", "now " + live[1].toLowerCase())); }
             r.appendChild(this.box("position:relative;white-space:nowrap", "", x[1]));
-            if (on) { const j = i * 7 % 5; r.appendChild(this.svg(4, H / 2 - 44, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); r.appendChild(this.strike(82, H / 2 - 10, 1216, i)); } L.appendChild(r);
+            if (on) { const j = i * 7 % 5; r.appendChild(this.svg(4, H / 2 - 44, 90, 84, "", this.line_("M" + (8 + j) + " 44 C" + (14 + j) + " 48 20 56 25 64 C34 42 50 20 " + (72 + j) + " 6", "#212326", 7))); r.appendChild(this.strike(82, H / 2 - 10, 1176, i)); } L.appendChild(r);
         });
         const n = done(c.phase), full = n === ph[1].length, f = this.box("position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;height:104px"); f.appendChild(this.box("flex:1 1 auto;font-size:36px;font-weight:700", full ? "" : "x-mut", full ? "List complete." : ""));
         if (c.phase) { f.appendChild(this.btn("Previous", "phase:" + (c.phase - 1))); } if (c.phase + 1 < DC6_CHECKS.length) { const b = this.btn("Next: " + DC6_CHECKS[c.phase + 1][0].toLowerCase(), "phase:" + (c.phase + 1), full ? "dk" : ""); b.style.marginLeft = "14px"; f.appendChild(b); } L.appendChild(f);
@@ -2780,7 +2780,7 @@ Object.assign(DC6Efb.prototype, {
         /* one spot at the edge. The pens come out of it, and tapping it again puts them away */
         const spot = dc6El("x-pens" + (this.penOpen ? " on" : ""), null, "pen:open"), sc = this.penOpen ? "#f3f3f0" : this.ink("#212326"); spot.innerHTML = this.penOpen ? '<svg width="76" height="76" viewBox="0 0 24 24"><path d="M7 7 L17 17 M17 7 L7 17" fill="none" stroke="' + sc + '" stroke-width="2.6" stroke-linecap="round"/></svg>' : '<svg width="76" height="76" viewBox="0 0 24 24"><path d="M5 19 L6 14.6 L15.4 5.2 Q16.4 4.200 17.4 5.2 L18.8 6.600 Q19.8 7.600 18.8 8.600 L9.4 18 Z" fill="' + sc + '" stroke="' + sc + '" stroke-width="1" stroke-linejoin="round"/></svg>'; h.appendChild(spot); if (!this.penOpen) { return; }
         t.forEach((n, i) => { const on = this.pen === n, d = dc6El("x-pen" + (on ? " on" : ""), null, "pen:" + n); d.style.top = 100 + i * 96 + "px"; d.innerHTML = '<svg width="96" height="96" viewBox="0 0 52 52"><path d="' + (P[n] || P.black) + '" fill="' + (n === "rub" ? "#d59a97" : this.dark && n === "black" ? "#e9dfc8" : this.dark && n === "blue" ? "#9aa3f0" : this.dark && n === "red" ? "#e07a6c" : n === "hi" && !this.dark ? "#d9cb3e" : DC6_PENS[n]) + '"/></svg>'; h.appendChild(d); });
-        if (this.pen && (this.strokes[this.inkKey()] || []).length) { const d = dc6El("x-wipe", "Clear page", "pen:wipe"); h.appendChild(d); }
+        if (this.pen && (this.strokes[this.inkKey()] || []).length) { const d = dc6El("x-wipe", "Clear", "pen:wipe"); h.appendChild(d); }
     },
     penAct(a) {
         if (a === "open") { this.penOpen = !this.penOpen; this.pen = ""; }
@@ -2869,7 +2869,7 @@ Object.assign(DC6Efb.prototype, {
     pNn(p) {
         const n = this.nn, l = this.nnGet(n.id); if (!l) {
             this.head(p); const cols = [[0, 3], [1, 2], [4, 5]]; cols.forEach((c, i) => {
-                const b = this.box("position:absolute;top:114px;width:612px;left:" + (i * 662) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
+                const b = this.box("position:absolute;top:114px;width:588px;left:" + (i * 634) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
             }); return;
         }
         this.head(p, [this.btn("Clear list", "nn:clear"), this.btn(n.back[n.back.length - 1] ? "Back" : "All lists", "nn:back", "dk")]);
@@ -2897,14 +2897,14 @@ Object.assign(DC6Efb.prototype, {
     pAtc(p) {
         const net = this.net; this.head(p, [this.btn("VATSIM", "net:VATSIM", net === "VATSIM" ? "sel" : ""), this.btn("IVAO", "net:IVAO", net === "IVAO" ? "sel" : ""), this.btn("Refresh", "net:")]);
         const col = (l, title, i) => {
-            const c = this.box("position:absolute;top:114px;bottom:0;width:932px;left:" + l + "px;padding:22px 34px", "x-card"), e = DC6Online.get(net, i), a = DC6Data.airport(i); p.appendChild(c);
+            const c = this.box("position:absolute;top:114px;bottom:0;width:910px;left:" + l + "px;padding:22px 34px", "x-card"), e = DC6Online.get(net, i), a = DC6Data.airport(i); p.appendChild(c);
             dc6Add(c, dc6Add(this.box("display:flex;align-items:center;height:92px"), this.box("font-size:34px;font-weight:700;color:#3e4044;width:190px", "", title), this.box("font-size:58px;font-weight:700;margin-right:24px", "", i || "Not set"), this.box("font-size:34px;flex:1 1 auto;white-space:nowrap;overflow:hidden", "x-mut", a ? a.name : "")));
             if (!e) { c.appendChild(this.box("font-size:38px;line-height:52px", "x-mut", "Set the flight in Plan.")); return; }
             if (!e.list.length) { c.appendChild(this.box("font-size:38px;line-height:52px;margin-top:14px", "x-mut", e.busy ? "Checking " + net + "." : e.msg || "Nobody is online here.")); }
             e.list.slice(0, 7).forEach((x) => c.appendChild(dc6Add(this.box(DC6_ST.row + ";height:84px"), this.box("flex:1 1 auto;font-size:40px;font-weight:600;white-space:nowrap", "", x[0]), this.box("font-size:46px;white-space:nowrap", "x-t", x[1]))));
             if (e.atis) { c.appendChild(this.box("font-size:34px;line-height:46px;font-weight:700;color:#3e4044;margin-top:24px", "", "ATIS")); c.appendChild(this.box("font-size:32px;line-height:42px;max-height:" + (e.list.length > 4 ? 336 : 504) + "px;overflow:hidden", "x-t", e.atis)); }
         };
-        col(0, "Departure", this.dep()); col(964, "Arrival", this.arr());
+        col(0, "Departure", this.dep()); col(946, "Arrival", this.arr());
     },
     netAct(a) { if (a) { this.net = a; this.save("NET", a); } [this.dep(), this.arr()].forEach((i) => { if (i) { DC6Online.get(this.net, i, !a); } }); },
 

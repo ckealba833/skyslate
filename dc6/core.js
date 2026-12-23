@@ -1144,7 +1144,7 @@ class DC6Efb extends BaseInstrument {
     }
     pRamp(p) {
         this.head(p);
-        const c = this.box("position:absolute;top:114px;left:1336px;width:600px"), D = this.box("position:absolute;left:0;top:114px;width:1230px;height:1140px"), ex = (n) => this.sim("EXIT OPEN:" + n, "percent"); D.appendChild(this.drawPlane()); dc6Add(p, D, c);
+        const c = this.box("position:absolute;top:114px;left:1326px;width:530px"), D = this.box("position:absolute;left:0;top:114px;width:1230px;height:1140px"), ex = (n) => this.sim("EXIT OPEN:" + n, "percent"); D.appendChild(this.drawPlane()); dc6Add(p, D, c);
         /* Each tag sits beside its place on the aircraft, with a line to it. x and s: inches from the centre line and from the nose. */
         const tag = (l, y, n, st, on, act, x, s) => {
             const wd = y === 312 ? 262 : 292, px = 615 + x * 0.868, py = 30 + s * 0.868, x0 = l ? wd : 1230 - wd, ym = y + 47, k = l ? 1 : -1, bend = Math.max(12, Math.min(Math.abs(px - x0) - 10, Math.abs(px - x0) - Math.abs(py - ym) * 0.8)), col = on ? "#3b45b4" : "#8d9092", ln = this.box("position:absolute;left:0;top:0;width:1230px;height:1140px;pointer-events:none");
@@ -1251,7 +1251,7 @@ class DC6Efb extends BaseInstrument {
     }
     pOptions(p) {
         this.head(p);
-        const col = (l) => { const c = this.box("position:absolute;top:114px;width:920px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(1016);
+        const col = (l) => { const c = this.box("position:absolute;top:114px;width:892px;left:" + l + "px"); p.appendChild(c); return c; }, a = col(0), b = col(964);
         const row = (c, n, bs, h) => { const r = dc6Add(dc6El("x-sw"), dc6El("n", n)); r.style.height = (h || 112) + "px"; bs.forEach((x) => { x.style.marginLeft = "12px"; if (bs.length > 1) { x.style.width = (bs.length === 2 ? 210 : bs.length === 4 ? 134 : 158) + "px"; x.style.padding = "0"; } r.appendChild(x); }); c.appendChild(r); };
         a.appendChild(dc6El("x-sec", "Realism"));
         DC6_OPTS.forEach((o, i) => { const on = this.on(o[1]); a.appendChild(dc6Add(dc6El("x-sw", null, "opt:" + i), dc6El("n", o[0]), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off"))); });
@@ -1267,7 +1267,7 @@ class DC6Efb extends BaseInstrument {
         row(a, "Radios", [this.btn("GNS 430", "radio:gns", sel(g === 0)), this.btn("Bendix", "radio:bendix", sel(g === 2))]);
         const sw = (n, on, act, d) => b.appendChild(dc6Add(dc6El("x-sw", null, act), dc6Add(dc6El("n"), this.box("line-height:46px", "", n), this.box(DC6_ST.sub, "x-mut", d)), dc6El("x-pill" + (on ? " on" : ""), on ? "On" : "Off")));
         row(b, "Cockpit lights", ["Off", "White", "Red", "Flood"].map((n, i) => { const y = this.btn(n, "light:" + i, sel(this.L("CockpitLighting") === i)); return y; }));
-        sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Passengers, cargo and fuel over about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
+        sw("Battery saver", this.eco, "eco", "Slower updates, for busy airports"); sw("Load gradually", this.slow, "slow:toggle", "Loading takes about 5 minutes"); sw("Open pages automatically", this.autoOpen, "auto", "Takeoff at taxi, Descent when it's time"); sw("Type on your keyboard", this.typeWish, "typing", "Starts whenever a box opens. Ctrl stops it.");
         const bad = [this.linked() ? "" : "The cockpit file isn't ours. Another package may be replacing it.", this.saveOk ? "" : "The sim didn't save your settings, so you may need to enter them again next flight."].filter((x) => x).join(" ");
         if (bad) { b.appendChild(this.box("font-size:32px;line-height:42px;margin-top:26px;color:#b32f35", "", bad)); }
     }
@@ -1383,7 +1383,7 @@ class DC6Efb extends BaseInstrument {
         const pw = to ? this.toPower(q) : null;
         if (to) { name("Engine power"); add(this.btn("Wet", "pf:mode,wet", pw.m === "wet" ? "sel" : ""), 210); add(this.btn("Dry", "pf:mode,dry", pw.m === "dry" ? "sel" : ""), 210, true); name("Runway"); add(this.btn("Dry", "pf:slush,0", o.slush ? "" : "sel"), 210); add(this.btn("Slush or water", "pf:slush,1", o.slush ? "sel" : ""), 340); }
         else { name("Flaps"); add(this.btn("Full", "pf:mode,f50", o.mode === "f50" ? "sel" : ""), 210); add(this.btn("40 degrees", "pf:mode,f40", o.mode === "f40" ? "sel" : ""), 280); }
-        const L = this.box("position:absolute;left:0;top:236px;width:860px"), R = this.box("position:absolute;left:912px;right:0;top:236px;bottom:0;padding:22px 36px", "x-card"); dc6Add(p, top, L, R);
+        const L = this.box("position:absolute;left:0;top:236px;width:824px"), R = this.box("position:absolute;left:872px;right:0;top:236px;bottom:0;padding:22px 36px", "x-card"); dc6Add(p, top, L, R);
         L.appendChild(dc6El("x-sec", "Conditions, tap to change"));
         const row = (n, v, src, act) => { const r = this.box("display:flex;align-items:center;height:90px;border-bottom:2px solid #a9abaa", "", null, "pf:" + act); dc6Add(r, this.box("width:290px;font-size:38px", "", n), this.box("flex:1 1 auto;font-size:40px;white-space:nowrap;overflow:hidden" + (v ? "" : ";color:#b32f35"), "x-t", v || "Enter"), this.box(DC6_ST.side, "x-mut", src)); L.appendChild(r); };
         const has = (x) => isFinite(x[0]);
@@ -2171,9 +2171,9 @@ class DC6Efb extends BaseInstrument {
     }
     /* Two ways to begin, side by side. Nothing else until one is chosen. */
     startPage(p) {
-        const c = (l, n, t, s) => { const x = this.box("position:absolute;top:210px;left:" + l + "px;width:950px;height:620px;padding:40px 44px", "x-card"); dc6Add(x, this.box(DC6_ST.title, "", t), this.box("font-size:38px;line-height:52px;margin:8px 0 40px;height:104px", "x-mut", s)); p.appendChild(x); return x; };
+        const c = (l, n, t, s) => { const x = this.box("position:absolute;top:210px;left:" + l + "px;width:910px;height:620px;padding:40px 44px", "x-card"); dc6Add(x, this.box(DC6_ST.title, "", t), this.box("font-size:38px;line-height:52px;margin:8px 0 40px;height:104px", "x-mut", s)); p.appendChild(x); return x; };
         p.appendChild(this.box("position:absolute;left:0;top:112px;font-size:46px;line-height:64px", "", "How do you want to plan this flight?"));
-        const a = c(0, 1, "With SimBrief", this.sbId ? "Loads your latest DC-6 plan: route, passengers, cargo and fuel." : "Add your SimBrief ID in Settings once. The tablet remembers it."), b = c(986, 2, "Without SimBrief", "Pick two airports. The VOR route, altitude and fuel are worked out for you.");
+        const a = c(0, 1, "With SimBrief", this.sbId ? "Loads your latest DC-6 plan: route, passengers, cargo and fuel." : "Add your SimBrief ID in Settings once. The tablet remembers it."), b = c(946, 2, "Without SimBrief", "Pick two airports. The VOR route, altitude and fuel are worked out for you.");
         if (this.planMsg && !this.busy) { const m = a.children[1]; m.textContent = this.planMsg; m.style.color = "#b32f35"; }
         const w = (t, ac, k) => { const x = this.btn(t, ac, k); x.style.cssText = "height:124px;line-height:116px;font-size:46px;margin-bottom:24px"; return x; }, nm = (i) => { const x = DC6Data.airport(i); return i ? i + (x ? ", " + x.name : "") : "choose"; };
         a.appendChild(this.sbId ? w(this.busy ? "Loading" : "Load SimBrief", "load", "dk") : w("Open Settings", "tab:options", "dk"));

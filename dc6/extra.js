@@ -34,7 +34,7 @@ Object.assign(DC6Efb.prototype, {
     pNn(p) {
         const n = this.nn, l = this.nnGet(n.id); if (!l) {
             this.head(p); const cols = [[0, 3], [1, 2], [4, 5]]; cols.forEach((c, i) => {
-                const b = this.box("position:absolute;top:114px;width:612px;left:" + (i * 662) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
+                const b = this.box("position:absolute;top:114px;width:588px;left:" + (i * 634) + "px"); c.forEach((g, k) => { b.appendChild(this.box("font-size:40px;line-height:64px;font-weight:800;border-bottom:4px solid #212326;margin-top:" + (k ? 26 : 0) + "px;color:" + (g ? "#212326" : "#b32f35"), "", DC6_NN[g][0])); DC6_NN[g][1].forEach((x) => { const t = Object.keys(n.done[x[0]] || {}).some((q) => n.done[x[0]][q]); b.appendChild(this.box("height:59px;line-height:57px;font-size:35px;white-space:nowrap;overflow:hidden;border-bottom:2px solid #a9abaa" + (t ? ";font-weight:800" : ""), "", x[1], "nn:open," + x[0])); }); }); p.appendChild(b);
             }); return;
         }
         this.head(p, [this.btn("Clear list", "nn:clear"), this.btn(n.back[n.back.length - 1] ? "Back" : "All lists", "nn:back", "dk")]);
@@ -62,14 +62,14 @@ Object.assign(DC6Efb.prototype, {
     pAtc(p) {
         const net = this.net; this.head(p, [this.btn("VATSIM", "net:VATSIM", net === "VATSIM" ? "sel" : ""), this.btn("IVAO", "net:IVAO", net === "IVAO" ? "sel" : ""), this.btn("Refresh", "net:")]);
         const col = (l, title, i) => {
-            const c = this.box("position:absolute;top:114px;bottom:0;width:932px;left:" + l + "px;padding:22px 34px", "x-card"), e = DC6Online.get(net, i), a = DC6Data.airport(i); p.appendChild(c);
+            const c = this.box("position:absolute;top:114px;bottom:0;width:910px;left:" + l + "px;padding:22px 34px", "x-card"), e = DC6Online.get(net, i), a = DC6Data.airport(i); p.appendChild(c);
             dc6Add(c, dc6Add(this.box("display:flex;align-items:center;height:92px"), this.box("font-size:34px;font-weight:700;color:#3e4044;width:190px", "", title), this.box("font-size:58px;font-weight:700;margin-right:24px", "", i || "Not set"), this.box("font-size:34px;flex:1 1 auto;white-space:nowrap;overflow:hidden", "x-mut", a ? a.name : "")));
             if (!e) { c.appendChild(this.box("font-size:38px;line-height:52px", "x-mut", "Set the flight in Plan.")); return; }
             if (!e.list.length) { c.appendChild(this.box("font-size:38px;line-height:52px;margin-top:14px", "x-mut", e.busy ? "Checking " + net + "." : e.msg || "Nobody is online here.")); }
             e.list.slice(0, 7).forEach((x) => c.appendChild(dc6Add(this.box(DC6_ST.row + ";height:84px"), this.box("flex:1 1 auto;font-size:40px;font-weight:600;white-space:nowrap", "", x[0]), this.box("font-size:46px;white-space:nowrap", "x-t", x[1]))));
             if (e.atis) { c.appendChild(this.box("font-size:34px;line-height:46px;font-weight:700;color:#3e4044;margin-top:24px", "", "ATIS")); c.appendChild(this.box("font-size:32px;line-height:42px;max-height:" + (e.list.length > 4 ? 336 : 504) + "px;overflow:hidden", "x-t", e.atis)); }
         };
-        col(0, "Departure", this.dep()); col(964, "Arrival", this.arr());
+        col(0, "Departure", this.dep()); col(946, "Arrival", this.arr());
     },
     netAct(a) { if (a) { this.net = a; this.save("NET", a); } [this.dep(), this.arr()].forEach((i) => { if (i) { DC6Online.get(this.net, i, !a); } }); },
 
