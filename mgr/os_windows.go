@@ -51,7 +51,7 @@ func simRunning() bool {
 
 /* Windows' own folder picker. "" when it is cancelled */
 func browse() string {
-	c := exec.Command("powershell.exe", "-NoProfile", "-STA", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $o=New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d=New-Object Windows.Forms.FolderBrowserDialog; $d.Description='Choose the folder that holds your add-ons'; if($d.ShowDialog($o) -eq 'OK'){[Console]::Write($d.SelectedPath)}`)
+	c := exec.Command("powershell.exe", "-NoProfile", "-STA", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $o=New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d=New-Object Windows.Forms.FolderBrowserDialog; $d.Description='Choose a folder'; if($d.ShowDialog($o) -eq 'OK'){[Console]::Write($d.SelectedPath)}`)
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	b, _ := c.Output()
 	return strings.TrimSpace(strings.TrimPrefix(string(b), "\ufeff"))

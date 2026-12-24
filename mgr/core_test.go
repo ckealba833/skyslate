@@ -385,3 +385,20 @@ func TestDC6Real(t *testing.T) {
 		}
 	}
 }
+
+/* a tablet knows nothing about the first questions until one was answered, so an update alone asks for no Apply */
+func TestPilot(t *testing.T) {
+	tree(t)
+	was := userStamp("777")
+	for _, q := range []map[string]string{{"sb": "", "wt": "stone"}, {"sb": strings.Repeat("x", 90)}, {"sb": "a\nb"}} {
+		if _, e := api("pilot", q); e == nil {
+			t.Fatal("accepted", q)
+		}
+	}
+	if _, e := api("pilot", map[string]string{}); e != nil || !loadSettings().Welcomed || userStamp("777") != was || pilot() != nil {
+		t.Fatal("empty answers change nothing", e)
+	}
+	if _, e := api("pilot", map[string]string{"sb": "</script>", "wt": "kg"}); e != nil || userStamp("777") == was || userStamp("dc6") == "" || strings.Contains(string(pilot()), "<") {
+		t.Fatal(e, string(pilot()))
+	}
+}

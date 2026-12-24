@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 var mu sync.Mutex
@@ -89,8 +90,8 @@ func handler(tok, host string) http.Handler {
 			h, _ := assets.ReadFile("ui.html")
 			ic, _ := assets.ReadFile("assets/icons.json")
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src data:; connect-src 'self'; frame-ancestors 'none'")
-			io.WriteString(w, strings.NewReplacer("/*ICONS*/{}", string(ic), "__VERSION__", version).Replace(string(h)))
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+			io.WriteString(w, strings.NewReplacer("/*ICONS*/{}", string(ic), "__TOK__", tok).Replace(string(h)))
 			return
 		}
 		if n, ok := strings.CutPrefix(r.URL.Path, "/a/"); ok && good(r.URL.Query().Get("t")) {
@@ -100,8 +101,8 @@ func handler(tok, host string) http.Handler {
 				return
 			}
 			w.Header().Set("Cache-Control", "private, max-age=3600")
-			w.Header().Set("Content-Type", map[string]string{".jpg": "image/jpeg"}[path.Ext(n)])
-			if path.Ext(n) != ".jpg" {
+			w.Header().Set("Content-Type", map[string]string{".jpg": "image/jpeg", ".ttf": "font/ttf"}[path.Ext(n)])
+			if path.Ext(n) == ".js" || path.Ext(n) == ".mjs" {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			}
 			_, _ = w.Write(b)
@@ -181,9 +182,10 @@ func state() map[string]any {
 	for _, d := range documents() {
 		docs = append(docs, map[string]any{"name": d.Name, "pages": d.Pages, "id": d.ID})
 	}
-	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !loadSettings().NoUpdate, "real": realStatus()}
+	set := loadSettings()
+	s := map[string]any{"packages": packages(), "running": simRunning(), "walls": wo, "bad": bad, "checklists": cl, "docs": docs, "data": dataDir(), "version": version, "build": buildID, "update": getUp(), "auto": !set.NoUpdate, "real": realStatus(), "welcomed": set.Welcomed, "simbrief": set.SimBrief, "weight": set.Weight}
 	if packages() != "" {
-		s["community"], s["roots"], s["dir"] = community(), managerRoots(), loadSettings().Dir
+		s["community"], s["roots"], s["dir"] = community(), managerRoots(), set.Dir
 		fs := []Family{}
 		for _, f := range families {
 			fs = append(fs, family(f))
@@ -227,6 +229,18 @@ func api(a string, q map[string]string) (any, error) {
 	case "auto":
 		s := loadSettings()
 		s.NoUpdate = q["on"] != "1"
+		return nil, saveSettings(s)
+	case "pilot":
+		w := q["wt"]
+		if w != "" && w != "kg" && w != "lb" {
+			return nil, errors.New("Choose kilograms or pounds")
+		}
+		n := strings.TrimSpace(q["sb"])
+		if len(n) > 80 || strings.ContainsFunc(n, unicode.IsControl) {
+			return nil, errors.New("That SimBrief username is too long")
+		}
+		s := loadSettings()
+		s.SimBrief, s.Weight, s.Welcomed = n, w, true
 		return nil, saveSettings(s)
 	case "real":
 		return realStatus(), nil

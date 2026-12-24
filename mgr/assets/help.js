@@ -39,9 +39,9 @@ const JET=(b)=>[
  ['freport','Flight report','Times, fuel and landing against your plan, filled in by itself. Add a note and sign it.','Logbook, Flight report',1],
  ['techlog','Technical log','Each aircraft keeps its own defects and service history, by registration.','Logbook, Technical log',1]]],
 ['Make it yours',[
- ['wallpaper','Airline wallpapers','The wallpaper follows your livery. Add your own pictures for any airline.','Wallpapers, in this app',1],
- ['documents','Documents','Your own manuals and pictures, open on the tablet while you fly.','Documents, in this app'],
- ['notes','Notes','Write a clearance or ATIS by hand, or on a blank page.','Notes',1],
+ ['wallpaper','Airline wallpapers','The wallpaper follows your livery. Add your own pictures for any airline.','Your files, Wallpapers, in this app',1],
+ ['documents','Documents','Your own manuals and pictures, open on the tablet while you fly.','Your files, Documents, in this app, or drop them on the tablet'],
+ ['notes','Notes','Write a clearance or ATIS by hand, or type it. Choose Write or Type at the top. Both stay on the same page.','Notes',1],
  ['eco','Battery saver','Updates the tablet less often, for smoother flying on a busy PC.','Quick panel, or Settings',1],
  ['real','On your real tablet','The whole tablet on your iPad, Android tablet or phone, by touch. It fills the screen and keeps it on. Switch it on once in this app, then scan the code on the cockpit tablet.','Settings on the cockpit tablet, Your real tablet',1]]]];
 const HELP={'777':JET(1),'737':JET(0),dc6:[
@@ -84,9 +84,9 @@ const HELP={'777':JET(1),'737':JET(0),dc6:[
  ['real','On your real tablet','The whole tablet on your iPad, Android tablet or phone, by touch. It fills the screen and keeps it on. Switch it on once in this app, then scan the code on the cockpit tablet.','Settings on the cockpit tablet, Your real tablet',1]]]]};
 const FIX=[
 ['Where does the weather come from?','<p>From your sim. Where you are parked, wind, temperature and pressure are measured at your aircraft. For other airports the sim\'s own report comes first, and the internet is the backup. With preset or custom weather, the tablet uses what your aircraft measures. Forecasts are for the real world, because the sim does not share its weather further ahead.</p>'],
-['The old PMDG tablet still shows','<ul><li>Check that the card on <b>Aircraft</b> says <b>Installed</b>, not <b>Switched off</b>.</li><li>Close MSFS completely and start it again.</li><li>Remove any other add-on that changes the tablet.</li></ul>'],
+['The old PMDG tablet still shows','<ul><li>Check that your aircraft, at the top of this app, says <b>Installed</b>, not <b>Switched off</b>.</li><li>Close MSFS completely and start it again.</li><li>Remove any other add-on that changes the tablet.</li></ul>'],
 ['My wallpapers, documents or checklists don\'t show','<p>Click <b>Apply</b> at the bottom of this window, then start MSFS again.</p>'],
-['PMDG updated my aircraft','<p>The card says <b>Reinstall needed</b>. Click <b>Put it on again</b>.</p>'],
+['PMDG updated my aircraft','<p>Choose the aircraft at the top. It says <b>Needs repair</b>. Click <b>Put it on again</b>.</p>'],
 ['What do the runway colours mean?','<p>Green: the wind is within the limits of your aircraft. Amber: close to a limit, or a small tailwind. Red: over a limit, with the reason. The crosswind limits are the most Boeing has demonstrated: 33 kt for the 737 with winglets, 36 kt for the 737-600 and 38 kt for the 777. The tailwind limit is 10 kt. Your airline may use less, so you can change both on the tablet in <b>Settings, Weather, alerts, typing</b>.</p>'],
 ['My flight plan is gone','<p>That is meant to be so. A restarted flight starts with an empty tablet. Tap <b>Load plan</b>, or <b>Flight, Recent plans</b> for an older one. Your logbook, technical log and settings are always kept.</p>'],
 ['A vehicle or connection does not come','<p>The tablet asks PMDG once, and shows <b>Did not come</b> when PMDG does not accept it. Tap it again, or use <b>FS Actions</b> in the FMC. Set the wheel chocks first.</p>'],
@@ -94,4 +94,5 @@ const FIX=[
 ['The real tablet does not connect','<ul><li>Use the same Wi-Fi as your PC. Guest Wi-Fi does not work.</li><li>If Windows asks about the network, choose <b>Private networks</b> and <b>Allow</b>.</li><li>In Windows Settings, your Wi-Fi must be set to <b>Private network</b>.</li><li>It only connects while a PMDG aircraft with SkySlate is loaded, or while this app is open.</li></ul>'],
 ['The screen of my tablet turns off, or I leave the page by accident','<ul><li>Tap the page once: it fills the screen and keeps it on. If it left full screen, tap <b>Full screen</b> at the top.</li><li>If the screen still turns off, set a longer <b>Screen timeout</b> in your tablet\'s own display settings.</li><li>On Android, <b>App pinning</b> in the security settings stops a swipe from leaving the page.</li></ul>'],
 ['A chart does not show on my real tablet','<p>Navigraph charts are sent from the cockpit. For LIDO charts, this app gets the picture from the internet. When that is not possible, the page says so, and the chart still shows on the tablet in the cockpit.</p>'],
-['Go back to the PMDG tablet','<p>Click <b>Uninstall</b> on the aircraft\'s card. PMDG\'s own files were never changed.</p>']];
+['Change my SimBrief username or weights','<p>For all tablets at once: open <b>Settings</b> in this app, change it under <b>For all your tablets</b>, then click <b>Apply</b>. For one tablet: open <b>Settings</b> on that tablet.</p>'],
+['Go back to the PMDG tablet','<p>Choose the aircraft at the top, then click <b>Uninstall</b>. PMDG\'s own files were never changed.</p>']];

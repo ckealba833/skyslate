@@ -5,7 +5,6 @@ package main
    Nothing of PMDG's is shipped, and PMDG's folder is only read. */
 
 import (
-	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -240,6 +240,6 @@ func dc6Build(vs []Variant, pl, files map[string][]byte, mk *Marker) (notes []st
 			files[base+p] = b
 		}
 	}
-	files[base+"dc6.js"] = append(bytes.Clone(files[base+"dc6.js"]), cockpitLink("dc6")...)
+	files[base+"dc6.js"] = slices.Concat(files[base+"dc6.js"], pilot(), cockpitLink("dc6"))
 	return notes, nil
 }

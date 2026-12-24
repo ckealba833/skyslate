@@ -21,7 +21,7 @@ import (
 	"unicode/utf16"
 )
 
-const version = "4.5.1"
+const version = "4.6.0"
 const appName = "SkySlate EFB"
 
 /* every aircraft SkySlate can go on, in the order they are shown */
@@ -59,6 +59,9 @@ type Settings struct {
 	Real     bool              `json:"realTablet"`
 	Key      string            `json:"cockpitKey,omitempty"`
 	Token    string            `json:"realTabletKey,omitempty"`
+	Welcomed bool              `json:"welcomed,omitempty"` // the first questions were answered
+	SimBrief string            `json:"simbrief,omitempty"`
+	Weight   string            `json:"weight,omitempty"` // kg, lb, or "" = as it is on each tablet
 }
 
 /* ---------- places ---------- */
@@ -78,7 +81,7 @@ func custDir() string { return filepath.Join(dataDir(), "Wallpapers", "Custom") 
 func listDir() string { return filepath.Join(dataDir(), "Checklists") }
 func docDir() string  { return filepath.Join(dataDir(), "Documents") }
 
-const wallHelp = "Airline folder: name each picture with the airline's ICAO code, like PAL.jpg or PAL.png.\r\nIt shows by itself on aircraft with that airline's livery.\r\n\r\nPAL_RETRO.jpg: a picture for one special livery. Choose that livery in the SkySlate manager, Liveries.\r\n\r\nCustom folder: any picture. Choose it on the tablet in Settings, Wallpaper.\r\n\r\nAfter adding pictures, open the SkySlate manager and click Apply, then start MSFS.\r\n"
+const wallHelp = "Airline folder: name each picture with the airline's ICAO code, like PAL.jpg or PAL.png.\r\nIt shows by itself on aircraft with that airline's livery.\r\n\r\nPAL_RETRO.jpg: a picture for one special livery. Choose that livery in the SkySlate app, Airline codes.\r\n\r\nCustom folder: any picture. Choose it on the tablet in Settings, Wallpaper.\r\n\r\nAfter adding pictures, open the SkySlate app and click Apply, then start MSFS.\r\n"
 const listHelp = "AIRCRAFT: 777\r\nNAME: My checklist\r\n# Lines that start with # are ignored. AIRCRAFT can be 737, 777, 737-800, 777-300ER or ALL.\r\n\r\n[Before start]\r\nParking brake | Set | @brake\r\nBeacon | ON | @beacon\r\nDoors | Closed\r\n\r\n[After landing]\r\nFlaps | UP | @flaps_up\r\n\r\n# For non-normal checklists, add a line TYPE: NON-NORMAL below NAME. They get their own page on the tablet.\r\n# There, a line without | is a heading, such as: If the light stays on. Start a warning with !\r\n# The part after the second line ticks the item by itself. You can leave it out.\r\n# Available: @brake @brake_off @beacon @beacon_off @strobe @landing_lights @landing_lights_off @taxi_light\r\n# @flaps @flaps_up @gear_down @gear_up @engines @engines_off @spoilers_armed @seatbelts @trim @fuel\r\n"
 
 func setup() error {
@@ -339,10 +342,21 @@ func checklists() (o []List) {
 	return
 }
 
-/* the user's own files. The DC-6 has none */
+/* the SimBrief username and weight unit chosen here, for every tablet. A tablet takes each of them once, so it can still be changed there */
+func pilot() []byte {
+	s := loadSettings()
+	if s.SimBrief == "" && s.Weight == "" {
+		return nil
+	}
+	b, _ := json.Marshal(map[string]string{"sb": s.SimBrief, "wt": s.Weight})
+	return []byte("window.SKYSLATE_PILOT=" + ascii(string(b)) + ";\n")
+}
+
+/* the user's own files. The DC-6 has only the lines above */
 func userStamp(fam string) string {
 	var b bytes.Buffer
 	b.Write(cockpitLink(fam))
+	b.Write(pilot())
 	if fam == "dc6" {
 		if b.Len() == 0 {
 			return ""
@@ -685,7 +699,7 @@ func build(fam, ver string) (map[string][]byte, []string, error) {
 	j := func(v any) string { b, _ := json.Marshal(v); return ascii(string(b)) }
 	js := "window.SKYSLATE_CONFIG=" + j(map[string]string{"family": fam, "base": "/Pages/VCockpit/Instruments/SkySlate" + fam}) +
 		";\nwindow.SKYSLATE_CHECKLISTS=" + j([]List{{fam, string(pl["checklist.txt"])}}) +
-		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n" + string(cockpitLink(fam))
+		";\nwindow.SKYSLATE_USER=" + j(map[string]any{"wallpapers": use, "checklists": cl, "liveries": livMap(), "documents": docs}) + ";\n" + string(pilot()) + string(cockpitLink(fam))
 	files[base+"skyslate.js"] = append([]byte(js), pl["core.js"]...)
 	return finish(fam, files, &mk), notes, nil
 }
