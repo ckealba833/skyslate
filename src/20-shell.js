@@ -56,7 +56,7 @@ var CSS = `
 .seg{display:flex;background:var(--c2);border-radius:28px;padding:4px}.hdr .seg{background:var(--c1)}#sky .seg button{height:48px;padding:0 18px;border-radius:24px;font-size:18px;font-weight:500;white-space:nowrap;display:flex;align-items:center;justify-content:center}#sky .seg .ic{margin-right:9px}#sky .seg button.on{background:var(--p);color:var(--op)}
 .li{cursor:default;width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;min-height:60px;border-top:1px solid var(--line);font-size:20px}.li:first-child{border-top:0}
 .chip{border-radius:8px;padding:6px 12px;font-size:17px;font-weight:500;background:var(--c3);color:var(--on);white-space:nowrap}.chip.w{background:var(--wc);color:var(--owc)}.chip.h{background:var(--pc);color:var(--opc)}.chip.r{background:#BA1A1A;color:#fff}.chip.g{background:#1B6B3C;color:#fff}.chip.b{background:#1D64B8;color:#fff}.chip.v{background:#7A2E9E;color:#fff}
-#sky .fld{height:52px;border:0;border-radius:12px;background:var(--c2);color:var(--on);font-size:20px;padding:0 18px;outline:none;width:100%}#sky .fld:focus{box-shadow:inset 0 0 0 2px var(--p)}
+#sky .fld{height:52px;border:0;border-radius:12px;background:var(--c2);color:var(--on);font-size:20px;padding:0 18px;outline:none;width:100%}#sky .fld:focus{box-shadow:inset 0 0 0 2px var(--p)}#sky .ntf{position:absolute;left:0;width:100%;background:transparent;border-radius:18px;font-size:34px;font-weight:500}#sky .ntf::placeholder{color:var(--ov);font-size:22px;font-weight:400;opacity:1}
 .sw{width:58px;height:34px;border-radius:17px;background:var(--line);position:relative;flex:none}.sw i{position:absolute;left:4px;top:4px;width:26px;height:26px;border-radius:13px;background:var(--ov)}.sw.on{background:var(--p)}.sw.on i{left:28px;background:var(--op)}
 .scroll{overflow-x:hidden;overflow-y:auto}.scroll::-webkit-scrollbar{width:6px}.scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}.scroll::-webkit-scrollbar-track{background:transparent}
 .app{position:absolute;left:0;top:0;width:100%;height:100%;background-color:var(--bg);padding:66px 0 56px;display:none;flex-direction:column}.app.show{display:flex}
@@ -114,10 +114,13 @@ function cover(on) { var s = $('sky'), up = ['sky-dlg', 'sky-quick', 'sky-lock',
 /* ---------- typing: on-screen or real keyboard ---------- */
 var KB = {
     el: null, up: true,
+    /* the app on screen may make room for the keyboard */
+    tell: function (el) { var a = SKY.cur && SKY.apps[SKY.cur]; if (a && a.kb) { a.kb(el); } },
     open: function (el) {
         this.close(); this.el = el; safe(function () { Focuser.lastInputFocused = el; });
         if (Store.get('osk', true)) { this.num = el.getAttribute('data-num') === '1'; this.up = el.getAttribute('data-up') !== '0'; this.draw(); $('sky-kb').style.display = 'block'; el.style.boxShadow = 'inset 0 0 0 2px var(--p)'; }
         else { el.focus(); safe(function () { Focuser.focusView(el.id, el.value); }); }
+        this.tell(el);
     },
     draw: function () {
         var up = this.up, rows = this.num ? ['123', '456', '789', '.0-/'] : ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm-./'], k = function (c) { return '<button class="key" data-act="key" data-a="' + c + '">' + (up ? c.toUpperCase() : c) + '</button>'; };
@@ -127,7 +130,7 @@ var KB = {
         var e = this.el; if (!e) { return; } if (c === 'DONE') { this.close(true); return; } if (c === 'SHIFT') { this.up = !this.up; this.draw(); return; }
         e.value = c === 'BACK' ? e.value.slice(0, -1) : e.value + (this.up ? c.toUpperCase() : c); fire(e, 'input');
     },
-    close: function (ok) { var e = this.el; if (!e) { return; } this.el = null; $('sky-kb').style.display = 'none'; e.style.boxShadow = ''; safe(function () { Focuser.lastInputFocused = e; Focuser.unfocusView(e.id); }); if (ok) { fire(e, 'change'); } else { safe(function () { e.blur(); }); } }
+    close: function (ok) { var e = this.el; if (!e) { return; } this.el = null; $('sky-kb').style.display = 'none'; e.style.boxShadow = ''; safe(function () { Focuser.lastInputFocused = e; Focuser.unfocusView(e.id); }); if (ok) { fire(e, 'change'); } else { safe(function () { e.blur(); }); } this.tell(null); }
 };
 function fire(e, n) { var v; try { v = new Event(n, { bubbles: true }); } catch (x) { v = document.createEvent('Event'); v.initEvent(n, true, true); } e.dispatchEvent(v); }
 

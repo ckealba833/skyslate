@@ -115,7 +115,9 @@ SKY.query = function (soon) { var n = Date.now(), w = (soon === true ? 1200 : 26
 var Prefs = {
     keys: ['weight_unit', 'distance_unit', 'altitude_unit', 'length_unit', 'temperature_unit', 'pressure_unit', 'speed_unit', 'airspeed_unit', 'simbrief_id', 'atc_network', 'hoppie_id', 'sayintentions_id', 'start_screen_on'],
     val: function (k) { return safe(function () { return Settings[k]; }); },
-    start: function () { var ch = false, acc = false, s = this; this.keys.forEach(function (k) { var own = Store.get('ps-' + k, null), v = s.val(k); if (own === null) { if (v !== undefined && v !== null) { Store.set('ps-' + k, v); } } else if ('' + own !== '' + v) { safe(function () { Settings.updateSetting(k, own); }); ch = true; if (/_id$|network/.test(k)) { acc = true; } } }); if (ch) { safe(function () { bus().getPublisher().pub('prefs_saved', true); }); } return acc; },
+    /* what was typed in the SkySlate app on the PC: taken once, so it can still be changed here */
+    pc: function () { var P = window.SKYSLATE_PILOT || {}; [['sb', 'simbrief_id'], ['wt', 'weight_unit']].forEach(function (x) { var v = P[x[0]]; if (v && Store.get('pc-' + x[0], '') !== v) { Store.set('pc-' + x[0], v); Store.set('ps-' + x[1], v); } }); },
+    start: function () { this.pc(); var ch = false, acc = false, s = this; this.keys.forEach(function (k) { var own = Store.get('ps-' + k, null), v = s.val(k); if (own === null) { if (v !== undefined && v !== null) { Store.set('ps-' + k, v); } } else if ('' + own !== '' + v) { safe(function () { Settings.updateSetting(k, own); }); ch = true; if (/_id$|network/.test(k)) { acc = true; } } }); if (ch) { safe(function () { bus().getPublisher().pub('prefs_saved', true); }); } return acc; },
     set: function (k, v) { Store.set('ps-' + k, v); safe(function () { Settings.updateSetting(k, v); }); }
 };
 function setUnit(k, v) { Prefs.set(k + '_unit', v); safe(function () { bus().getPublisher().pub('prefs_saved', true); }); }

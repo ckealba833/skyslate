@@ -13,12 +13,13 @@ Better tablets for the PMDG 777, 737 and DC-6 in Microsoft Flight Simulator 2024
 
 1. Download **SkySlate.exe** from [Releases](../../releases/latest).
 2. Close MSFS. If you use another add-on that changes the tablet, uninstall it first.
-3. Open SkySlate.exe, then click **Install** on your aircraft.
-4. Start MSFS and open the tablet.
+3. Open SkySlate.exe and check the few settings it asks for the first time.
+4. Choose your aircraft at the top, then click **Install**.
+5. Start MSFS and open the tablet.
 
 Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
 
-The app and each tablet update on their own from this page. SkySlate.exe downloads only the tablet you install or update, and a tablet only changes when you click **Update** on its card. PMDG's own files are never changed, so Uninstall brings the original tablet back.
+The app and each tablet update on their own from this page. SkySlate.exe downloads only the tablet you install or update, and a tablet only changes when you click **Update**. PMDG's own files are never changed, so Uninstall brings the original tablet back.
 
 The DC-6 needs a few changed cockpit files. SkySlate makes them on your PC from your own copy of the aircraft, and none are included here. Questions are answered under **Help** in the app.
 
@@ -32,9 +33,13 @@ MSFS starts a small hidden helper from its own start list (`exe.xml`). The helpe
 
 SkySlate installs to your Community folder. To keep it somewhere else, open **Settings, Install folder**. Library folders from MSFS Addon Manager are listed there, and you can choose any other folder. SkySlate then puts a link in Community, the same kind MSFS Addon Manager uses, so you can switch it on and off there.
 
+## One setting for all tablets
+
+Your SimBrief username and kilograms or pounds are asked at the first launch and are in **Settings** after that. They go to all three tablets. You can still change them on each tablet.
+
 ## Pictures and checklists
 
-Add wallpapers, manuals (PDF, pictures or text) and checklists in the app. They live in `Documents\SkySlate`. Name a picture `PAL.jpg` in `Wallpapers\Airline` to show it on PAL liveries. Click **Apply** in the app after any change.
+Add wallpapers, manuals (PDF, pictures or text) and checklists in the app, or drop them on the tablet you see there. They live in `Documents\SkySlate`. Name a picture `PAL.jpg` in `Wallpapers\Airline` to show it on PAL liveries. Click **Apply** in the app after any change.
 
 ## For development
 

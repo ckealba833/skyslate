@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.7.0";
+const DC6_VERSION = "1.7.1";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -704,8 +704,16 @@ class DC6Efb extends BaseInstrument {
     save(key, val) { this.kept[key] = true; this.saveOk = DC6Store.set(key, val); this.unsaved = this.unsaved || {}; if (this.saveOk) { delete this.unsaved[key]; } else { this.unsaved[key] = val; } }
     /* A setting the sim didn't store is tried again, or the old one would come back next time. */
     saveAgain() { const u = this.unsaved || {}, k = Object.keys(u); if (!k.length || Date.now() - (this.savedAt || 0) < 5000) { return; } this.savedAt = Date.now(); k.forEach((x) => { if (DC6Store.set(x, u[x])) { delete u[x]; } }); }
+    /* What was typed in the SkySlate app on the PC: taken once, so it can still be changed here. */
+    fromPC() {
+        const P = window.SKYSLATE_PILOT || {}, take = (key, v, f) => { if (v && DC6Store.get("PC_" + key) !== v) { f(); this.save(key, v); DC6Store.set("PC_" + key, v); this.next = 0; } };
+        if (this.kb) { return; }
+        if (!this.kept.SIMBRIEF) { take("SIMBRIEF", P.sb, () => { this.sbId = P.sb; }); }
+        if (!this.kept.UNITS) { take("UNITS", P.wt === "kg" ? "kg" : P.wt === "lb" ? "lb" : "", () => { this.units = P.wt; }); }
+    }
     /* The sim's storage can wake up a little after the tablet, so keep looking for half a minute. */
     restore() {
+        if (this.restN > 2) { this.fromPC(); }
         const id = this.kept.SIMBRIEF ? "" : DC6Store.get("SIMBRIEF"), u = this.kept.UNITS ? "" : DC6Store.get("UNITS");
         if (u && u !== this.units) { this.units = u === "kg" ? "kg" : "lb"; this.next = 0; }
         const f = this.kept.SMOKE ? "" : DC6Store.get("SMOKE"); if (f && !this.smokePending && f !== this.smokeSet) { this.smokeSet = f; this.send([["L:DC6EFB_SMOKE_OFF", f === "OFF" ? 1 : 0]]); }
