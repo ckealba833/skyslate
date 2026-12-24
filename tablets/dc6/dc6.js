@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.7.1";
+const DC6_VERSION = "1.7.2";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -661,7 +661,7 @@ class DC6Efb extends BaseInstrument {
         else if (k === "cop") { this.copAct(Number(a)); return; }
         else if (k === "theme") { this.theme = a; this.save("THEME", a); this.themeCheck(); }
         else if (k === "logclear") { const o = this.logs; this.logs = []; DC6Store.set("LOG", "[]"); this.toast("Flight log cleared.", 10000, () => { this.logs = o; DC6Store.set("LOG", JSON.stringify(o)); }); }
-        else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.mapFor = ""; }); }
+        else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes, this.pf]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.pf = o[7]; this.mapFor = ""; }); }
         else if (k === "ofpz") { const z = this.ofpZ = a === "fit" ? 1 : Math.max(0.6, Math.min(3, (this.ofpZ || 1) * (a === "in" ? 1.2 : 1 / 1.2))), n = this.el("xScroll"), t = this.el("xOfp"); if (t) { const f = n.scrollTop / Math.max(1, n.scrollHeight), x = n.scrollLeft / Math.max(1, n.scrollWidth); this.ofpSize(t, z); n.scrollTop = f * n.scrollHeight; n.scrollLeft = x * n.scrollWidth; this.scrollPos.ofp = n.scrollTop; this.scrollPos.ofpX = n.scrollLeft; this.paintInk(); } return; }
         else if (k === "night") { c.night = !c.night; this.showPage(c.page); }
         else if (k === "key") { this.key(a); return; }
@@ -1229,7 +1229,7 @@ class DC6Efb extends BaseInstrument {
             grid.appendChild(c);
         });
         const s = this.box("position:absolute;left:1262px;right:0;top:114px;bottom:0;padding:22px 34px", "x-card"), over = w.gross - w.max;
-        const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = this.ground() ? w.gross - trip : w.gross;
+        const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = this.ground() ? w.gross - trip : this.landLb() || w.gross;
         dc6Add(s, this.box("font-size:36px;font-weight:600;line-height:44px", "", "Current weight"), this.box("font-size:80px;line-height:92px;white-space:nowrap", "x-t", this.wt(w.gross)));
         const bar = dc6El(""); bar.style.cssText = "background:" + (over > 1 ? "#b32f35" : "#212326") + ";width:" + Math.max(0, Math.min(100, 100 * w.gross / w.max || 0)).toFixed(1) + "%";
         dc6Add(s, dc6Add(dc6El("x-bar"), bar), this.box("font-size:36px;line-height:50px", "", "Maximum " + this.wt(w.max)));
@@ -1344,6 +1344,17 @@ class DC6Efb extends BaseInstrument {
         right.appendChild(f);
     }
 
+    /* What you will weigh at the landing, in pounds: now, less the fuel still to burn. Level in the cruise that is what the engines really use,
+       for the way that is left. In the climb and descent it is the plan's fuel, corrected by what the cruise has shown. NaN when it isn't known. */
+    landLb() {
+        const n = Date.now(), c = this.lwC; if (c && n - c.at < 5000) { return c.v; }
+        const w = this.weights(), l = this.left(), done = (v) => { this.lwC = { at: n, v: v }; return v; }; if (this.ground()) { this.lwK = 0; } if (this.ground() || !l || !isFinite(w.gross)) { return done(NaN); }
+        const r = this.routePts().pts, me = this.me(), i = me && r.length > 1 ? this.legNow(r) : 0; let nm = l.nm; if (i) { let s = this.gc(me, r[i]); for (let k = i + 1; k < r.length; k++) { s += this.gc(r[k - 1], r[k]); } if (s < l.nm * 1.6) { nm = Math.max(nm, s); } }
+        const j = this.plan, d = j ? dc6Num((j.general || {}).route_distance) : NaN, own = j ? NaN : this.ownTrip(), base = j && d > 0 ? this.sbWt((j.fuel || {}).enroute_burn) * Math.min(1, nm / d) : own;
+        const gs = this.sim("GROUND VELOCITY", "knots"), fl = this.flow(), vs = this.sim("VERTICAL SPEED", "feet per minute"), live = Math.abs(vs) < 300 && gs > 120 && fl > 800 && this.sim("PLANE ALT ABOVE GROUND", "feet") > 3000 ? fl * nm / gs : NaN;
+        if (isFinite(live) && base > 50) { const k = Math.max(0.6, Math.min(1.6, live / base)); this.lwK = this.lwK ? this.lwK + (k - this.lwK) * 0.15 : k; }
+        const burn = isFinite(base) ? base * (this.lwK || 1) : live; return done(isFinite(burn) ? Math.round((w.gross - Math.min(w.fuel, Math.max(0, burn))) / 50) * 50 : NaN);
+    }
     /* ----- takeoff and landing ----- */
     perfInputs(side) {
         const o = this.pf[side], j = this.plan, to = side === "to", icao = o.apt || (to ? this.dep() : this.arr()), pa_ = j ? (to ? j.origin : j.destination) : null, mine = pa_ && dc6Str(pa_.icao_code) === icao ? pa_ : null, air = DC6Data.airport(icao), rw = DC6Data.runways(icao), w = this.weights(), g = this.ground();
@@ -1361,7 +1372,7 @@ class DC6Efb extends BaseInstrument {
         const hit = q.hit = find(q.rwy[0]), hdg = hit ? hit.hdg : parseInt(q.rwy[0], 10) * 10 + mag;
         q.len = pick("len", hit ? hit.len - (to ? 0 : hit.disp) : NaN, q.src === "sim" ? "sim" : "airport list");
         const trip = j ? this.sbWt((j.fuel || {}).enroute_burn) + (this.sbWt((j.fuel || {}).taxi) || 0) : this.ownTrip();
-        q.lb = o.lb !== undefined ? [o.lb, "typed"] : o.plan && j ? [this.sbWt((j.weights || {})[to ? "est_tow" : "est_ldw"]), "SimBrief"] : !to && g && isFinite(trip) ? [w.gross - trip, "now less trip fuel"] : [w.gross, "aircraft now"];
+        q.lb = o.lb !== undefined ? [o.lb, "typed"] : o.plan && j ? [this.sbWt((j.weights || {})[to ? "est_tow" : "est_ldw"]), "SimBrief"] : !to && g && isFinite(trip) ? [w.gross - trip, "now less trip fuel"] : !to && !g && isFinite(this.landLb()) ? [this.landLb(), "forecast"] : [w.gross, "aircraft now"];
         q.elev = pick("elev", mine ? dc6Num(mine.elevation) : air ? air.elev : parked ? this.sim("GROUND ALTITUDE", "feet") : NaN, mine ? "SimBrief" : air ? "airport list" : "aircraft now");
         q.oat = pick("oat", live ? this.sim("AMBIENT TEMPERATURE", "celsius") : m.oat, src); q.wind = pick("wind", q.rwy[0] ? along(hdg) : NaN, src); q.cross = q.rwy[0] ? q.across(hdg) : NaN;
         q.slope = o.slope !== undefined ? [o.slope, "typed"] : [0, "assumed"];
@@ -1954,7 +1965,7 @@ class DC6Efb extends BaseInstrument {
     tankMins(w, i) { const s = w.now.sel[i], f = this.sim("ENG FUEL FLOW PPH:" + (i + 1), "pounds per hour"); if (!(f > 50) || !s) { return NaN; } const both = w.now.x[i < 2 ? 0 : 1] === 1 && !w.now.sel[[1, 0, 3, 2][i]] ? 2 : 1; return w.q[s === 2 ? i : i + 4] / (f * both) * 60; }
     pFuelF(p) {
         this.head(p, this.unitBtns());
-        const fl = this.flow(), tot = this.sim("FUEL TOTAL QUANTITY WEIGHT", "pounds"), gs = this.sim("GROUND VELOCITY", "knots"), h = fl > 100 ? tot / fl : NaN, l = this.left(), fly = !this.ground() && gs > 60, at = fly && l && isFinite(h) ? tot - fl * l.nm / gs : NaN, w = this.fuelPlan();
+        const fl = this.flow(), tot = this.sim("FUEL TOTAL QUANTITY WEIGHT", "pounds"), gs = this.sim("GROUND VELOCITY", "knots"), h = fl > 100 ? tot / fl : NaN, l = this.left(), fly = !this.ground() && gs > 60, lw = this.landLb(), W = this.weights(), at = fly && isFinite(lw) ? lw - (W.gross - W.fuel) : fly && l && isFinite(h) ? tot - fl * l.nm / gs : NaN, w = this.fuelPlan();
         const top = this.box(DC6_ST.band); p.appendChild(top);
         [["Fuel on board", this.wt(tot)], ["Flow", isFinite(h) ? this.wt(fl) + "/h" : "--"], ["Lasts", isFinite(h) ? this.hm(h * 3600) : "--"], ["Range", fly && isFinite(h) ? dc6Thousands(h * gs) + " nm" : "--"], ["At " + (this.arr() || "arrival"), isFinite(at) ? this.wt(Math.max(0, at)) : "--", isFinite(at) && at < fl * 0.75]].forEach((x, i) => top.appendChild(dc6Add(this.box("flex:1 1 0;padding:16px 24px" + (i ? ";margin-left:16px" : ""), "x-card"), this.box(DC6_ST.cap, "", x[0]), this.box("font-size:52px;line-height:76px;white-space:nowrap" + (x[2] ? ";color:#b32f35" : ""), "x-t", x[1]))));
         const g = this.box("position:absolute;left:0;top:322px;width:1130px"); p.appendChild(g);
@@ -2776,7 +2787,7 @@ Object.assign(DC6Efb.prototype, {
         if (this.menu === "speed") { this.menuBox(p, "right:0;top:104px", [["Everything", "all"], ["Fuel", "fuel"]].concat(this.cargoPlane() ? [] : [["Passengers", "pax"]], [["Cargo", "cargo"]]).map((x) => [x[0] + ": " + (W[x[1] === "all" ? this.speedAll() : this.spd[x[1]]] || "Mixed"), "Tap for the next speed", "speed:" + x[1], (x[1] === "all" ? this.speedAll() : this.spd[x[1]]) !== "I"])); }
         const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:0;top:114px;width:892px;bottom:0"), R = this.box("position:absolute;left:964px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
         const head = (t, r) => dc6Add(this.box("display:flex;height:56px;line-height:52px;border-bottom:4px solid #212326"), this.box("flex:1 1 auto;font-size:40px;font-weight:800", "", t), this.box("font-size:32px;color:#55585c", "", r || "")); L.appendChild(head("On board", "Tap a figure to write it"));
-        const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : w.gross; let y = 56;
+        const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : this.landLb() || w.gross; let y = 56;
         /* label, figure, buttons or limit. note: red pen beside the figure */
         const row = (o) => {
             const H = 94, r = this.box("position:absolute;left:0;top:" + y + "px;width:892px;height:" + H + "px;border-bottom:2px solid #a9abaa"), v = String(o.v); y += H;

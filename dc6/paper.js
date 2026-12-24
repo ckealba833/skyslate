@@ -95,7 +95,7 @@ Object.assign(DC6Efb.prototype, {
         if (this.menu === "speed") { this.menuBox(p, "right:0;top:104px", [["Everything", "all"], ["Fuel", "fuel"]].concat(this.cargoPlane() ? [] : [["Passengers", "pax"]], [["Cargo", "cargo"]]).map((x) => [x[0] + ": " + (W[x[1] === "all" ? this.speedAll() : this.spd[x[1]]] || "Mixed"), "Tap for the next speed", "speed:" + x[1], (x[1] === "all" ? this.speedAll() : this.spd[x[1]]) !== "I"])); }
         const num = (x) => isFinite(x) ? dc6Thousands(this.units === "kg" ? x * KG_PER_LB : x) : "--", L = this.box("position:absolute;left:0;top:114px;width:892px;bottom:0"), R = this.box("position:absolute;left:964px;right:0;top:114px;bottom:0"); dc6Add(p, L, R);
         const head = (t, r) => dc6Add(this.box("display:flex;height:56px;line-height:52px;border-bottom:4px solid #212326"), this.box("flex:1 1 auto;font-size:40px;font-weight:800", "", t), this.box("font-size:32px;color:#55585c", "", r || "")); L.appendChild(head("On board", "Tap a figure to write it"));
-        const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : w.gross; let y = 56;
+        const zf = w.gross - w.fuel, trip = this.plan ? this.sbWt((this.plan.fuel || {}).enroute_burn) + (this.sbWt((this.plan.fuel || {}).taxi) || 0) : this.ownTrip(), ldg = g ? w.gross - trip : this.landLb() || w.gross; let y = 56;
         /* label, figure, buttons or limit. note: red pen beside the figure */
         const row = (o) => {
             const H = 94, r = this.box("position:absolute;left:0;top:" + y + "px;width:892px;height:" + H + "px;border-bottom:2px solid #a9abaa"), v = String(o.v); y += H;

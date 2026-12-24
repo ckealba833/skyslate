@@ -210,7 +210,7 @@ var Plan = {
         var z = d.zulu, pt = mix('t'), pf = mix('f'), fly = !d.ground && this.log[0], base = fly ? z - pt : (p.off !== null ? p.off % 86400 : z), tod = null;
         for (i = 1; i < fx.length; i++) { if (fx[i].k === 'tod') { tod = fx[i]; } }
         if (!tod) { tod = { d: p.dist - ((p.fl || 35000) - p.arr.elev) / 318 - 8 }; tod.t = null; for (i = 1; i < fx.length; i++) { if (fx[i].d >= tod.d) { a = fx[i - 1]; b = fx[i]; tod.t = a.t + (b.t - a.t) * (tod.d - a.d) / Math.max(.1, b.d - a.d); break; } } }
-        var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : 0, res = (p.fuel.alt || 0) + (p.fuel.res || 0), K = fly ? this.trend(pf) : 1, land = fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[fx.length - 1].f) * K : fx[fx.length - 1].f + dF;
+        var dF = fly && d.fuel !== null && pf !== null ? d.fuel - pf : fly ? 0 : this.extra(), res = (p.fuel.alt || 0) + (p.fuel.res || 0), K = fly ? this.trend(pf) : 1, land = fly && d.fuel !== null && pf !== null ? d.fuel - (pf - fx[fx.length - 1].f) * K : fx[fx.length - 1].f + dF;
         /* The plan's times for what is left, stretched by how fast you really go over the ground. Only in the cruise, and only up to the top of descent */
         var L0 = fb.d - fa.d, T0 = fb.t - fa.t, hi = Math.max(fa.alt || 0, fb.alt || 0) > (p.fl || 35000) * 0.8, tt = tod.t || 0; if (!fly) { this.sp = null; } else if (hi && L0 > 15 && T0 > 90 && d.gs > 250 && Math.abs(d.vs) < 400) { var sr = clamp(L0 / T0 * 3600 / d.gs, 0.8, 1.25); this.sp = this.sp ? this.sp + (sr - this.sp) * 0.08 : sr; }
         var K2 = this.sp && pt < tt ? this.sp - 1 : 0, more = function (t) { return K2 ? Math.max(0, Math.min(t, tt) - pt) * K2 : 0; }, end = fx[fx.length - 1].t;
@@ -224,6 +224,26 @@ var Plan = {
         N.todD = td - D.tod; N.wind = D.tail; N.shift = D.tod - D.still; if (fly) { N.todT = N.todD / Math.max(d.gs, 200) * 3600; }
         N.path = a0 - Math.min(D.top, Desc.alt(td)); N.need = td > 1 && d.gs > 60 ? Math.min(0, (Desc.alt(to) - a0) / ((td - to) / d.gs * 60)) : 0;
         return this.now;
+    },
+    /* The one place for weights, in kg. z: without fuel, g: now. On the ground they are PMDG's own, which follow the loading. In the air PMDG's
+       gross weight does not always follow the fuel, so there it is the weight without fuel plus the fuel aboard */
+    mass: function () {
+        var d = Sim.d, f = d.fuel, lb = function (v) { v = Sim.n(v, v[1] === ':' ? 'number' : 'pounds'); return v > 1000 ? v * 0.453592 : null; }, z = lb('L:ZFW_Lvar'), g = lb('L:GW_Lvar'), tw, s; if (f === null || f === undefined) { return { z: z, g: g }; }
+        if (d.ground) { return { z: z || (g ? g - f : null), g: g || (z ? z + f : null) }; } tw = lb('TOTAL WEIGHT'); s = tw ? tw - f : g ? g - f : null; if (!z || (tw && Math.abs(z - s) > s * 0.03)) { z = s; } return { z: z, g: z ? z + f : null };
+    },
+    gwLb: function () { var g = this.mass().g; return g ? g / 0.453592 : null; },
+    /* the captain's extra fuel counts everywhere, not only on the page where it is signed */
+    extra: function () { return Store.get('fl-fin', {}).add || 0; }, ramp: function () { return this.p ? (this.p.fuel.ramp || 0) + this.extra() : 0; }, rampN: function () { return this.extra() ? 'Final ' : 'Plan '; },
+    /* the runway you chose in Performance, or else the plan's */
+    rw: function (a) { return Store.get('fl-rw', {})[a.icao] || a.rwy || ''; }, rwOwn: function (a) { var r = Store.get('fl-rw', {})[a.icao]; return !!r && r !== a.rwy; },
+    setRw: function (a, id) { var o = Object.assign({}, Store.get('fl-rw', {})), was = this.rw(a); if (id && id !== a.rwy) { o[a.icao] = id; } else { delete o[a.icao]; } Store.set('fl-rw', o); if (this.rw(a) !== was) { emit('rwy', a.icao); } },
+    /* What you will weigh at the landing, in kg: the aircraft without fuel, plus the fuel you will have left. An aircraft that is not loaded
+       yet counts as loaded like the plan */
+    landWt: function () {
+        var p = this.p, d = Sim.d, n = this.now, f = d.fuel, z = this.mass().z; if (!p || f === null || f === undefined) { return null; }
+        if (d.ground && !this.log[0] && p.wt.zfw && (!z || z < p.wt.zfw * 0.97)) { z = p.wt.zfw; } if (!z) { return null; }
+        if (d.ground) { return z + (this.log[0] ? f : (p.fuel.land || 0) + this.extra()); }
+        var D = p.arr.lat !== null && d.lat ? Geo.dist(d.lat, d.lon, p.arr.lat, p.arr.lon) : 0, left = n && n.fly && n.togo > D * 0.85 ? f - n.land : (p.fuel.trip || 0) * Math.min(1, D / Math.max(1, p.dist)); return z + Math.max(0, f - Math.max(0, left));
     },
     /* how fast fuel really goes down against the plan, over about the last sixth of the trip. 1.03 = 3% more */
     trend: function (pf) {
@@ -333,8 +353,13 @@ var Wx = {
         var M = this.M, a = M && M.spd !== undefined ? { q: M.q, t: M.t, dir: M.dir, spd: M.spd, v: M.v, alt: Sim.d.alt || 0 } : Store.get('wxat', null), d = Sim.d, p = Plan.p, ap = p && [p.dep, p.arr].concat(p.alt).filter(function (x) { return x.icao === icao; })[0], q; if (!a) { return null; } q = Sim.n('SEA LEVEL PRESSURE', 'millibars'); q = q > 850 ? q : a.q; var t = Math.round(a.t + (ap ? (a.alt - ap.elev) * 0.00198 : 0)), T = (t < 0 ? 'M' : '') + pad(Math.abs(t)), z = Math.floor((d.zulu || 0) / 60);
         return icao + ' ' + pad(d.day || 1) + pad(Math.floor(z / 60)) + pad(z % 60) + 'Z ' + (a.spd >= 1 ? pad(Math.round(a.dir / 10) * 10 || 360, 3) + pad(Math.round(a.spd)) : '00000') + 'KT ' + (a.v > 0 && a.v < 9500 ? pad(Math.round(a.v / 100) * 100, 4) : '9999') + ' ' + T + '/// Q' + pad(Math.round(q), 4) + ' SIM';
     },
-    metar: function (icao, cb) {
-        if (this.mode() === 'sim') { var m = this.mine(icao); if (m) { cb(m); return; } } var s = this, dn = false, go = function (r) { if (dn) { return; } dn = true; r = r && (r.metarString || r.metar || r); r = typeof r === 'string' ? r.replace(/^(METAR|SPECI)\s+/, '').trim() : ''; if (r.indexOf(icao) === 0 && r.length > 14 && Store.get('wxsrc', 'auto') !== 'real') { cb(r); } else { s.net(icao, cb); } };
+    /* one report for each airport, shared by every page, so no two pages can show a different one. It is renewed after two and a half minutes,
+       or at once with force. Whoever asks in the meantime waits for the same answer. 'wx' tells the page on screen about a new one */
+    R: {}, have: function (icao) { return this.mode() === 'sim' ? this.mine(icao) : (this.R[icao] || {}).m || null; }, at: function (icao) { return (this.R[icao] || {}).at || Date.now(); },
+    metar: function (icao, cb, force) {
+        if (this.mode() === 'sim') { var m = this.mine(icao); if (m) { cb(m); return; } } var s = this, dn = false, r0 = this.R[icao], was = r0 && r0.m;
+        if (r0 && r0.q) { r0.q.push(cb); return; } if (r0 && !force && Date.now() - r0.at < (r0.m ? 150000 : 20000)) { cb(r0.m, r0.old); return; } r0 = this.R[icao] = { m: was || null, at: r0 ? r0.at : 0, q: [cb] };
+        cb = function (t, old) { var q = r0.q || []; r0.q = null; r0.m = t || null; r0.old = !!old; r0.at = Date.now(); q.forEach(function (f) { safe(function () { f(r0.m, r0.old); }); }); if (r0.m && r0.m !== was) { emit('wx', icao); } }; var go = function (r) { if (dn) { return; } dn = true; r = r && (r.metarString || r.metar || r); r = typeof r === 'string' ? r.replace(/^(METAR|SPECI)\s+/, '').trim() : ''; if (r.indexOf(icao) === 0 && r.length > 14 && Store.get('wxsrc', 'auto') !== 'real') { cb(r); } else { s.net(icao, cb); } };
         setTimeout(go, 3000); try { Coherent.call('GET_METAR_BY_IDENT', icao).then(go, function () { go(null); }); } catch (x) { go(null); }
     },
     net: function (icao, cb) {
@@ -343,7 +368,12 @@ var Wx = {
             var p = Plan.p; cb(Store.get('wx', {})[icao] || (p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao; }).map(function (a) { return a.metar; })[0]) || null, true);
         });
     },
-    taf: function (icao, cb) { var p = Plan.p, o = p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao && a.taf; })[0]; if (o) { cb(o.taf); return; } try { Coherent.call('GET_TAF_BY_IDENT', icao).then(function (r) { cb(r && (r.tafString || r.taf) || (typeof r === 'string' ? r : null)); }, function () { cb(null); }); } catch (x) { cb(null); } },
+    /* the sim's forecast first, because the plan's is as old as the plan */
+    F: {},
+    taf: function (icao, cb) {
+        var s = this, c = this.F[icao], dn = false, go = function (r) { if (dn) { return; } dn = true; r = r && (r.tafString || r.taf || r); r = typeof r === 'string' ? r.trim() : ''; if (r.length < 20 || r.indexOf(icao) < 0) { var p = Plan.p, o = p && [p.dep, p.arr].concat(p.alt).filter(function (a) { return a.icao === icao && a.taf; })[0]; r = o ? o.taf : ''; } if (r) { s.F[icao] = { t: r, at: Date.now() }; } cb(r || null); };
+        if (c && Date.now() - c.at < 600000) { cb(c.t); return; } setTimeout(go, 3000); try { Coherent.call('GET_TAF_BY_IDENT', icao).then(go, function () { go(null); }); } catch (x) { go(null); }
+    },
     /* the same with gusts, when they are reported: gh and gc are the worst it gets */
     comp: function (w, hdg) { if (!w || w.dir === null || w.dir === undefined || hdg === null) { return null; } var a = (w.dir - hdg) * Geo.r; return { head: Math.round(w.spd * Math.cos(a)), cross: Math.round(Math.abs(w.spd * Math.sin(a))), side: Math.sin(a) >= 0 ? 'right' : 'left', gh: Math.round(Math.max(w.spd, w.gust || 0) * Math.cos(a)), gc: Math.round(Math.abs(Math.max(w.spd, w.gust || 0) * Math.sin(a))) }; },
     color: { VFR: 'var(--good)', MVFR: 'var(--p)', IFR: 'var(--bad)', LIFR: '#D99BFF' }
