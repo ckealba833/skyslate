@@ -37,11 +37,13 @@ var GSX = {
     /* ---------- every second, also when the screen is off ---------- */
     beat: function () {
         var d = Sim.d, on; if (++this.n % 5 === 1) { this.same(); } on = this.on();
-        if (!on) { if (this.ws) { this.drop(); } this.J = {}; if (this.n % 5 === 1) { this.auto(false); } return; }
-        if (!d.ground) { if (this.ws) { this.drop(); } this.J = {}; return; }
-        this.link(); if (side() !== 'CA') { return; } if (this.n % 5 === 1) { this.auto(true); } this.work();
+        if (!on) { if (this.ws) { this.drop(); } this.J = {}; this.Q = []; this.qa = null; if (this.n % 5 === 1) { this.auto(false); } return; }
+        if (!d.ground) { if (this.ws) { this.drop(); } this.J = {}; this.Q = []; this.qa = null; return; }
+        this.alone(); this.link(); this.next(); if (side() !== 'CA') { return; } if (this.n % 5 === 1) { this.auto(true); } this.work();
     },
     n: 0,
+    /* a load that the tablet had started by itself ends when GSX is the ground crew */
+    alone: function () { if (this.on() && Load.on()) { Load.j = {}; Load.halt = ''; Load.save(); } },
     /* the other tablet in the cockpit may have changed the choice */
     same: function () { ['crew', 'gsxdoor', 'lspd'].forEach(function (k) { delete Store.mem[k]; }); },
     /* GSX goes back to its own ways when it restarts, so this is looked at every five seconds */
@@ -57,7 +59,7 @@ var GSX = {
     lb: 0.453592, K: { fuel: 'fuel_total_lbs', pax: 'pax_count_total', cargo: 'cargo_weight_total' }, N: { fuel: 'Fuel', pax: 'Passengers', cargo: 'Cargo' },
     want: function (k) { var p = Plan.p; return !p ? null : k === 'fuel' ? Plan.ramp() / this.lb : k === 'pax' ? (variant() === '777F' ? null : num(p.wt.pax)) : (p.wt.cargo || 0) / this.lb; },
     have: function (k) { return SKY.apps.ground.have()[k]; },
-    job: function (k, to, by) { if (to === null || this.J[k] || !SKY.gs.weight_balance) { return; } if (Load.j[k]) { delete Load.j[k]; Load.save(); } var a = this.have(k); this.J[k] = { a: a, b: to, by: by, f: 0, last: null, t: Date.now(), z: by === 'fuel' ? null : this.count(k, by) }; },
+    job: function (k, to, by) { if (to === null || this.J[k] || !SKY.gs.weight_balance) { return; } if (Load.j[k]) { delete Load.j[k]; Load.save(); } var a = this.have(k); delete this.miss[k]; this.J[k] = { a: a, b: to, by: by, f: 0, last: null, t: Date.now(), z: by === 'fuel' ? null : this.count(k, by) }; },
     /* how far GSX is, 0 to 1. The counters can still show the flight before, so an old full one waits until it moves */
     count: function (k, by) { var de = by === 'Deboarding', q = this.J[k], n; if (k === 'cargo') { n = this.v((de ? 'DE' : '') + 'BOARDING_CARGO_PERCENT') / 100; } else { var all = q ? (de ? q.a : q.b) : de ? this.have('pax') : this.want('pax'); n = all ? this.v('NUMPASSENGERS_' + (de ? 'DE' : '') + 'BOARDING_TOTAL') / all : 1; } return clamp(n, 0, 1); },
     /* what is aboard is asked from PMDG first, so a job never starts from an old figure */
@@ -80,23 +82,45 @@ var GSX = {
         for (i = 0; i < K.length; i++) { k = K[i]; q = J[k]; v = Math.round(q.a + (q.b - q.a) * q.f); if (v !== q.last) { this.give(k, v); return; } }
         for (i = 0; i < K.length; i++) {
             k = K[i]; q = J[k]; if (q.f < 1) { continue; } if (!q.ask || (SKY.gt || 0) < q.at) { q.ask = 1; q.w = (q.w || 0) + 1; if (q.w < 8) { SKY.query(true); continue; } }
-            if (Math.abs(this.have(k) - q.b) <= { fuel: 150, pax: 0.5, cargo: 60 }[k]) { delete J[k]; this.said(k, q); } else if ((q.n = (q.n || 0) + 1) < 4) { q.w = 0; this.give(k, Math.round(q.b)); return; } else { delete J[k]; notify(this.N[k] + ' did not load as planned. Use Load now in Ground', 'warning'); }
+            if (Math.abs(this.have(k) - q.b) <= { fuel: 150, pax: 0.5, cargo: 60 }[k]) { delete J[k]; this.said(k, q); } else if ((q.n = (q.n || 0) + 1) < 4) { q.w = 0; this.give(k, Math.round(q.b)); return; } else { delete J[k]; this.miss[k] = 1; notify(this.N[k] + ' did not load as planned. Tap Load the rest in Ground', 'warning'); }
         }
     },
+    /* what GSX's truck or boarding left undone. Only this can be put right by hand, and only after GSX has finished */
+    miss: {}, rest: function () { var s = this; if (!this.on() || !Plan.p || !SKY.gs.weight_balance || this.st('Deboarding') > 3) { return []; } return ['fuel', 'pax', 'cargo'].filter(function (k) { var w = s.want(k), t = s.st(k === 'fuel' ? 'Refueling' : 'Boarding'); return w !== null && !s.J[k] && t !== 4 && t !== 5 && t !== 7 && (s.miss[k] || t === 6) && Math.abs(s.have(k) - w) > (k === 'pax' ? 0.5 : 660); }); },
     give: function (k, v) { var q = this.J[k]; q.last = v; q.at = this.sent = Date.now(); q.ask = 0; Load.put(this.K[k], v); },
     said: function (k, q) { var t = q.by === 'Deboarding' ? '' : k === 'fuel' ? 'Fuel is loaded: ' + U.wt(q.b * this.lb) : k === 'pax' ? tn(q.b) + ' passengers are aboard' : 'Cargo is loaded: ' + U.wt(q.b * this.lb); if (t) { notify(t, 'check_circle'); } else if (!this.J.pax && !this.J.cargo) { notify('Passengers and cargo are off', 'check_circle'); } },
-    stop: function (k, t) { delete this.J[k]; if (Date.now() - (this.sa || 0) > 5000) { this.sa = Date.now(); notify(t + '. Not everything was loaded', 'warning'); } },
+    stop: function (k, t) { delete this.J[k]; this.miss[k] = 1; if (Date.now() - (this.sa || 0) > 5000) { this.sa = Date.now(); notify(t + '. Not everything was loaded', 'warning'); } },
     /* ---------- what the buttons do ---------- */
     call: function (id) {
-        var s = this, x = this.svc(id), n = this.L.filter(function (q) { return q[0] === id; })[0][1], go = function () { if (s.cmd('service.trigger', { service: id })) { s.note[id] = Date.now(); toast(n + ': GSX is asked', 'check_circle'); s.show(); } else { toast('No connection to GSX', 'warning'); } }, p = Plan.p, d; if (!x) { return; }
+        var s = this, x = this.svc(id), n = this.L.filter(function (q) { return q[0] === id; })[0][1], go = function () { if (s.cmd('service.trigger', { service: id })) { s.note[id] = Date.now(); toast(n + ': GSX is asked', 'check_circle'); s.show(); } else { toast('No connection to GSX', 'warning'); } }, p = Plan.p, d; if (!x) { return; } if (this.Q.indexOf(id) >= 0) { if (this.qa && this.Q[0] === id) { toast(n + ': GSX is already asked', 'info'); return; } this.Q = this.Q.filter(function (q) { return q !== id; }); }
         if (!x.canTrigger) { toast(n + ': ' + this.word(id, x)[0].toLowerCase(), 'info'); return; }
         if (!p && (id === 'Refueling' || id === 'Boarding')) { ask('No flight plan yet', 'GSX will do its work, but no ' + (id === 'Refueling' ? 'fuel is' : 'passengers or cargo are') + ' loaded. Load your SimBrief plan first.', 'Call anyway', go); return; }
         if (id === 'Refueling') { d = this.have('fuel') * this.lb - Plan.ramp(); if (Math.abs(d) <= 100) { ask('Your fuel is already right', 'The aircraft has the ' + U.wt(Plan.ramp()) + ' from your plan, so there is nothing to fill.', 'Call anyway', go); return; } if (d > 0) { ask('Take fuel out?', 'You have ' + U.wt(d) + ' more than your plan. The fuel goes down to ' + U.wt(Plan.ramp()) + '.', 'Call the truck', go); return; } }
         go();
     },
+    /* Load now: one tap calls the truck, and boarding follows by itself as soon as GSX can take it and has no question open. Each is asked once */
+    Q: [], all: function () {
+        var s = this, S = this.state(), d, go; if (!Plan.p) { toast('Load your flight plan first', 'info'); return; } if (this.Q.length || this.busy()) { toast('GSX is already at work', 'info'); this.tab(); return; } if (!S[0]) { toast(S[1], 'warning'); this.tab(); return; }
+        var L = [], act = function (id) { return s.st(id) > 3 && s.st(id) !== 6; }, off = function (k) { var w = s.want(k); return w !== null && Math.abs(s.have(k) - w) > (k === 'pax' ? 0.5 : 110); };
+        if (off('fuel') && !act('Refueling')) { L.push('Refueling'); } if ((off('pax') || off('cargo')) && !act('Boarding')) { L.push('Boarding'); } if (!L.length) { this.tab(); return; }
+        go = function () { s.Q = L; s.qa = null; s.qs = s.qw = 0; s.tab(); s.next(); }; d = (this.have('fuel') - this.want('fuel')) * this.lb;
+        if (L[0] === 'Refueling' && d > 50) { ask('Take fuel out?', 'You have ' + U.wt(d) + ' more than your plan. The fuel goes down to ' + U.wt(Plan.ramp()) + '.', 'Call the truck', go); } else { go(); }
+    },
+    tab: function () { SKY.apps.ground.tab = 'gsx'; if (SKY.cur === 'ground') { SKY.redraw(); } else { SKY.open('ground'); } },
+    next: function () {
+        var id = this.Q[0], a = this.qa, n = Date.now(), x, w; if (!id || !this.up) { return; }
+        if (a) { if (this.st(id) > 3) { this.Q.shift(); this.qa = null; this.qw = this.qs = n; this.show(); } else if (this.s.menuShown || this.s.prompt) { a.t = n; } else if (n - a.t > 45000) { this.quit(a.n); } return; }
+        x = this.svc(id); if (!x || this.s.menuShown || this.s.prompt) { this.qw = this.qs = n; return; }
+        /* GSX can take a moment before its question comes up, and one question can follow another */
+        if (n - (this.qs || 0) < 5000) { return; } w = this.L.filter(function (q) { return q[0] === id; })[0][1];
+        /* boarding can have to wait until the truck has finished */
+        if (!x.canTrigger) { if (this.st('Refueling') > 3 && this.st('Refueling') !== 6) { this.qw = n; } else if (n - (this.qw || (this.qw = n)) > 45000) { this.quit(w); } return; }
+        if (this.cmd('service.trigger', { service: id })) { this.note[id] = n; this.qa = { t: n, n: w }; toast(w + ': GSX is asked', 'check_circle'); this.show(); }
+    },
+    quit: function (n) { this.Q = []; this.qa = null; this.qw = 0; notify('GSX did not start ' + n.toLowerCase() + '. Call it under Ground, GSX when it is ready', 'warning'); this.show(); },
     /* PMDG's own vehicles leave when GSX takes over */
     clear: function () { var l = Ground.cars().filter(function (x) { return x.on && x.en && !x.go; }); l.forEach(function (x, i) { setTimeout(function () { Ground.ask(x.k, false); Ground.send('ground_vehicles', x.k); }, i * 700); }); return l.length; },
-    set: function (v) { if (this.on() === (v === 'gsx')) { return; } if (v !== 'gsx' && this.busy()) { toast('Wait until GSX has finished loading', 'info'); return; } Store.set('crew', v); this.tr = 0; var a = SKY.apps.ground; if (a.tab === 'cars' || a.tab === 'gsx' || a.tab === 'turn') { a.tab = v === 'gsx' ? 'gsx' : 'cars'; } if (v === 'gsx') { SKY.query(true); var n = Sim.d.ground ? this.clear() : 0; toast(n ? 'GSX is your ground crew. PMDG\'s vehicles are leaving' : 'GSX is your ground crew', 'local_shipping'); } else { toast('PMDG is your ground crew', 'local_shipping'); } this.beat(); SKY.redraw(); },
+    set: function (v) { if (this.on() === (v === 'gsx')) { return; } if (v !== 'gsx' && this.busy()) { toast('Wait until GSX has finished loading', 'info'); return; } Store.set('crew', v); this.tr = 0; this.miss = {}; this.alone(); var a = SKY.apps.ground; if (a.tab === 'cars' || a.tab === 'gsx' || a.tab === 'turn') { a.tab = v === 'gsx' ? 'gsx' : 'cars'; } if (v === 'gsx') { SKY.query(true); var n = Sim.d.ground ? this.clear() : 0; toast(n ? 'GSX is your ground crew. PMDG\'s vehicles are leaving' : 'GSX is your ground crew', 'local_shipping'); } else { toast('PMDG is your ground crew', 'local_shipping'); } this.beat(); SKY.redraw(); },
     /* [what to say, colour] */
     word: function (id, x) { var w = this.note[id], r = +x.stateRaw; if (w && r < 4 && Date.now() - w < 12000) { return ['Asked for', 'orange']; } if (x.waiting) { return ['Waiting', 'orange']; } return { 1: ['Ready to call', 'blue'], 2: ['Not available now', 'grey'], 3: ['Skipped', 'grey'], 4: ['On its way', 'orange'], 5: ['At work', 'orange'], 6: ['Done', 'green'], 7: ['Nearly done', 'orange'] }[r] || ['Not available now', 'grey']; },
     /* how things stand, in one line: [good, title, what to do] */
@@ -114,7 +138,7 @@ var GSX = {
             var row = ['fuel', 'pax', 'cargo'].filter(function (k) { return k !== 'pax' || variant() !== '777F'; }).map(function (k) { var j = J[k], h = s.have(k), t = j ? j.b : s.want(k), f = function (v) { return k === 'pax' ? tn(Math.round(v)) : U.wt(v * s.lb); }, ok = t !== null && Math.abs(h - t) <= { fuel: 660, pax: 0.5, cargo: 660 }[k]; return '<div style="padding:16px 0;border-top:1px solid var(--line)"><div class="sb" style="font-size:20px"><span class="sk-row">' + tile({ fuel: 'local_gas_station', pax: 'groups', cargo: 'package_2' }[k], 46) + '<b style="margin-left:14px;font-weight:700">' + s.N[k] + '</b></span><span style="text-align:right"><b style="font-size:23px;font-weight:700" class="' + (ok && !j ? 'ok' : '') + '">' + f(h) + '</b>' + (t !== null ? '<br><span class="k">' + (j && j.by === 'Deboarding' ? 'Leaving' : 'Plan ' + f(t)) + '</span>' : '') + '</span></div>' + (j ? '<div style="height:12px;border-radius:6px;background:var(--c3);margin-top:12px;overflow:hidden"><i style="display:block;height:100%;border-radius:6px;background:var(--p);width:' + Math.round(j.f * 100) + '%"></i></div>' : '') + '</div>'; }).join('');
             right = '<h2 style="margin-bottom:12px">Aboard now</h2>' + row + '<p class="k" style="border-top:1px solid var(--line);padding-top:16px;margin-top:auto">' + (msg && msg.visible && msg.text ? '<b>GSX:</b> ' + esc(msg.text) : Plan.p ? 'Fuel is loaded when the hose is connected. Passengers and cargo follow GSX.' : 'Load your flight plan first, so the right fuel, passengers and cargo go aboard.') + '</p>';
         }
-        return A.bar('local_shipping', W.length ? 'GSX is at work' : 'GSX ground crew', 'Power, air and chocks are under Connections', A.keys([['blue', 'Ready'], ['orange', 'At work'], ['green', 'Done']]) + btn('GSX menu', 'gmenu', { c: 'big out', i: 'menu' })) + '<div class="sk-row f1" style="align-items:stretch"><div class="sk-row scroll" style="width:836px;flex:none;flex-wrap:wrap;align-content:flex-start;margin:0 7px 0 -7px">' + cell + '</div><div class="sk-card f1 sk-col" style="margin:0;padding:22px 24px">' + right + '</div></div>';
+        return A.bar('local_shipping', W.length ? 'GSX is at work' : 'GSX ground crew', this.Q.length > 1 || (this.Q[0] === 'Boarding' && !this.qa) ? 'Boarding is called next, by itself' : 'Power, air and chocks are under Connections', A.keys([['blue', 'Ready'], ['orange', 'At work'], ['green', 'Done']]) + btn('GSX menu', 'gmenu', { c: 'big out', i: 'menu' })) + '<div class="sk-row f1" style="align-items:stretch"><div class="sk-row scroll" style="width:836px;flex:none;flex-wrap:wrap;align-content:flex-start;margin:0 7px 0 -7px">' + cell + '</div><div class="sk-card f1 sk-col" style="margin:0;padding:22px 24px">' + right + '</div></div>';
     },
     /* the page under Settings */
     prefs: function (A) {
