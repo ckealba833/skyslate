@@ -134,12 +134,36 @@ var KB = {
 };
 function fire(e, n) { var v; try { v = new Event(n, { bubbles: true }); } catch (x) { v = document.createEvent('Event'); v.initEvent(n, true, true); } e.dispatchEvent(v); }
 
+/* ---------- sim rate: 1x, 2x or 4x, never more ----------
+   The sim and PMDG only offer steps, and the sim takes a moment, so every step waits until the sim really reads the new rate.
+   Faster is PMDG's own button and slower the sim's; when one does nothing, the other way is tried */
+var Rate = {
+    max: 4, now: function () { return Sim.n('E:SIMULATION RATE', 'number') || 1; },
+    go: function (to) { this.to = Math.min(to, this.max); this.k = 0; this.was = null; this.bad = 0; clearTimeout(this.t); this.step(); },
+    step: function () {
+        var s = this, v = this.now(), up, alt; if (Math.abs(v - Sim.d.rate) > 0.01) { Sim.d.rate = v; this.show(); }
+        if (Math.abs(v - this.to) < 0.01) { this.to = null; this.show(); return; }
+        if (this.was === v && Date.now() - this.at < 1800) { this.t = setTimeout(function () { s.step(); }, 250); return; }
+        this.bad = this.was === v ? this.bad + 1 : 0; if (this.bad > 3 || ++this.k > 12) { this.to = null; toast('The sim stayed at ' + v + 'x', 'info'); return; }
+        up = v < this.to; alt = this.bad % 2 === 1; this.was = v; this.at = Date.now();
+        if (up ? alt : (this.to !== 1) !== alt) { safe(function () { SimVar.SetSimVarValue(up ? 'K:SIM_RATE_INCR' : 'K:SIM_RATE_DECR', 'number', 0); }); } else { plane({ data: up ? { increment_sr: 'yes' } : { reset: 'yes' }, message_tag: 'auto_cruise' }); }
+        this.t = setTimeout(function () { s.step(); }, 250);
+    },
+    /* PMDG's own time skip can go up to 16x; choice 2 is up to 4x */
+    auto: function (now) { var c = SKY.gs.autocruise; if ((now || (c && c.time_compression_ratio > 2)) && (now || Date.now() - (this.an || 0) > 30000)) { this.an = Date.now(); if (c) { c.time_compression_ratio = 2; } plane({ data: { time_compression_ratio: 2 }, message_tag: 'auto_cruise' }); } },
+    /* also when the keyboard or PMDG goes faster. One tablet looks after it, so the two never work against each other */
+    cap: function () { if (side() !== 'CA') { return; } this.auto(); if (Sim.d.rate > this.max + 0.01 && !this.to && Date.now() - (this.ct || 0) > 4000) { this.ct = Date.now(); if (this.ct - (this.cn || 0) > 60000) { this.cn = this.ct; notify('Sim rate kept at 4x', 'speed'); } this.go(this.max); } },
+    /* the quick panel is drawn again when something in it changed */
+    key: function () { var c = SKY.gs.autocruise || {}; return [Sim.d.rate, c.pause_at_top_of_decent, c.auto_time_compression, c.auto_step_climbs].join(); },
+    show: function () { if ($('sky-quick').style.display === 'block' && this.drawn !== this.key()) { SKY.quick(true); } }
+};
 /* ---------- actions ---------- */
 var ACT = Object.assign(ACTS, {
     loadplan: function () { Plan.fetch(); SKY.redraw(); }, toggle: function (a) { a = a.split('|'); Store.set(a[0], !Store.get(a[0], a[1] === '1')); Look.apply(); SKY.redraw(); }, dlgclose: hideDlg, picked: function (a) { var c = SKY.pick; hideDlg(); if (c) { c(a); } }, key: function (a) { KB.key(a); },
     homedone: function () { Home.done(); }, homereset: function () { Home.reset(); Home.draw(); }, homecard: function (k) { Store.set('hc' + k, !Home.has(k)); Home.draw(); }, qclear: function () { var o = notes; notes = []; SKY.quick(true); undo('Notifications cleared', function () { notes = o; if ($('sky-quick').style.display === 'block') { SKY.quick(true); } }); }, qlock: function () { SKY.quick(false); Lock.show(); },
     qtheme: function () { Store.set('theme', Look.day() ? 'night' : 'day'); Look.apply(); SKY.quick(true); if (SKY.cur) { SKY.redraw(); } }, qrestart: function () { SKY.quick(false); ask('Restart the tablet?', 'It takes a few seconds. Your flight, notes and settings are kept.', 'Restart', function () { Store.set('keep', Date.now()); location.reload(); }); }, qeco: function () { Store.set('eco', !Store.get('eco', false)); Look.apply(); SKY.quick(true); },
-    cruise: function (k) { var c = SKY.gs.autocruise || {}, d = {}; if (k === 'rate') { d.increment_sr = 'yes'; } else if (k === 'reset') { d.reset = 'yes'; } else { d[k] = c[k] === 1 ? 0 : 1; c[k] = d[k]; } plane({ data: d, message_tag: 'auto_cruise' }); SKY.query(); SKY.quick(true); },
+    cruise: function (k) { var c = SKY.gs.autocruise || {}, d = {}; d[k] = c[k] === 1 ? 0 : 1; c[k] = d[k]; if (k === 'auto_time_compression' && d[k]) { Rate.auto(true); } plane({ data: d, message_tag: 'auto_cruise' }); SKY.query(); SKY.quick(true); },
+    simrate: function (a) { Rate.go(+a); },
     next: function (a) { Flow.go(a); }, skip: function (a) { Flow.skip(a); }, unlock: function () { Lock.hide(); }, setup: function (a) { Setup.go(a); }, unit: function (a) { a = a.split(':'); setUnit(a[0], a[1]); SKY.redraw(); }, turn: function () { Flow.turn(); }
 });
 /* one drag helper for maps, charts, sliders and home gestures */
