@@ -14,6 +14,7 @@ const JET=(b)=>[
  ['speed','Loading speed','Realistic, Fast or Instant, all together or each on its own. See the time left, pause, or finish now. Realistic times are an estimate.','Ground, Fuel and payload, Speed',1],
  ['doors','Doors and slides','Your aircraft from above, to scale, with a line to every door. An armed door disarms and opens with one tap.','Ground, Doors',1],
  ['vehicles','Vehicles and connections','See what is here, on its way or leaving. Stairs, power, air and every vehicle. If one does not come, the tablet says so.','Ground, Vehicles or Connections',1],
+ ['gsx','GSX as your ground crew','Choose PMDG or GSX in Settings, never both. With GSX you call its services and answer its questions on the tablet, and the real fuel, passengers and cargo go aboard while it works. Needs GSX 4.0.6 or newer.','Settings, Ground crew. Then Ground, GSX',1],
  ['service','Service','Real oil, fluid, brake and tyre values, and one button to put each right.','Ground, Service',1],
  ...(b?[['turnaround','Turnaround','PMDG\'s short or full turnaround, with a timeline of every job.','Ground, Turnaround',1]]:[]),
  ['performance','Performance','Fills itself in from your plan, the aircraft and the weather. Check the values, then tap Calculate.','Performance'],
@@ -35,9 +36,9 @@ const JET=(b)=>[
  ...(b?[['etops','ETOPS','Entry, exit and equal time points, with live weather at your alternates.','ETOPS',1]]:[]),
  ['cold','Cold weather altitudes','Adds the right amount to your minimums when it is 5 °C or colder.','Airports, Cold weather',1]]],
 ['After landing',[
- ['report','Landing report','Your touchdown rate, speed, wind and runway distance after each landing.','Logbook',1],
+ ['report','Logbook and landing report','Each aircraft and livery has its own logbook, with your touchdown rate, speed, wind and runway distance after each landing.','Logbook',1],
  ['freport','Flight report','Times, fuel and landing against your plan, filled in by itself. Add a note and sign it.','Logbook, Flight report',1],
- ['techlog','Technical log','Each aircraft keeps its own defects and service history, by registration.','Logbook, Technical log',1]]],
+ ['techlog','Technical log','Each aircraft and livery keeps its own defects and service history. Your signature is for one flight.','Logbook, Technical log',1]]],
 ['Make it yours',[
  ['wallpaper','Airline wallpapers','The wallpaper follows your livery. Add your own pictures for any airline.','Your files, Wallpapers, in this app',1],
  ['documents','Documents','Your own manuals and pictures, open on the tablet while you fly.','Your files, Documents, in this app, or drop them on the tablet'],
@@ -79,7 +80,7 @@ const HELP={'777':JET(1),'737':JET(0),dc6:[
  ['smoke','Engine start smoke','Real smoke when the engines start. You can switch it off.','Settings, Startup smoke',1]]],
 ['Make it yours',[
  ['notes','Notes','Clearance, squawk and more, typed or written with a pen.','Notes',1],
- ['book','Flight log','Every flight you make, saved by itself.','Flight log',1],
+ ['book','Flight log','Every flight you make, saved by itself. Each livery has its own log.','Flight log',1],
  ['settings','Settings','Text size, pounds or kilograms, battery saver and typing with your keyboard.','Settings'],
  ['real','On your real tablet','The whole tablet on your iPad, Android tablet or phone, by touch. It fills the screen and keeps it on. Switch it on once in this app, then scan the code on the cockpit tablet.','Settings on the cockpit tablet, Your real tablet',1]]]]};
 const FIX=[
@@ -88,7 +89,7 @@ const FIX=[
 ['My wallpapers, documents or checklists don\'t show','<p>Click <b>Apply</b> at the bottom of this window, then start MSFS again.</p>'],
 ['PMDG updated my aircraft','<p>Choose the aircraft at the top. It says <b>Needs repair</b>. Click <b>Put it on again</b>.</p>'],
 ['What do the runway colours mean?','<p>Green: the wind is within the limits of your aircraft. Amber: close to a limit, or a small tailwind. Red: over a limit, with the reason. The crosswind limits are the most Boeing has demonstrated: 33 kt for the 737 with winglets, 36 kt for the 737-600 and 38 kt for the 777. The tailwind limit is 10 kt. Your airline may use less, so you can change both on the tablet in <b>Settings, Weather, alerts, typing</b>.</p>'],
-['My flight plan is gone','<p>That is meant to be so. A restarted flight starts with an empty tablet. Tap <b>Load plan</b>, or <b>Flight, Recent plans</b> for an older one. Your logbook, technical log and settings are always kept.</p>'],
+['My flight plan is gone','<p>That is meant to be so. A restarted flight starts with an empty tablet. Tap <b>Load plan</b>. Your settings are always kept. The logbook and technical log belong to the aircraft and livery you load, so another livery has its own.</p>'],
 ['A vehicle or connection does not come','<p>The tablet asks PMDG once, and shows <b>Did not come</b> when PMDG does not accept it. Tap it again, or use <b>FS Actions</b> in the FMC. Set the wheel chocks first.</p>'],
 ['Part of a chart stays blank','<p>On the tablet, open <b>Settings</b>, then <b>Charts and navdata</b>, and set <b>Chart drawing</b> to <b>Alternative</b>.</p>'],
 ['The real tablet does not connect','<ul><li>Use the same Wi-Fi as your PC. Guest Wi-Fi does not work.</li><li>If Windows asks about the network, choose <b>Private networks</b> and <b>Allow</b>.</li><li>In Windows Settings, your Wi-Fi must be set to <b>Private network</b>.</li><li>It only connects while a PMDG aircraft with SkySlate is loaded, or while this app is open.</li></ul>'],
