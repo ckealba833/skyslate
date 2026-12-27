@@ -107,7 +107,7 @@ Object.assign(DC6Efb.prototype, {
     },
 
     /* ----- engine history: level flight only, and each engine against the other three, so power and weather cancel out ----- */
-    hKey() { return this.cargoPlane() ? "HEALTHA" : "HEALTHB"; },
+    hKey() { return (this.cargoPlane() ? "HEALTHA_" : "HEALTHB_") + this.livTag(); },
     hRead() { const k = this.hKey(); if (this.hFor === k) { return this.hist; } this.hFor = k; this.hist = []; try { const l = JSON.parse(DC6Store.get(k) || "[]"); if (Array.isArray(l)) { this.hist = l.filter((x) => x && x.length === 5); } } catch (e) { /* start afresh */ } return this.hist; },
     hSample(f, now) {
         if (now - (f.hs || 0) < 5000) { return; } f.hs = now; const E = [1, 2, 3, 4], v = (n, u) => E.map((i) => this.sim(n + ":" + i, u)), rpm = v("GENERAL ENG RPM", "rpm");

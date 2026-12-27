@@ -99,6 +99,23 @@ var Sim = {
 };
 
 /* ---------- which aircraft is this, and is a plan meant for it ---------- */
+/* ---------- whose records these are ----------
+   The logbook, the technical log and the flight reports belong to one aircraft type in one livery. Another livery has its own */
+var Liv = {
+    F: ['LIVERY NAME', 'LIVERY FOLDER', 'TITLE'], read: function () { return this.F.map(function (k) { return str(Sim.v(k, 'string')).trim(); }); },
+    name: function () { return this.read().filter(Boolean)[0] || ''; },
+    tag: function (t) { var h = 5381, i; for (i = 0; i < t.length; i++) { h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; } return h.toString(36); },
+    id: function () { return variant() + '|' + this.name().toLowerCase(); }, key: function (k) { return k + '-' + this.tag(this.id()); },
+    /* another livery or type without a restart of the tablet: seen twice, five seconds apart. A name that only comes late is not another livery */
+    swap: function () { var n = [variant()].concat(this.read()), o = this.was, d; if (!o) { this.was = n; return false; } d = n.some(function (x, i) { return x && o[i] && x !== o[i]; }); if (!d) { this.was = n.map(function (x, i) { return x || o[i]; }); this.dif = 0; return false; } if (++this.dif < 2) { return false; } this.was = n; this.dif = 0; return true; }, dif: 0,
+    book: function () { this.claim(); return Store.getBig(this.key('book')) || []; }, setBook: function (l) { Store.setBig(this.key('book'), l); },
+    /* flights from the time when all liveries shared one logbook go to the livery of that airline, once */
+    claim: function () {
+        var c = Look.airline().split('_')[0], k = this.key('bkc'), l; if (!c || Store.get(k, 0)) { return; } l = Store.getBig('book') || []; Store.set(k, 1); if (!l.length) { return; }
+        var v = variant(), m = l.filter(function (x) { return x.ac && ('' + x.ac).toUpperCase().replace(/\/+$/, '') === v && ('' + (x.no || '')).toUpperCase().indexOf(c) === 0; }); if (!m.length) { return; }
+        Store.setBig(this.key('book'), (Store.getBig(this.key('book')) || []).concat(m)); Store.setBig('book', l.filter(function (x) { return m.indexOf(x) < 0; }));
+    }
+};
 function variant() { return ('' + (window.pmdg_tablet_path || '')).replace(/\/+$/, '').replace(/^.*pmdg-/i, '').toUpperCase(); }
 var TYPES = { '737-600': 'B736', '737-700': 'B737', '737-800': 'B738', '737-900': 'B739', '777-200ER': 'B772', '777-200LR': 'B77L', '777-300ER': 'B77W', '777F': 'B77F' };
 /* returns a sentence for the pilot when the plan is for another type, or null when it fits */

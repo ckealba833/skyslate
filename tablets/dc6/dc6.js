@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.7.2";
+const DC6_VERSION = "1.7.3";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -660,7 +660,7 @@ class DC6Efb extends BaseInstrument {
         else if (k === "speed") { this.speedAct(a); }
         else if (k === "cop") { this.copAct(Number(a)); return; }
         else if (k === "theme") { this.theme = a; this.save("THEME", a); this.themeCheck(); }
-        else if (k === "logclear") { const o = this.logs; this.logs = []; DC6Store.set("LOG", "[]"); this.toast("Flight log cleared.", 10000, () => { this.logs = o; DC6Store.set("LOG", JSON.stringify(o)); }); }
+        else if (k === "logclear") { const o = this.logs; this.logs = []; DC6Store.set(this.logKey(), "[]"); this.toast("Flight log cleared.", 10000, () => { this.logs = o; DC6Store.set(this.logKey(), JSON.stringify(o)); }); }
         else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes, this.pf]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.pf = o[7]; this.mapFor = ""; }); }
         else if (k === "ofpz") { const z = this.ofpZ = a === "fit" ? 1 : Math.max(0.6, Math.min(3, (this.ofpZ || 1) * (a === "in" ? 1.2 : 1 / 1.2))), n = this.el("xScroll"), t = this.el("xOfp"); if (t) { const f = n.scrollTop / Math.max(1, n.scrollHeight), x = n.scrollLeft / Math.max(1, n.scrollWidth); this.ofpSize(t, z); n.scrollTop = f * n.scrollHeight; n.scrollLeft = x * n.scrollWidth; this.scrollPos.ofp = n.scrollTop; this.scrollPos.ofpX = n.scrollLeft; this.paintInk(); } return; }
         else if (k === "night") { c.night = !c.night; this.showPage(c.page); }
@@ -719,7 +719,7 @@ class DC6Efb extends BaseInstrument {
         const f = this.kept.SMOKE ? "" : DC6Store.get("SMOKE"); if (f && !this.smokePending && f !== this.smokeSet) { this.smokeSet = f; this.send([["L:DC6EFB_SMOKE_OFF", f === "OFF" ? 1 : 0]]); }
         if (id && id !== this.sbId && !this.kb) { this.sbId = id; this.next = 0; }
         const t = this.kept.THEME ? "" : DC6Store.get("THEME"); if (t && t !== this.theme) { this.theme = t; this.themeCheck(); }
-        if (!this.kept.LOADSPEED) { this.speedRead(); } if (!this.kept.COPS) { try { this.cops = JSON.parse(DC6Store.get("COPS") || "{}") || {}; } catch (e) { this.cops = {}; } }
+        if (!this.kept.LOADSPEED) { this.speedRead(); }
         const x = (n) => this.kept[n] ? "" : DC6Store.get(n); if (x("ECO") && !this.eco && x("ECO") === "ON") { this.eco = true; this.rootClass(); } if (x("NET")) { this.net = x("NET") === "IVAO" ? "IVAO" : "VATSIM"; } if (x("TYPING")) { this.typeWish = x("TYPING") === "ON"; } if (x("AUTOPAGE")) { this.autoOpen = x("AUTOPAGE") === "ON"; } if (x("TEXT") && x("TEXT") !== this.size) { this.size = x("TEXT"); this.rootClass(); this.next = 0; }
         if (!this.logs.length) { this.logRead(); }
     }
@@ -2018,8 +2018,8 @@ class DC6Efb extends BaseInstrument {
     /* ----- flight log: kept by the tablet, saved with the settings ----- */
     clock() { const t = this.sim("E:ABSOLUTE TIME", "seconds"); return t > 1e6 ? t : Date.now() / 1000; }
     track() {
-        const now = Date.now(); if (now - (this.trkAt || 0) < 100) { return; } this.trkAt = now;
-        if (this.logDirty && now - this.logDirty > 30000) { this.logDirty = DC6Store.set("LOG", JSON.stringify(this.logs)) ? 0 : now; }
+        const now = Date.now(); if (now - (this.trkAt || 0) < 100) { return; } this.trkAt = now; this.livLook(now);
+        if (this.logDirty && now - this.logDirty > 30000) { this.logDirty = DC6Store.set(this.logKey(), JSON.stringify(this.logs)) ? 0 : now; }
         const g = this.ground(), gs = this.sim("GROUND VELOCITY", "knots") || 0, f = this.lg, t = this.clock(), fuel = this.sim("FUEL TOTAL QUANTITY WEIGHT", "pounds");
         if (!g) { this.vsAir = this.sim("VERTICAL SPEED", "feet per minute"); }
         if (this.sim("IS SLEW ACTIVE", "bool") > 0) { this.lg = null; return; }
@@ -2037,10 +2037,20 @@ class DC6Efb extends BaseInstrument {
             this.lg = null; if (f.on - f.off < 60) { return; }
             const a = DC6Data.nearest(this.sim("PLANE LATITUDE", "degree latitude"), this.sim("PLANE LONGITUDE", "degree longitude"), 5), D = DC6Data.airport(f.dep), two = (x) => ("0" + x).slice(-2), y = this.sim("E:ZULU YEAR", "number"), date = y > 1900 ? y + "-" + two(this.sim("E:ZULU MONTH OF YEAR", "number")) + "-" + two(this.sim("E:ZULU DAY OF MONTH", "number")) : new Date().toISOString().slice(0, 10);
             this.logs = [[date, f.dep, a ? a.icao : "", Math.round(t - f.out), Math.round(f.on - f.off), Math.round(Math.max(0, f.fuel - fuel)), Math.round(f.rate), a && D ? Math.round(this.gc(a, D)) : 0]].concat(this.logs).slice(0, 60); this.sum = this.logs[0]; this.flown = true; this.hSave(f, date);
-            this.logDirty = DC6Store.set("LOG", JSON.stringify(this.logs)) ? 0 : now; this.next = 0;
+            this.logDirty = DC6Store.set(this.logKey(), JSON.stringify(this.logs)) ? 0 : now; this.next = 0;
         } else { f.stop = 0; }
     }
-    logRead() { const v = DC6Store.get("LOG"); if (!v) { return; } try { const l = JSON.parse(v); if (Array.isArray(l)) { this.logs = this.logs.concat(l.filter((x) => !this.logs.some((y) => JSON.stringify(y) === JSON.stringify(x)))).slice(0, 60); this.next = 0; } } catch (e) { /* start afresh */ } }
+    /* the flight log and the engine history belong to the livery. Its name can come a little after the tablet starts */
+    livery() { for (const k of ["LIVERY NAME", "LIVERY FOLDER", "TITLE"]) { let v = ""; try { v = String(SimVar.GetSimVarValue(k, "string") || "").trim().toLowerCase(); } catch (e) { /* not known */ } if (v) { return k + ":" + v; } } return ""; }
+    livTag() { let h = 5381; const t = this.livery(); for (let i = 0; i < t.length; i++) { h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; } return h.toString(36); }
+    logKey() { return "LOG_" + this.livTag(); }
+    /* looked at every five seconds: another livery means its own log, and a tablet that starts again, empty */
+    livLook(now) {
+        if (now - (this.livAt || 0) < 5000) { return; } this.livAt = now; const v = this.livery(), o = this.livWas; if (!v) { return; }
+        if (!o || o.split(":")[0] !== v.split(":")[0]) { this.livWas = v; if (this.logFor !== this.logKey()) { this.logs = []; this.hFor = ""; this.logRead(); } return; }
+        if (o === v) { this.livN = 0; return; } this.livN = (this.livN || 0) + 1; if (this.livN > 1) { this.livWas = v; this.logDirty = 0; window.location.reload(); }
+    }
+    logRead() { const v = DC6Store.get(this.logFor = this.logKey()); this.next = 0; if (!v) { return; } try { const l = JSON.parse(v); if (Array.isArray(l)) { this.logs = this.logs.concat(l.filter((x) => !this.logs.some((y) => JSON.stringify(y) === JSON.stringify(x)))).slice(0, 60); this.next = 0; } } catch (e) { /* start afresh */ } }
     landWord(r) { return r < 150 ? "smooth" : r < 300 ? "normal" : r < 700 ? "firm" : "hard"; }
     pLog(p) {
         const l = this.logs, f = this.lg, sum = (i) => l.reduce((s, x) => s + (x[i] || 0), 0), tab = this.logTab; this.head(p, l.length ? [this.btn("Clear log", "logclear")] : []);
@@ -3030,7 +3040,7 @@ Object.assign(DC6Efb.prototype, {
     },
 
     /* ----- engine history: level flight only, and each engine against the other three, so power and weather cancel out ----- */
-    hKey() { return this.cargoPlane() ? "HEALTHA" : "HEALTHB"; },
+    hKey() { return (this.cargoPlane() ? "HEALTHA_" : "HEALTHB_") + this.livTag(); },
     hRead() { const k = this.hKey(); if (this.hFor === k) { return this.hist; } this.hFor = k; this.hist = []; try { const l = JSON.parse(DC6Store.get(k) || "[]"); if (Array.isArray(l)) { this.hist = l.filter((x) => x && x.length === 5); } } catch (e) { /* start afresh */ } return this.hist; },
     hSample(f, now) {
         if (now - (f.hs || 0) < 5000) { return; } f.hs = now; const E = [1, 2, 3, 4], v = (n, u) => E.map((i) => this.sim(n + ":" + i, u)), rpm = v("GENERAL ENG RPM", "rpm");
@@ -3136,7 +3146,7 @@ Object.assign(DC6Efb.prototype, {
     },
     copAct(to) {
         const c = this.copList().filter((x) => x.to === to)[0]; if (!c) { return; }
-        this.keyboard("Miles from " + c.a.id + " to the changeover point (1 to " + Math.floor(c.nm - 1) + "). Empty is automatic", "", 3, "nm", (v) => { const back = this.aidKey(c.b) + ">" + this.aidKey(c.a); if (v === "") { delete this.cops[c.id]; delete this.cops[back]; } else if (Number(v) >= 1 && Number(v) <= c.nm - 1) { delete this.cops[back]; const k = Object.keys(this.cops); if (k.length > 40) { delete this.cops[k[0]]; } this.cops[c.id] = Number(v); } else { this.toast("Use a number from 1 to " + Math.floor(c.nm - 1) + "."); return; } this.save("COPS", JSON.stringify(this.cops)); this.drawn = null; });
+        this.keyboard("Miles from " + c.a.id + " to the changeover point (1 to " + Math.floor(c.nm - 1) + "). Empty is automatic", "", 3, "nm", (v) => { const back = this.aidKey(c.b) + ">" + this.aidKey(c.a); if (v === "") { delete this.cops[c.id]; delete this.cops[back]; } else if (Number(v) >= 1 && Number(v) <= c.nm - 1) { delete this.cops[back]; const k = Object.keys(this.cops); if (k.length > 40) { delete this.cops[k[0]]; } this.cops[c.id] = Number(v); } else { this.toast("Use a number from 1 to " + Math.floor(c.nm - 1) + "."); return; } this.drawn = null; });
     },
     /* the one that belongs to the part of the route being flown */
     copNow() {

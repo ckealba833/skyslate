@@ -51,7 +51,7 @@ Object.assign(DC6Efb.prototype, {
     },
     copAct(to) {
         const c = this.copList().filter((x) => x.to === to)[0]; if (!c) { return; }
-        this.keyboard("Miles from " + c.a.id + " to the changeover point (1 to " + Math.floor(c.nm - 1) + "). Empty is automatic", "", 3, "nm", (v) => { const back = this.aidKey(c.b) + ">" + this.aidKey(c.a); if (v === "") { delete this.cops[c.id]; delete this.cops[back]; } else if (Number(v) >= 1 && Number(v) <= c.nm - 1) { delete this.cops[back]; const k = Object.keys(this.cops); if (k.length > 40) { delete this.cops[k[0]]; } this.cops[c.id] = Number(v); } else { this.toast("Use a number from 1 to " + Math.floor(c.nm - 1) + "."); return; } this.save("COPS", JSON.stringify(this.cops)); this.drawn = null; });
+        this.keyboard("Miles from " + c.a.id + " to the changeover point (1 to " + Math.floor(c.nm - 1) + "). Empty is automatic", "", 3, "nm", (v) => { const back = this.aidKey(c.b) + ">" + this.aidKey(c.a); if (v === "") { delete this.cops[c.id]; delete this.cops[back]; } else if (Number(v) >= 1 && Number(v) <= c.nm - 1) { delete this.cops[back]; const k = Object.keys(this.cops); if (k.length > 40) { delete this.cops[k[0]]; } this.cops[c.id] = Number(v); } else { this.toast("Use a number from 1 to " + Math.floor(c.nm - 1) + "."); return; } this.drawn = null; });
     },
     /* the one that belongs to the part of the route being flown */
     copNow() {
