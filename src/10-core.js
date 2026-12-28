@@ -176,7 +176,7 @@ var Plan = {
         return {
             key: str(o.params && o.params.request_id) || dep.icao + arrv.icao + str(o.params && o.params.time_generated), gen: num(o.params && o.params.time_generated), airac: str(o.params && o.params.airac),
             cs: str(o.atc && o.atc.callsign), no: str(g.icao_airline) + str(g.flight_number), al: str(g.icao_airline), reg: str(o.aircraft && o.aircraft.reg), type: str(o.aircraft && o.aircraft.icaocode), base: str(o.aircraft && o.aircraft.base_type), acn: str(o.aircraft && o.aircraft.name),
-            dep: dep, arr: arrv, alt: arr(o.alternate).map(ap), fx: fx, dist: cum, off: off, out: num(t.est_out), on: num(t.est_on), inn: num(t.est_in), fl: num(g.initial_altitude), ci: str(g.costindex), route: str(g.route), wind: str(g.avg_wind_dir) + '/' + str(g.avg_wind_spd),
+            dep: dep, arr: arrv, alt: arr(o.alternate).map(ap), fx: fx, dist: cum, off: off, out: num(t.est_out), on: num(t.est_on), inn: num(t.est_in), fl: num(g.initial_altitude), ci: str(g.costindex), route: str(g.route), wind: deg3(+str(g.avg_wind_dir) || 0) + ' at ' + (+str(g.avg_wind_spd) || 0) + ' kt',
             sid: str(g.sid_ident) || (fx[1] && fx[1].st === 'SID' ? fx[1].via : ''), star: str(g.star_ident) || (function () { for (var i = fx.length - 2; i > 0; i--) { if (fx[i].st === 'STAR') { return fx[i].via; } } return ''; })(),
             fuel: { ramp: w(f.plan_ramp), to: w(f.plan_takeoff), land: w(f.plan_landing), trip: w(f.enroute_burn), cont: w(f.contingency), alt: w(f.alternate_burn), res: w(f.reserve), extra: w(f.extra), taxi: w(f.taxi), etops: w(f.etops) },
             wt: { zfw: w(wt.est_zfw), mzfw: w(wt.max_zfw), tow: w(wt.est_tow), mtow: w(wt.max_tow), lw: w(wt.est_ldw), mlw: w(wt.max_ldw), pax: str(wt.pax_count_actual) || str(wt.pax_count), cargo: w(wt.cargo) },
@@ -259,6 +259,10 @@ var Plan = {
     toFuel: function () { var d = Sim.d; return Math.max(0, (d.fuel || 0) - (d.ground && !d.eng && !this.log[0] && this.p ? this.p.fuel.taxi || 0 : 0)); },
     /* is everything aboard for this flight, so that the aircraft counts and no longer the plan */
     loaded: function () { var p = this.p, d = Sim.d, z = this.mass().z; return !!p && !!z && d.fuel > (p.fuel.trip || 0) && !!(d.eng || Store.get('fl-ls', {}).s || (z >= p.wt.zfw * 0.97 && d.fuel >= this.ramp() * 0.9)); },
+    /* the weight you take off with: the plan's until everything is aboard, then the aircraft's own without the taxi fuel */
+    aboard: function () { var z = this.mass().z; return z ? z + this.toFuel() : null; }, tkWt: function () { return this.p && Sim.d.ground && !this.log[0] ? this.loaded() ? this.aboard() : this.tow() : this.mass().g; },
+    /* what the aircraft would land with as it stands, for the pages that show what is aboard */
+    asLoaded: function () { var z = this.mass().z; return this.p && Sim.d.ground && !this.log[0] && z ? z + Math.max(0, this.toFuel() - (this.p.fuel.trip || 0)) : this.landWt(); },
     /* the runway you chose in Performance, or else the plan's */
     rw: function (a) { return Store.get('fl-rw', {})[a.icao] || a.rwy || ''; }, rwOwn: function (a) { var r = Store.get('fl-rw', {})[a.icao]; return !!r && r !== a.rwy; },
     setRw: function (a, id) { var o = Object.assign({}, Store.get('fl-rw', {})), was = this.rw(a); if (id && id !== a.rwy) { o[a.icao] = id; } else { delete o[a.icao]; } Store.set('fl-rw', o); if (this.rw(a) !== was) { emit('rwy', a.icao); } },

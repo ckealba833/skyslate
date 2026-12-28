@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.8.0";
+const DC6_VERSION = "1.8.1";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -1940,7 +1940,7 @@ class DC6Efb extends BaseInstrument {
         line("RPM", t.rpm, (i) => this.sim("GENERAL ENG RPM:" + i, "rpm"), 40, 0, true);
         line("BMEP, psi", t.bmep, (i) => { const q = this.sim("GENERAL ENG RPM:" + i, "rpm"); return q > 300 ? 283 * this.bhp(i) / q : NaN; }, 4, 0, true);
         line("Manifold, inHg", t.map, (i) => this.sim("RECIP ENG MANIFOLD PRESSURE:" + i, "inHg"), 1, 1, true);
-        line("Fuel flow, " + this.units + "/h", t.ff ? t.ff * kg : null, (i) => this.sim("ENG FUEL FLOW PPH:" + i, "pounds per hour") * kg, 40 * kg, 0, false);
+        line("Fuel flow, " + this.units + "/h", t.ff ? t.ff * kg : null, (i) => this.gaugeFlow(i) * kg, 40 * kg, 0, false);
         const warn = (x) => R.appendChild(this.box("font-size:36px;line-height:46px;margin-top:18px;font-weight:600;color:#b32f35", "", x));
         if (t.high && n.cat > 15) { warn("Carburetor air is too warm for high supercharger. Keep it at 15 C or less, or stay in low."); } else if (!t.high && n.cat > 40) { warn("Carburetor air is over 40 C. Set carburetor heat to cold."); }
         if (DC6_CRZ[o.p] && !sp) { warn("Too heavy to cruise here on this power. Go lower or use more power."); }
@@ -1949,7 +1949,10 @@ class DC6Efb extends BaseInstrument {
     }
 
     /* ----- fuel in flight ----- */
-    flow() { return [1, 2, 3, 4].reduce((s, i) => s + (this.sim("ENG FUEL FLOW PPH:" + i, "pounds per hour") || 0), 0); }
+    /* The aircraft burns more than the sim's own fuel flow above 2,125 RPM, and 5% more in high supercharger. The needles show it without that 5%, and differ a little per engine. */
+    burn(i, needle) { const q = this.sim("GENERAL ENG RPM:" + i, "rpm") || 0, f = this.sim("RECIP ENG FUEL FLOW:" + i, "pounds per hour") || this.sim("ENG FUEL FLOW PPH:" + i, "pounds per hour") || 0; return f * (q > 2425 ? 1 + (q - 1800) / 1600 : q > 2125 ? 1 + (q - 2100) / 780 : 1) * (!needle && this.L("dc6_128" + i + "_obj") === 1 ? 1.05 : 1); }
+    gaugeFlow(i) { const g = this.L("dc6_" + (328 + i) + "_obj") * 10; return g > 0 ? g : this.burn(i, true); }
+    flow() { return [1, 2, 3, 4].reduce((s, i) => s + this.burn(i), 0); }
     /* Mains for takeoff, climb and landing; alternates in cruise; the two inner alternates then feed both engines on their side. */
     fuelPlan() {
         const q = DC6_TANKS.map((t, i) => this.tankLb(i)), sel = [520, 521, 522, 523].map((n) => this.L("dc6_" + n + "_obj")), x = [this.L("dc6_539_obj"), this.L("dc6_540_obj")], vs = this.sim("VERTICAL SPEED", "feet per minute") || 0, l = this.left(), alt = this.sim("PLANE ALT ABOVE GROUND", "feet"), m0 = this.lg && this.lg.mains;
@@ -1962,7 +1965,7 @@ class DC6Efb extends BaseInstrument {
         w.now = { sel: sel, x: x }; w.q = q; w.ok = sel.every((s, i) => s === w.sel[i]) && x.every((s, i) => s === w.x[i]); return w;
     }
     /* Minutes left in the tank each engine is drawing from. */
-    tankMins(w, i) { const s = w.now.sel[i], f = this.sim("ENG FUEL FLOW PPH:" + (i + 1), "pounds per hour"); if (!(f > 50) || !s) { return NaN; } const both = w.now.x[i < 2 ? 0 : 1] === 1 && !w.now.sel[[1, 0, 3, 2][i]] ? 2 : 1; return w.q[s === 2 ? i : i + 4] / (f * both) * 60; }
+    tankMins(w, i) { const s = w.now.sel[i], f = this.burn(i + 1); if (!(f > 50) || !s) { return NaN; } const both = w.now.x[i < 2 ? 0 : 1] === 1 && !w.now.sel[[1, 0, 3, 2][i]] ? 2 : 1; return w.q[s === 2 ? i : i + 4] / (f * both) * 60; }
     /* what will be left at the arrival, for every page that shows it */
     landFuel() { const lw = this.landLb(), W = this.weights(), l = this.left(), f = this.flow(), g = this.sim("GROUND VELOCITY", "knots"); return this.ground() || !(g > 60) ? NaN : isFinite(lw) ? lw - (W.gross - W.fuel) : l && f > 100 ? W.fuel - f * l.nm / g : NaN; }
     pFuelF(p) {
@@ -3079,7 +3082,7 @@ Object.assign(DC6Efb.prototype, {
 
 /* NOTAMs in ordinary words, for every SkySlate tablet. Nothing is added to a notice, and the original stays one tap away. */
 var PlainNotam = {
-    D: [[/\bU\/S\b|\bUNSERVICEABLE\b|\bOUT OF SERVICE\b|\bOTS\b/g, 'not working'], [/\bNOT AVBL\b|\bNOT AVAILABLE\b/g, 'not available'], [/\bCLSD\b/g, 'closed'], [/\bRWY\b/g, 'runway'], [/\bTWY\b/g, 'taxiway'], [/\bBTN\b/g, 'between'], [/\bDUE TO WIP\b|\bDUE WIP\b/g, 'because of work'], [/\bWIP\b/g, 'work in progress'], [/\bDUE( TO)?\b/g, 'because of'], [/\bMAINT\b/g, 'maintenance'], [/\bAVBL\b/g, 'available'], [/\bAPCH\b/g, 'approach'], [/\bACFT\b/g, 'aircraft'], [/\bOBST\b/g, 'obstacle'], [/\bLGTD?\b/g, 'lights'], [/\bPRKG\b/g, 'parking'], [/\bEXC\b/g, 'except'], [/\bTEMPO\b/g, 'for now'], [/\bAD\b/g, 'airport'], [/\bGP\b/g, 'glide path'], [/\bHGT\b/g, 'height'], [/\bELEV\b/g, 'elevation'], [/\bCTC\b/g, 'contact'], [/\bFLT\b/g, 'flight'], [/\bDEP\b/g, 'departure'], [/\bARR\b/g, 'arrival'], [/\bPROC\b/g, 'procedure'], [/\bSVC\b/g, 'service'], [/\bCTN\b/g, 'caution'], [/\bREF\b/g, 'see'], [/\bWEF\b/g, 'from'], [/\bTIL(L)?\b/g, 'until'], [/\bNR\b/g, 'number'], [/\bVCY\b/g, 'near'], [/\bWI\b/g, 'within'], [/\bADJ\b/g, 'next to'], [/\bINTL\b/g, 'international'], [/\bREQ\b/g, 'required'], [/\bPSN\b/g, 'position'], [/\bOPR\b/g, 'operating'], [/\bSTD\b/g, 'stand'], [/\bERECTED\b/g, 'standing']],
+    D: [[/\bEXER(CISE)? CAUTION\b|\bCTN ADZ\b/g, 'take care'], [/\bWHEN TAX(G|IING)?\b/g, 'when taxiing on'], [/\bTAX\b/g, 'taxi'], [/\bPERS(ONNEL)? AND EQPT\b|\bMEN AND EQPT\b/g, 'people and equipment'], [/\bEQPT\b/g, 'equipment'], [/\bABM\b/g, 'beside'], [/\bFM\b/g, 'from'], [/\bRMK\s*:?/g, 'note:'], [/\bCONST\b/g, 'construction'], [/\bAPN\b/g, 'apron'], [/\bTHR\b/g, 'threshold'], [/\bSFC\b/g, 'surface'], [/\bVEH\b/g, 'vehicles'], [/\bFREQ\b/g, 'frequency'], [/\bOPS\b/g, 'operations'], [/\bEXP\b/g, 'expect'], [/\bDLA\b/g, 'delay'], [/\bMNM\b/g, 'minimum'], [/\bMIL\b/g, 'military'], [/\bU\/S\b|\bUNSERVICEABLE\b|\bOUT OF SERVICE\b|\bOTS\b/g, 'not working'], [/\bNOT AVBL\b|\bNOT AVAILABLE\b/g, 'not available'], [/\bCLSD\b/g, 'closed'], [/\bRWY\b/g, 'runway'], [/\bTWY\b/g, 'taxiway'], [/\bBTN\b/g, 'between'], [/\bDUE TO WIP\b|\bDUE WIP\b/g, 'because of work'], [/\bWIP\b/g, 'work in progress'], [/\bDUE( TO)?\b/g, 'because of'], [/\bMAINT\b/g, 'maintenance'], [/\bAVBL\b/g, 'available'], [/\bAPCH\b/g, 'approach'], [/\bACFT\b/g, 'aircraft'], [/\bOBST\b/g, 'obstacle'], [/\bLGTD?\b/g, 'lights'], [/\bPRKG\b/g, 'parking'], [/\bEXC\b/g, 'except'], [/\bTEMPO\b/g, 'for now'], [/\bAD\b/g, 'airport'], [/\bGP\b/g, 'glide path'], [/\bHGT\b/g, 'height'], [/\bELEV\b/g, 'elevation'], [/\bCTC\b/g, 'contact'], [/\bFLT\b/g, 'flight'], [/\bDEP\b/g, 'departure'], [/\bARR\b/g, 'arrival'], [/\bPROC\b/g, 'procedure'], [/\bSVC\b/g, 'service'], [/\bCTN\b/g, 'caution'], [/\bREF\b/g, 'see'], [/\bWEF\b/g, 'from'], [/\bTIL(L)?\b/g, 'until'], [/\bNR\b/g, 'number'], [/\bVCY\b/g, 'near'], [/\bWI\b/g, 'within'], [/\bADJ\b/g, 'next to'], [/\bINTL\b/g, 'international'], [/\bREQ\b/g, 'required'], [/\bPSN\b/g, 'position'], [/\bOPR\b/g, 'operating'], [/\bSTD\b/g, 'stand'], [/\bERECTED\b/g, 'standing']],
     KEEP: /^(ILS|LOC|VOR|DME|NDB|RNP|RNAV|GNSS|GPS|PAPI|ATIS|ATC|QNH|AGL|AMSL|AIP|SUP|SID|STAR|CAT|LDA|TORA|TODA|ASDA|UTC|MSL|FL|II|III|I|N|S|E|W|NE|NW|SE|SW|M|FT|NM|KM)$/,
     text: function (t) { var s = this; t = t.replace(/\s+/g, ' ').trim(); if (/[a-z]{4}/.test(t)) { return t; } this.D.forEach(function (d) { t = t.replace(d[0], '\u0001' + d[1] + '\u0002'); }); t = t.replace(/\u0001[^\u0002]*\u0002|[^\s\u0001]+/g, function (w) { if (w.charAt(0) === '\u0001') { return w.slice(1, -1); } var c = w.replace(/[^A-Z]/g, ''); return /\d/.test(w) || s.KEEP.test(c) || c.length === 1 ? w : w.toLowerCase(); }); return t.charAt(0).toUpperCase() + t.slice(1); },
     date: function (v) { v = typeof v === 'string' ? v.trim() : ''; var x = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):?(\d\d)/.exec(v); if (x) { return Date.UTC(+x[1], x[2] - 1, +x[3], +x[4], +x[5]) / 1000; } x = /^(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(v); return x ? Date.UTC(2000 + +x[1], x[2] - 1, +x[3], +x[4], +x[5]) / 1000 : null; },
