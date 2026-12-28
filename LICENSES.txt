@@ -130,3 +130,8 @@ Copyright (c) 2009 Kazuhiko Arase. The MIT License text under 1 applies here too
    Terrain map: we acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of
    NASA's Earth Science Data and Information System (ESDIS). ASTER GDEM is a product of Japan's METI and NASA.
    Forecasts: Weather data by Open-Meteo.com, CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+5. Airport taxiways
+
+Shapes and names of taxiways, aprons and gates are loaded from OpenFreeMap (openfreemap.org) in the OpenMapTiles layout (openmaptiles.org, CC-BY 4.0).
+Data from OpenStreetMap, (c) OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright).

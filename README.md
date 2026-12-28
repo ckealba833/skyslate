@@ -52,6 +52,7 @@ Add wallpapers, manuals (PDF, pictures or text) and checklists in the app, or dr
 - Every push to `main` publishes only what changed: a tablet with a new version, or the app when something in `mgr/` changed. The title of the last commit that touched `mgr/` becomes the "What's new" line in the app.
 - `art/icons.py` draws the app icons, and `mgr/icon.py` draws the Windows app icon.
 - The terrain map uses NASA's Global Imagery Browse Services (GIBS), and forecasts come from Open-Meteo.com. Both are free and need no key.
+- Taxiways on the Airport map come from OpenFreeMap (OpenMapTiles layout), with data from OpenStreetMap. Holdover times are from the FAA Holdover Time Guidelines, winter 2026-2027. Check them again every August.
 - `tests/` needs your own PMDG files, which are not included here. `leak.py` checks for memory leaks, `long.py` watches a long flight, `far.py` drives a real tablet by touch, and `help.py` takes the pictures for Help.
 
 Unofficial add-on. For flight simulation only. Not made or supported by PMDG, Microsoft, Navigraph, Lufthansa Systems or SimBrief. See `LICENSES.txt` for the open source parts.

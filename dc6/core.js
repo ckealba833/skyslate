@@ -534,7 +534,7 @@ class DC6Efb extends BaseInstrument {
         root.addEventListener("mouseleave", () => { if (this.drag && this.drag.ink) { this.inkEnd(); } this.drag = null; this.letGo(); });
         root.addEventListener("wheel", (e) => this.wheel(e));
         this.ctrlWatch(); this.rootClass(); this.render(); this.themeCheck();
-        this.link = skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); }, slide: (e) => { const m = this.pen ? null : this.findAttr(e, "data-drag"); return m && m.v === "map" && !this.findAttr(e, "data-act") ? m.node : null; } });
+        this.link = skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); }, slide: (e) => { const m = this.pen ? null : this.findAttr(e, "data-drag"); return m && (m.v === "map" || m.v === "e6b") && !this.findAttr(e, "data-act") ? m.node : null; } });
     }
 
     el(id) { return document.getElementById(id); }
@@ -661,7 +661,7 @@ class DC6Efb extends BaseInstrument {
         else if (k === "cop") { this.copAct(Number(a)); return; }
         else if (k === "theme") { this.theme = a; this.save("THEME", a); this.themeCheck(); }
         else if (k === "logclear") { const o = this.logs; this.logs = []; DC6Store.set(this.logKey(), "[]"); this.toast("Flight log cleared.", 10000, () => { this.logs = o; DC6Store.set(this.logKey(), JSON.stringify(o)); }); }
-        else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes, this.pf]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.pf = o[7]; this.mapFor = ""; }); }
+        else if (k === "forget") { const o = [this.plan, this.fl, this.vr, this.navSrc, this.fp, this.notes, this.strokes, this.pf]; this.strokes = {}; this.nn = { id: "", back: [], done: {} }; this.plan = null; this.planMsg = ""; this.fl = {}; this.vr = null; this.navSrc = ""; this.mapFor = ""; this.flown = false; this.sum = null; this.pf = { side: this.pf.side, pick: false, to: { slush: false }, ld: { mode: "f50" } }; this.fp = { p: "1100" }; this.notes = {}; this.gk = null; this.toast("Flight and notes cleared.", 10000, () => { this.plan = o[0]; this.fl = o[1]; this.vr = o[2]; this.navSrc = o[3]; this.fp = o[4]; this.notes = o[5]; this.strokes = o[6]; this.pf = o[7]; this.mapFor = ""; }); }
         else if (k === "ofpz") { const z = this.ofpZ = a === "fit" ? 1 : Math.max(0.6, Math.min(3, (this.ofpZ || 1) * (a === "in" ? 1.2 : 1 / 1.2))), n = this.el("xScroll"), t = this.el("xOfp"); if (t) { const f = n.scrollTop / Math.max(1, n.scrollHeight), x = n.scrollLeft / Math.max(1, n.scrollWidth); this.ofpSize(t, z); n.scrollTop = f * n.scrollHeight; n.scrollLeft = x * n.scrollWidth; this.scrollPos.ofp = n.scrollTop; this.scrollPos.ofpX = n.scrollLeft; this.paintInk(); } return; }
         else if (k === "night") { c.night = !c.night; this.showPage(c.page); }
         else if (k === "key") { this.key(a); return; }
@@ -1963,9 +1963,11 @@ class DC6Efb extends BaseInstrument {
     }
     /* Minutes left in the tank each engine is drawing from. */
     tankMins(w, i) { const s = w.now.sel[i], f = this.sim("ENG FUEL FLOW PPH:" + (i + 1), "pounds per hour"); if (!(f > 50) || !s) { return NaN; } const both = w.now.x[i < 2 ? 0 : 1] === 1 && !w.now.sel[[1, 0, 3, 2][i]] ? 2 : 1; return w.q[s === 2 ? i : i + 4] / (f * both) * 60; }
+    /* what will be left at the arrival, for every page that shows it */
+    landFuel() { const lw = this.landLb(), W = this.weights(), l = this.left(), f = this.flow(), g = this.sim("GROUND VELOCITY", "knots"); return this.ground() || !(g > 60) ? NaN : isFinite(lw) ? lw - (W.gross - W.fuel) : l && f > 100 ? W.fuel - f * l.nm / g : NaN; }
     pFuelF(p) {
         this.head(p, this.unitBtns());
-        const fl = this.flow(), tot = this.sim("FUEL TOTAL QUANTITY WEIGHT", "pounds"), gs = this.sim("GROUND VELOCITY", "knots"), h = fl > 100 ? tot / fl : NaN, l = this.left(), fly = !this.ground() && gs > 60, lw = this.landLb(), W = this.weights(), at = fly && isFinite(lw) ? lw - (W.gross - W.fuel) : fly && l && isFinite(h) ? tot - fl * l.nm / gs : NaN, w = this.fuelPlan();
+        const fl = this.flow(), tot = this.sim("FUEL TOTAL QUANTITY WEIGHT", "pounds"), gs = this.sim("GROUND VELOCITY", "knots"), h = fl > 100 ? tot / fl : NaN, fly = !this.ground() && gs > 60, at = this.landFuel(), w = this.fuelPlan();
         const top = this.box(DC6_ST.band); p.appendChild(top);
         [["Fuel on board", this.wt(tot)], ["Flow", isFinite(h) ? this.wt(fl) + "/h" : "--"], ["Lasts", isFinite(h) ? this.hm(h * 3600) : "--"], ["Range", fly && isFinite(h) ? dc6Thousands(h * gs) + " nm" : "--"], ["At " + (this.arr() || "arrival"), isFinite(at) ? this.wt(Math.max(0, at)) : "--", isFinite(at) && at < fl * 0.75]].forEach((x, i) => top.appendChild(dc6Add(this.box("flex:1 1 0;padding:16px 24px" + (i ? ";margin-left:16px" : ""), "x-card"), this.box(DC6_ST.cap, "", x[0]), this.box("font-size:52px;line-height:76px;white-space:nowrap" + (x[2] ? ";color:#b32f35" : ""), "x-t", x[1]))));
         const g = this.box("position:absolute;left:0;top:322px;width:1130px"); p.appendChild(g);

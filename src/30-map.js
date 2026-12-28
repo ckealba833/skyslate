@@ -8,7 +8,7 @@ Object.keys(BING).forEach(function (k) { if (typeof window[k] === 'undefined') {
 function SkyMap(el) {
     var s = this; this.el = el; this.lat = 14.5; this.lon = 121; this.z = 6; this.follow = true; this.style = Store.get('map', 'terrain'); this.tiles = {}; this.on = false;
     el.className = 'map'; el.innerHTML = '<div class="maptr"></div><div class="maptl"></div><div></div>'; this.eT = el.children[0]; this.eL = el.children[1]; this.eO = el.children[2];
-    drag(el, { down: function (d, e) { if (near(e.target, 'data-act', el)) { return false; } d.c = s.px(s.lat, s.lon); }, move: function (dx, dy, d) { s.follow = false; s.fitted = null; s.to(d.c.x - dx, d.c.y - dy); s.soon(); if (s.onfollow) { s.onfollow(); } } });
+    drag(el, { down: function (d, e) { if (near(e.target, 'data-act', el)) { return false; } if (s.pen) { var b = el.getBoundingClientRect(); d.b = b; s.pen(e.clientX - b.left, e.clientY - b.top, true); return; } d.c = s.px(s.lat, s.lon); }, move: function (dx, dy, d, e) { if (d.b) { if (s.pen) { s.pen(e.clientX - d.b.left, e.clientY - d.b.top); } return; } s.follow = false; s.fitted = null; s.to(d.c.x - dx, d.c.y - dy); s.soon(); if (s.onfollow) { s.onfollow(); } } });
     el.addEventListener('wheel', function (e) { e.preventDefault(); s.zoom(e.deltaY < 0 ? 0.5 : -0.5); });
 }
 /* Each app keeps one map for the whole session and moves it into the page it draws. The sim never gives back a terrain map that
@@ -25,7 +25,7 @@ SkyMap.prototype = {
     scr: function (la, lo) { var d = ((lo - this.lon + 540) % 360 + 360) % 360 - 180, a = this.px(la, this.lon + d), c = this.px(this.lat, this.lon); return { x: a.x - c.x + this.W / 2, y: a.y - c.y + this.Ht / 2 }; },
     soon: function () { var s = this; if (this.tm) { return; } this.tm = setTimeout(function () { s.tm = null; s.draw(); }, 40); },
     zoom: function (d) { this.fitted = null; this.z = clamp(this.z + d, 3, 17); this.draw(); },
-    fit: function (pts) { if (!pts.length || !this.W) { return; } this.follow = false; this.fitted = pts; var a = 90, b = -90, c = 999, d = -999, o = pts[0].lon; pts.forEach(function (p) { var l = o + (((p.lon - o + 540) % 360 + 360) % 360 - 180); a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, l); d = Math.max(d, l); }); this.z = 0; var p1 = this.px(b, c), p2 = this.px(a, d); this.z = clamp(Math.min(Math.log((this.W * 0.8) / Math.max(p2.x - p1.x, 1e-6)), Math.log((this.Ht * 0.76) / Math.max(p2.y - p1.y, 1e-6))) / Math.LN2, 3, 13); p1 = this.px(b, c); p2 = this.px(a, d); this.to((p1.x + p2.x) / 2, (p1.y + p2.y) / 2); this.draw(); },
+    fit: function (pts) { if (!pts.length || !this.W) { return; } this.follow = false; this.fitted = pts; var a = 90, b = -90, c = 999, d = -999, o = pts[0].lon; pts.forEach(function (p) { var l = o + (((p.lon - o + 540) % 360 + 360) % 360 - 180); a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, l); d = Math.max(d, l); }); this.z = 0; var p1 = this.px(b, c), p2 = this.px(a, d); this.z = clamp(Math.min(Math.log((this.W * 0.8) / Math.max(p2.x - p1.x, 1e-6)), Math.log((this.Ht * 0.76) / Math.max(p2.y - p1.y, 1e-6))) / Math.LN2, 3, this.plain ? 17 : 13); p1 = this.px(b, c); p2 = this.px(a, d); this.to((p1.x + p2.x) / 2, (p1.y + p2.y) / 2); this.draw(); },
     size: function () { this.W = this.el.clientWidth; this.Ht = this.el.clientHeight; },
     setStyle: function (n) { this.style = n; this.noRel = false; this.relbad = 0; Store.set('map', n); Object.keys(this.tiles).forEach(function (k) { this.eL.removeChild(this.tiles[k]); }, this); this.tiles = {}; this.draw(); },
     rel: function () { return this.style === 'terrain' && !this.noRel && this.z < 13; },
@@ -58,7 +58,7 @@ SkyMap.prototype = {
         try { this.bc.setPositionRadius(new LatLong(this.lat, this.lon), side / 2 * mpp); this.wxr.set({ mode: this.radar ? EWeatherRadar.TOPVIEW : EWeatherRadar.OFF, arcRadians: Math.PI }); } catch (e2) { log('terrain', e2); }
     },
     over: function () {
-        var s = this, S = SKY.S, h = '', p = Plan.p, d = Sim.d, used = [], C = { SID: '#FF8FC4', ENR: '#9CCBFB', STAR: '#A9F08B' }, W = this.W, Ht = this.Ht;
+        var s = this, S = SKY.S, h = '', p = this.plain ? null : Plan.p, d = Sim.d, used = [], C = { SID: '#FF8FC4', ENR: '#9CCBFB', STAR: '#A9F08B' }, W = this.W, Ht = this.Ht;
         var label = function (x, y, t, b, f) { var w = (t.length * 11 + 10) * S, hh = 24 * S, tries = [[14, 7], [-14 - w / S, 7], [-w / S / 2, -16], [-w / S / 2, 32]], i; if (x < -50 || y < -50 || x > W + 50 || y > Ht + 50) { return ''; } for (i = 0; i < 4; i++) { var a = x + tries[i][0] * S, c = y + tries[i][1] * S - hh * .8, ok = used.every(function (q) { return a > q[0] + q[2] || a + w < q[0] || c > q[1] + q[3] || c + hh < q[1]; }); if (ok) { used.push([a, c, w, hh]); var tx = 'x="' + a.toFixed(0) + '" y="' + (c + hh * .8).toFixed(0) + '" font-size="' + (b ? 22 : 19) * S + '" font-weight="' + (b ? 700 : 500) + '"'; return '<text ' + tx + ' fill="#071018" stroke="#071018" stroke-width="' + 5 * S + '" stroke-linejoin="round">' + esc(t) + '</text><text ' + tx + ' fill="' + (f || '#fff') + '">' + esc(t) + '</text>'; } } return ''; };
         if (p) {
             var q = p.fx.map(function (f) { return s.scr(f.lat, f.lon); }), i, j, run, n = Plan.now, dots = '', lab = '', cur = n && n.fly ? n.leg : -1;

@@ -169,7 +169,7 @@ var Plan = {
             var a = num(x.pos_lat), b = num(x.pos_long); if (a === null || b === null) { return; }
             cum += Geo.dist(la, lo, a, b); la = a; lo = b; var id = str(x.ident), proc = str(x.is_sid_star) === '1'; if (!proc) { seen = true; }
             var fir = x.fir_crossing && arr(x.fir_crossing.fir)[0];
-            fx.push({ id: id === 'TOC' ? 'Top of climb' : id === 'TOD' ? 'Top of descent' : id, n: str(x.name), lat: a, lon: b, via: str(x.via_airway) || 'DCT', st: proc ? (seen ? 'STAR' : 'SID') : 'ENR', alt: num(x.altitude_feet), t: num(x.time_total), f: w(x.fuel_plan_onboard), d: cum, mora: num(x.mora), fr: str(x.frequency), wd: num(x.wind_dir), ws: num(x.wind_spd), k: id === 'TOC' ? 'toc' : id === 'TOD' ? 'tod' : id === arrv.icao ? 'apt' : 'fix', fir: fir ? str(fir.fir_icao) : '' });
+            fx.push({ id: id === 'TOC' ? 'Top of climb' : id === 'TOD' ? 'Top of descent' : id, n: str(x.name), lat: a, lon: b, via: str(x.via_airway) || 'DCT', st: proc ? (seen ? 'STAR' : 'SID') : 'ENR', alt: num(x.altitude_feet), t: num(x.time_total), f: w(x.fuel_plan_onboard), d: cum, mora: num(x.mora), gh: num(x.ground_height), tas: num(x.true_airspeed), wl: proc ? undefined : arr(x.wind_data && x.wind_data.level).map(function (l) { return [num(l.altitude), num(l.wind_dir), num(l.wind_spd)]; }).filter(function (l) { return l[0] >= 24000 && l[0] <= 46000 && l[2] !== null; }), fr: str(x.frequency), wd: num(x.wind_dir), ws: num(x.wind_spd), k: id === 'TOC' ? 'toc' : id === 'TOD' ? 'tod' : id === arrv.icao ? 'apt' : 'fix', fir: fir ? str(fir.fir_icao) : '' });
         });
         var last = fx[fx.length - 1];
         if (last.id !== arrv.icao && arrv.lat !== null) { cum += Geo.dist(la, lo, arrv.lat, arrv.lon); fx.push({ id: arrv.icao, lat: arrv.lat, lon: arrv.lon, via: 'APP', st: 'STAR', alt: arrv.elev, t: num(t.est_on) && off ? num(t.est_on) - off : last.t, f: w(f.plan_landing), d: cum, k: 'apt' }); }
@@ -180,9 +180,11 @@ var Plan = {
             sid: str(g.sid_ident) || (fx[1] && fx[1].st === 'SID' ? fx[1].via : ''), star: str(g.star_ident) || (function () { for (var i = fx.length - 2; i > 0; i--) { if (fx[i].st === 'STAR') { return fx[i].via; } } return ''; })(),
             fuel: { ramp: w(f.plan_ramp), to: w(f.plan_takeoff), land: w(f.plan_landing), trip: w(f.enroute_burn), cont: w(f.contingency), alt: w(f.alternate_burn), res: w(f.reserve), extra: w(f.extra), taxi: w(f.taxi), etops: w(f.etops) },
             wt: { zfw: w(wt.est_zfw), mzfw: w(wt.max_zfw), tow: w(wt.est_tow), mtow: w(wt.max_tow), lw: w(wt.est_ldw), mlw: w(wt.max_ldw), pax: str(wt.pax_count_actual) || str(wt.pax_count), cargo: w(wt.cargo) },
-            etops: this.etops(o.etops), xml: str(o.params && o.params.xml_file)
+            etops: this.etops(o.etops), imp: this.imp(o.impacts, w), oew: w(wt.oew), xml: str(o.params && o.params.xml_file)
         };
     },
+    /* SimBrief's own figures for flying higher or lower: [feet, extra fuel in kg, extra seconds, first level] */
+    imp: function (o, w) { return [-6000, -4000, -2000, 2000, 4000, 6000].map(function (d) { var x = o && o[(d < 0 ? 'minus_' : 'plus_') + Math.abs(d) + 'ft'], b = x && typeof x === 'object' ? w(x.burn_difference) : null; return b === null ? null : [d, b, num(x.time_difference) || 0, num(x.initial_fl)]; }).filter(Boolean); },
     etops: function (e) {
         if (!e || !Object.keys(e).length) { return null; }
         var P = function (x, l) { return x && num(x.pos_lat) !== null ? { l: l, lat: num(x.pos_lat), lon: num(x.pos_long), t: num(x.elapsed_time), a: str(x.icao_code) } : null; }, o = [];
@@ -251,6 +253,12 @@ var Plan = {
     gwLb: function () { var g = this.mass().g; return g ? g / 0.453592 : null; },
     /* the captain's extra fuel counts everywhere, not only on the page where it is signed */
     extra: function () { return Store.get('fl-fin', {}).add || 0; }, ramp: function () { return this.p ? (this.p.fuel.ramp || 0) + this.extra() : 0; }, rampN: function () { return this.extra() ? 'Final ' : 'Plan '; },
+    /* the planned weights at takeoff and landing, with that extra fuel */
+    tow: function () { return this.p ? (this.p.wt.tow || 0) + this.extra() : 0; }, lw: function () { return this.p ? (this.p.wt.lw || 0) + this.extra() : 0; },
+    /* the fuel you take off with: what is aboard, less the taxi fuel while the engines are still off */
+    toFuel: function () { var d = Sim.d; return Math.max(0, (d.fuel || 0) - (d.ground && !d.eng && !this.log[0] && this.p ? this.p.fuel.taxi || 0 : 0)); },
+    /* is everything aboard for this flight, so that the aircraft counts and no longer the plan */
+    loaded: function () { var p = this.p, d = Sim.d, z = this.mass().z; return !!p && !!z && d.fuel > (p.fuel.trip || 0) && !!(d.eng || Store.get('fl-ls', {}).s || (z >= p.wt.zfw * 0.97 && d.fuel >= this.ramp() * 0.9)); },
     /* the runway you chose in Performance, or else the plan's */
     rw: function (a) { return Store.get('fl-rw', {})[a.icao] || a.rwy || ''; }, rwOwn: function (a) { var r = Store.get('fl-rw', {})[a.icao]; return !!r && r !== a.rwy; },
     setRw: function (a, id) { var o = Object.assign({}, Store.get('fl-rw', {})), was = this.rw(a); if (id && id !== a.rwy) { o[a.icao] = id; } else { delete o[a.icao]; } Store.set('fl-rw', o); if (this.rw(a) !== was) { emit('rwy', a.icao); } },
@@ -258,6 +266,7 @@ var Plan = {
        yet counts as loaded like the plan */
     landWt: function () {
         var p = this.p, d = Sim.d, n = this.now, f = d.fuel, z = this.mass().z; if (!p || f === null || f === undefined) { return null; }
+        if (d.ground && !this.log[0] && this.loaded()) { return z + this.toFuel() - (p.fuel.trip || 0); }
         if (d.ground && !this.log[0] && p.wt.zfw && (!z || z < p.wt.zfw * 0.97)) { z = p.wt.zfw; } if (!z) { return null; }
         if (d.ground) { return z + (this.log[0] ? f : (p.fuel.land || 0) + this.extra()); }
         var D = p.arr.lat !== null && d.lat ? Geo.dist(d.lat, d.lon, p.arr.lat, p.arr.lon) : 0, left = n && n.fly && n.togo > D * 0.85 ? f - n.land : (p.fuel.trip || 0) * Math.min(1, D / Math.max(1, p.dist)); return z + Math.max(0, f - Math.max(0, left));
@@ -408,9 +417,9 @@ var Apt = {
     parse: function (f, icao) {
         var s = this, L = { 0: '', 1: 'L', 2: 'R', 3: 'C' }, o = { icao: icao, name: s.text(f.name), lat: f.lat, lon: f.lon, rw: [], fq: [], elev: null, max: 0 };
         var mv = safe(function () { return MagVar.get(f.lat, f.lon); }, 0) || 0, il = function (q) { return q && q.freqMHz ? q.freqMHz.toFixed(2) : ''; };
-        (f.runways || []).forEach(function (r) {
+        (f.runways || []).forEach(function (r, ri) {
             var n = ('' + r.designation).split('-'), e = r.primaryElevation !== undefined ? r.primaryElevation : r.elevation; if (e !== undefined) { o.elev = Math.max(o.elev === null ? -999 : o.elev, e); } o.max = Math.max(o.max, r.length || 0);
-            [[n[0], r.designatorCharPrimary, r.direction, r.primaryILSFrequency], [n[1], r.designatorCharSecondary, r.direction + 180, r.secondaryILSFrequency]].forEach(function (z) { if (z[0]) { o.rw.push({ id: pad(('' + z[0]).replace(/[LRC]$/, '')) + (L[z[1]] || (/[LRC]$/.exec(z[0]) || [''])[0]), h: ((z[2] - mv) % 360 + 360) % 360, len: r.length, wid: r.width, ils: il(z[3]), la: r.latitude, lo: r.longitude, t: ((z[2] % 360) + 360) % 360 }); } });
+            [[n[0], r.designatorCharPrimary, r.direction, r.primaryILSFrequency], [n[1], r.designatorCharSecondary, r.direction + 180, r.secondaryILSFrequency]].forEach(function (z) { if (z[0]) { o.rw.push({ g: ri, id: pad(('' + z[0]).replace(/[LRC]$/, '')) + (L[z[1]] || (/[LRC]$/.exec(z[0]) || [''])[0]), h: ((z[2] - mv) % 360 + 360) % 360, len: r.length, wid: r.width, ils: il(z[3]), la: r.latitude, lo: r.longitude, t: ((z[2] % 360) + 360) % 360 }); } });
         });
         o.rw.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
         /* type first, in the order you use them. ILS frequencies are listed with the runways */

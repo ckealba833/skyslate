@@ -39,14 +39,14 @@ var GSX = {
         var d = Sim.d, on; if (++this.n % 5 === 1) { this.same(); } on = this.on();
         if (!on) { if (this.ws) { this.drop(); } this.J = {}; this.Q = []; this.qa = null; if (this.n % 5 === 1) { this.auto(false); } return; }
         if (!d.ground) { if (this.ws) { this.drop(); } this.J = {}; this.Q = []; this.qa = null; return; }
-        this.alone(); this.link(); this.next(); if (side() !== 'CA') { return; } if (this.n % 5 === 1) { this.auto(true); } this.work();
+        this.alone(); this.link(); this.next(); if (side() !== 'CA') { return; } if (this.n % 5 === 1) { this.auto(true); } this.work(); Turn.beat();
     },
     n: 0,
     /* a load that the tablet had started by itself ends when GSX is the ground crew */
     alone: function () { if (this.on() && Load.on()) { Load.j = {}; Load.halt = ''; Load.save(); } },
     /* the other tablet in the cockpit may have changed the choice */
     same: function () {
-        var p = this.port(); ['crew', 'gsxdoor', 'lspd', 'gsxport'].forEach(function (k) { delete Store.mem[k]; }); if (this.port() !== p) { this.drop(); this.tr = 0; } if (!this.on()) { return; } delete Store.mem['fl-fin'];
+        var p = this.port(); ['crew', 'gsxdoor', 'lspd', 'gsxport', 'gsxta'].forEach(function (k) { delete Store.mem[k]; }); if (this.port() !== p) { this.drop(); this.tr = 0; } if (!this.on()) { return; } delete Store.mem['fl-fin'];
         /* the captain's tablet does the loading, so it takes over a plan that was loaded on the other one */
         if (side() === 'CA' && !Plan.p && !Plan.busy) { Object.keys(Store.mem).forEach(function (k) { if (/^plan-/.test(k)) { delete Store.mem[k]; } }); Plan.resume(); if (Plan.p) { emit('plan'); } }
     },
