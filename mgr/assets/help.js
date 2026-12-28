@@ -27,7 +27,7 @@ const JET=(b)=>[
  ['crosscheck','Cross-check','Your plan, the aircraft and the takeoff figures side by side. Tap Route to see which waypoints are missing in the FMC.','Ready Check, Cross-check',1],
  ['checklists','Checklists','Normal checklists that tick many items by themselves. Add your own normal and non-normal lists.','Checklists',1],
  ['airports','Airports','Weather from your sim, live where you are parked. A runway is green only when the wind is within the limits of your aircraft. Set your own limits in Settings.','Airports',1],
- ['airmap','Airport map','Your position on the taxiways and gates, a taxi route by tapping, and a red warning when a runway is ahead. Real-world taxiways from OpenStreetMap, so your scenery can differ.','Airports, Airport map',1],
+ ['airmap','Airport map','Your position on the taxiways and gates, a taxi route by tapping, and a red warning when a runway is ahead. Real-world taxiways from OpenStreetMap, so your scenery can differ.','Airports or the Flight map, Airport map',1],
  ['atc','Online controllers','Who is on VATSIM or IVAO at the airport, with frequencies and ATIS.','Airports, right side',1]]],
 ['In the air',[
  ['flight','Moving map','Your route and position on terrain, dark, light or Navigraph maps. Terrain is a picture by NASA. The weather radar comes from the sim.','Flight'],
