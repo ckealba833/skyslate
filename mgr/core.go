@@ -21,7 +21,7 @@ import (
 	"unicode/utf16"
 )
 
-const version = "4.6.1"
+const version = "4.7.0"
 const appName = "SkySlate EFB"
 
 /* every aircraft SkySlate can go on, in the order they are shown */
