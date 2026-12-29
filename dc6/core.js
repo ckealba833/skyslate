@@ -541,7 +541,7 @@ class DC6Efb extends BaseInstrument {
         root.addEventListener("mouseleave", () => { if (this.drag && this.drag.ink) { this.inkEnd(); } this.drag = null; this.letGo(); });
         root.addEventListener("wheel", (e) => this.wheel(e));
         this.ctrlWatch(); this.rootClass(); this.render(); this.themeCheck();
-        this.link = skyLink({ root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); }, slide: (e) => { const m = this.pen ? null : this.findAttr(e, "data-drag"); return m && (m.v === "map" || m.v === "e6b") && !this.findAttr(e, "data-act") ? m.node : null; } });
+        this.link = skyLink({ redraw: () => this.mapNow(), root: () => this.el("xRoot"), depth: (e) => e.id === "xRoot" ? 1 : e.style.display === "none" ? 0 : 2, pen: () => !!this.pen, scrolled: (e) => { this.scrollPos[e.getAttribute("data-drag")] = e.scrollTop; this.paintInk(); }, slide: (e) => { const m = this.pen ? null : this.findAttr(e, "data-drag"); return m && (m.v === "map" || m.v === "e6b") && !this.findAttr(e, "data-act") ? m.node : null; } });
     }
 
     el(id) { return document.getElementById(id); }
@@ -602,7 +602,7 @@ class DC6Efb extends BaseInstrument {
         if (d && (e.clientX !== d.lx || e.clientY !== d.ly)) { this.move(e); }
         this.drag = null; if (held) { return; }
         if (this.menu && d && !d.act && !d.moved) { this.menu = ""; this.render(); return; }
-        if (d && d.s && d.s.v === "map") { if (d.moved) { this.paintMap(true); } else if (!d.act) { this.tapMap(e); } }
+        if (d && d.s && d.s.v === "map") { if (!d.moved && !d.act) { this.tapMap(e); } }
         if (!d || !d.act || (d.moved && d.s)) { return; }
         const a = this.findAttr(e.target, "data-act");
         if (a && a.v === d.act.v) { if (e.ctrlKey && /^(key:|type)/.test(a.v) === false && !this.kb) { this.typeWish = true; } this.act(a.v); }
@@ -1576,8 +1576,15 @@ class DC6Efb extends BaseInstrument {
         if (a === "fit") { this.fitMap(); } else if (a === "me") { this.map.follow = true; this.map.k = Math.max(this.map.k, 150); this.map.at = 0; } else { this.zoomMap(a === "in" ? 1.5 : 1 / 1.5); return; }
         this.paintMap();
     }
-    zoomMap(k) { this.map.k = Math.max(4, Math.min(6000, this.map.k * k)); this.paintMap(); }
-    dragMap(dx, dy) { const m = this.map; m.follow = false; m.cx -= dx / m.k; m.cy = Math.max(-150, Math.min(150, m.cy + dy / m.k)); this.paintMap(); }
+    zoomMap(k) { this.map.k = Math.max(4, Math.min(6000, this.map.k * k)); this.mapSoon(); }
+    dragMap(dx, dy) { const m = this.map; m.follow = false; m.cx -= dx / m.k; m.cy = Math.max(-150, Math.min(150, m.cy + dy / m.k)); this.mapSoon(); }
+    /* Drawing the map takes many times longer than moving it. So while it is dragged or zoomed, the drawing that is there only slides or
+       grows, at most once a frame, and a new one is made when the hand rests. */
+    mapSoon() {
+        clearTimeout(this.mapT); this.mapT = setTimeout(() => { this.mapT = 0; if (this.tab === "map" && !this.locked) { this.paintMap(); } }, 180);
+        if (!this.mapF) { this.mapF = requestAnimationFrame(() => this.mapNow()); }
+    }
+    mapNow() { if (!this.mapF) { return; } cancelAnimationFrame(this.mapF); this.mapF = 0; if (this.tab === "map") { this.paintMap(); } }
     /* What can be done with the radio aid that was tapped. */
     drawPick(h) {
         h.textContent = ""; const a = this.pick; if (!a) { return; }
@@ -1591,13 +1598,13 @@ class DC6Efb extends BaseInstrument {
     tapMap(e) { const v = this.el("xMap"), b = v && v.getBoundingClientRect(); if (!b || !b.width) { return; } const s = 1928 / b.width, m = this.map, tx = (e.clientX - b.left) * s - 964, ty = (e.clientY - b.top) * s - 604, near = (lon) => lon + 360 * Math.round((m.cx - lon) / 360);
         let hit = null, far = 46; const seen = this.routePts().pts.filter((q) => q.aid).map((q) => q.aid); (m.k > 90 ? seen.concat(this.aids || []) : seen).forEach((a) => { if (!a.v && (m.k <= 200 || !this.shows.ndb) || a.v && !this.shows.vor && seen.indexOf(a) < 0) { return; } const x = Math.hypot((near(a.lon) - m.cx) * m.k - tx, -(a.m - m.cy) * m.k - ty); if (x < far) { far = x; hit = a; } });
         this.pick = hit; this.drawPick(this.el("xPick")); if (hit) { return; }
-        this.dragMap((b.left + b.width / 2 - e.clientX) * s, (b.top + b.height / 2 - e.clientY) * s); this.paintMap(true); }
+        this.dragMap((b.left + b.width / 2 - e.clientX) * s, (b.top + b.height / 2 - e.clientY) * s); }
     drawMap(p) {
         this.coastLoad(); if (!this.geo_) { this.head(p, []); p.appendChild(this.box("position:absolute;left:0;top:140px;font-size:44px", "", "Getting the map ready.")); return; }
         const dep = this.dep(), arr = this.arr();
         this.head(p, [this.ddBtn("Show", "show")]);
         const v = this.box("left:0;top:114px", "x-view"); v.id = "xMap"; v.setAttribute("data-drag", "map");
-        const hold = this.box("position:absolute;left:0;top:0;width:0;height:0;pointer-events:none"); hold.id = "xMapC"; v.appendChild(hold);
+        const hold = this.box("position:absolute;left:0;top:0;width:0;height:0;pointer-events:none"); hold.id = "xMapC"; v.style.background = this.dark ? "#1f2740" : "#aeb9df"; v.appendChild(hold);
         const cap = this.box("position:absolute;left:0;bottom:0;height:60px;line-height:58px;padding:0 24px;background:#212326;color:#f3f3f0;font-size:32px;font-weight:600;white-space:nowrap;pointer-events:none"); cap.id = "xMapT"; v.appendChild(cap);
         [["+", "in", 16], ["-", "out", 120], ["Fit", "fit", 224], ["Me", "me", 328]].forEach((x) => { const q = dc6El("x-btn x-vb", x[0], "mzoom:" + x[1]); q.style.top = x[2] + "px"; v.appendChild(q); });
         const pk = this.box("position:absolute;left:0;right:0;bottom:60px;pointer-events:none"); pk.id = "xPick"; v.appendChild(pk); p.appendChild(v); this.drawPick(pk); this.showMenu(p, "right:0;top:104px");
@@ -1611,20 +1618,22 @@ class DC6Efb extends BaseInstrument {
         const W = 1928, H = 1208, M = 300, me = this.me();
         if (m.follow && me && (fresh || !m.at || Math.abs((me.lon - m.cx) * m.k) > 160 || Math.abs((this.merc(me.lat) - m.cy) * m.k) > 160)) { m.cx = me.lon; m.cy = this.merc(me.lat); m.at = 1; }
         m.cx = ((m.cx + 540) % 360 + 360) % 360 - 180;
-        const near = (lon, c) => lon + 360 * Math.round((c - lon) / 360), r = this.routePts(), key = [m.k, JSON.stringify(this.shows), this.dark, r.src, r.pts.map((q) => q.n + q.lat.toFixed(2)).join(), this.copList().map((c) => c.at.toFixed(0)).join()].join("|");
-        let b = this.drawn, sx = b ? (near(b.cx, m.cx) - m.cx) * m.k : 0, sy = b ? (m.cy - b.cy) * m.k : 0;
-        if (fresh || !b || b.key !== key || !hold.firstChild || Math.abs(sx) > M || Math.abs(sy) > M) {
-            const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k };
-            cv.width = w; cv.height = h; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;pointer-events:none";
-            const lay = (g) => this.paintBase(g, w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r), real = cv.getContext("2d"); lay(real);
+        const near = (lon, c) => lon + 360 * Math.round((c - lon) / 360), r = this.routePts(), key = [JSON.stringify(this.shows), this.dark, r.src, r.pts.map((q) => q.n + q.lat.toFixed(2)).join(), this.copList().map((c) => c.at.toFixed(0)).join()].join("|");
+        let b = this.drawn, sx = b ? (near(b.cx, m.cx) - m.cx) * m.k : 0, sy = b ? (m.cy - b.cy) * m.k : 0, z = b ? m.k / b.k : 1;
+        const far = Math.max(Math.abs(sx), Math.abs(sy)), edge = Math.min((W / 2 + M) * z - W / 2 - Math.abs(sx), (H / 2 + M) * z - H / 2 - Math.abs(sy));
+        if (fresh || !b || b.key !== key || !hold.firstChild || (this.mapT ? edge < (z === 1 ? 0 : -500) || z > 6 : b.q < 1 || z !== 1 || far > 200)) {
+            const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k }, q = this.mapT && b && !fresh ? 0.5 : 1; // on the move, a quick drawing at half size
+            cv.width = w * q; cv.height = h * q; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;width:" + w + "px;height:" + h + "px;pointer-events:none";
+            const lay = (g) => this.paintBase(g, w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r), real = cv.getContext("2d"); real.scale(q, q); lay(real);
             cv.skyDraw = () => { const l = []; lay(dc6Recorder(real, l)); return JSON.stringify([w, h, l]); };
-            const was = hold.querySelector("canvas"); hold.textContent = ""; hold.appendChild(cv); if (was) { was.width = was.height = 0; } // give its memory back now
-            const pl = this.box("position:absolute;width:0;height:0"); pl.id = "xMe"; pl.innerHTML = '<svg width="90" height="90" viewBox="-45 -45 90 90" style="position:absolute;left:-45px;top:-45px"><g transform="scale(1.5)"><path d="M0 -20 C3 -20 4 -14 4 -8 L26 4 V9 L4 4 L3 15 L10 20 V23 L0 21 L-10 23 V20 L-3 15 L-4 4 L-26 9 V4 L-4 -8 C-4 -14 -3 -20 0 -20 Z" fill="' + (this.dark ? "#f0e4c6" : "#212326") + '" stroke="' + (this.dark ? "#1d1b17" : "#ffffff") + '" stroke-width="2"/></g></svg>'; hold.appendChild(pl);
-            b = this.drawn = { cx: o.cx, cy: o.cy, key: key }; sx = sy = 0;
+            const was = hold.querySelector("canvas"), sl = this.box("position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0"); hold.textContent = ""; hold.appendChild(sl); sl.appendChild(cv); if (was) { was.width = was.height = 0; } // give its memory back now
+            const pl = this.box("position:absolute;width:0;height:0"); pl.id = "xMe"; pl.innerHTML = '<svg width="90" height="90" viewBox="-45 -45 90 90" style="position:absolute;left:-45px;top:-45px"><g transform="scale(1.5)"><path d="M0 -20 C3 -20 4 -14 4 -8 L26 4 V9 L4 4 L3 15 L10 20 V23 L0 21 L-10 23 V20 L-3 15 L-4 4 L-26 9 V4 L-4 -8 C-4 -14 -3 -20 0 -20 Z" fill="' + (this.dark ? "#f0e4c6" : "#212326") + '" stroke="' + (this.dark ? "#1d1b17" : "#ffffff") + '" stroke-width="2"/></g></svg>'; sl.appendChild(pl);
+            b = this.drawn = { cx: o.cx, cy: o.cy, k: o.k, q: q, key: key }; sx = sy = 0; z = 1;
         }
-        hold.style.left = sx.toFixed(0) + "px"; hold.style.top = sy.toFixed(0) + "px";
+        /* on a layer of its own: the real tablet moves the one around it */
+        hold.firstChild.style.transform = "translate3d(" + (sx + W / 2 * (1 - z)).toFixed(0) + "px," + (sy + H / 2 * (1 - z)).toFixed(0) + "px,0)" + (z === 1 ? "" : " scale(" + z.toFixed(4) + ")");
         const pl = this.el("xMe"); pl.style.display = me ? "block" : "none";
-        if (me) { pl.style.left = (W / 2 + (near(me.lon, b.cx) - b.cx) * m.k).toFixed(0) + "px"; pl.style.top = (H / 2 - (this.merc(me.lat) - b.cy) * m.k).toFixed(0) + "px"; pl.style.transform = "rotate(" + Math.round(this.sim("PLANE HEADING DEGREES TRUE", "degrees") || 0) + "deg)"; }
+        if (me) { pl.style.left = (W / 2 + (near(me.lon, b.cx) - b.cx) * b.k).toFixed(0) + "px"; pl.style.top = (H / 2 - (this.merc(me.lat) - b.cy) * b.k).toFixed(0) + "px"; pl.style.transform = "rotate(" + Math.round(this.sim("PLANE HEADING DEGREES TRUE", "degrees") || 0) + "deg)" + (z === 1 ? "" : " scale(" + (1 / z).toFixed(4) + ")"); }
         let nm = 0; for (let i = 1; i < r.pts.length; i++) { nm += this.gc(r.pts[i - 1], r.pts[i]); }
         const l = this.left(), t = [r.pts.length > 1 ? r.pts[0].n + " to " + r.pts[r.pts.length - 1].n + ", " + (r.src ? dc6Thousands(nm) + " nm, " + r.src : "no VORs on the way") : "Set the two airports in Plan to draw a route", l && !this.ground() ? dc6Thousands(l.nm) + " nm to go" : ""].filter((x) => x).join(".  "), cap = this.el("xMapT");
         if (cap.textContent !== t) { cap.textContent = t; }
@@ -1696,10 +1705,10 @@ class DC6Efb extends BaseInstrument {
         /* airports and radio aids thin out as the view widens */
         const minLen = k > 260 ? 0 : k > 110 ? 5000 : k > 45 ? 7500 : k > 20 ? 10500 : 99999;
         g.font = "28px Paper"; g.lineWidth = 4;
-        this.ports.filter((a) => this.shows.apt && a.len >= minLen && !seen[a.id]).map((a) => [X(a.lon), Y(a.m), a]).filter((q) => on(q[0], q[1])).sort((a, b) => b[2].len - a[2].len).slice(0, 160).forEach((q) => { g.fillStyle = this.ink("#212326"); if (put(q[2].id, q[0], q[1])) { g.strokeStyle = this.ink("#212326"); g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.stroke(); } });
+        this.ports.filter((a) => this.shows.apt && a.len >= minLen && a.m > y0 && a.m < y1 && !seen[a.id]).map((a) => [X(a.lon), Y(a.m), a]).filter((q) => on(q[0], q[1])).sort((a, b) => b[2].len - a[2].len).slice(0, 160).forEach((q) => { g.fillStyle = this.ink("#212326"); if (put(q[2].id, q[0], q[1])) { g.strokeStyle = this.ink("#212326"); g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.stroke(); } });
         if (k > 90) {
             g.font = "500 24px Paper";
-            this.aids.map((a) => [X(a.lon), Y(a.m), a]).filter((q) => (q[2].v ? this.shows.vor : k > 200 && this.shows.ndb) && on(q[0], q[1])).slice(0, 300).forEach((q) => {
+            this.aids.filter((a) => a.m > y0 && a.m < y1).map((a) => [X(a.lon), Y(a.m), a]).filter((q) => (q[2].v ? this.shows.vor : k > 200 && this.shows.ndb) && on(q[0], q[1])).slice(0, 300).forEach((q) => {
                 const c = this.ink(q[2].v ? "#3b45b4" : "#8a3b6b"); g.fillStyle = c; if (!put(q[2].id + " " + q[2].f, q[0], q[1])) { return; }
                 g.strokeStyle = c; g.lineWidth = 3; g.beginPath();
                 if (q[2].v) { for (let i = 0; i < 6; i++) { g.lineTo(q[0] + 12 * Math.cos(i * Math.PI / 3), q[1] + 12 * Math.sin(i * Math.PI / 3)); } g.closePath(); } else { g.setLineDash([4, 4]); g.arc(q[0], q[1], 11, 0, 7); }
