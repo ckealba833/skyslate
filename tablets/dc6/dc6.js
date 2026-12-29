@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.8.4";
+const DC6_VERSION = "1.8.5";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -1621,14 +1621,14 @@ class DC6Efb extends BaseInstrument {
         const near = (lon, c) => lon + 360 * Math.round((c - lon) / 360), r = this.routePts(), key = [JSON.stringify(this.shows), this.dark, r.src, r.pts.map((q) => q.n + q.lat.toFixed(2)).join(), this.copList().map((c) => c.at.toFixed(0)).join()].join("|");
         let b = this.drawn, sx = b ? (near(b.cx, m.cx) - m.cx) * m.k : 0, sy = b ? (m.cy - b.cy) * m.k : 0, z = b ? m.k / b.k : 1;
         const far = Math.max(Math.abs(sx), Math.abs(sy)), edge = Math.min((W / 2 + M) * z - W / 2 - Math.abs(sx), (H / 2 + M) * z - H / 2 - Math.abs(sy));
-        if (fresh || !b || b.key !== key || !hold.firstChild || (this.mapT ? edge < (z === 1 ? 0 : -500) || z > 6 : b.q < 1 || z !== 1 || far > 200)) {
-            const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k }, q = this.mapT && b && !fresh ? 0.5 : 1; // on the move, a quick drawing at half size
-            cv.width = w * q; cv.height = h * q; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;width:" + w + "px;height:" + h + "px;pointer-events:none";
-            const lay = (g) => this.paintBase(g, w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r), real = cv.getContext("2d"); real.scale(q, q); lay(real);
+        if (fresh || !b || b.key !== key || !hold.firstChild || (this.mapT ? edge < (z === 1 ? 0 : -500) || z > 6 : z !== 1 || far > 200)) {
+            const cv = document.createElement("canvas"), w = W + 2 * M, h = H + 2 * M, o = { cx: m.cx, cy: m.cy, k: m.k };
+            cv.width = w; cv.height = h; cv.style.cssText = "position:absolute;left:" + -M + "px;top:" + -M + "px;pointer-events:none"; // the sim does not stretch a canvas to another width or height
+            const lay = (g) => this.paintBase(g, w, h, o, (lon) => w / 2 + (near(lon, o.cx) - o.cx) * o.k, (y) => h / 2 - (y - o.cy) * o.k, r), real = cv.getContext("2d"); lay(real);
             cv.skyDraw = () => { const l = []; lay(dc6Recorder(real, l)); return JSON.stringify([w, h, l]); };
             const was = hold.querySelector("canvas"), sl = this.box("position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0"); hold.textContent = ""; hold.appendChild(sl); sl.appendChild(cv); if (was) { was.width = was.height = 0; } // give its memory back now
             const pl = this.box("position:absolute;width:0;height:0"); pl.id = "xMe"; pl.innerHTML = '<svg width="90" height="90" viewBox="-45 -45 90 90" style="position:absolute;left:-45px;top:-45px"><g transform="scale(1.5)"><path d="M0 -20 C3 -20 4 -14 4 -8 L26 4 V9 L4 4 L3 15 L10 20 V23 L0 21 L-10 23 V20 L-3 15 L-4 4 L-26 9 V4 L-4 -8 C-4 -14 -3 -20 0 -20 Z" fill="' + (this.dark ? "#f0e4c6" : "#212326") + '" stroke="' + (this.dark ? "#1d1b17" : "#ffffff") + '" stroke-width="2"/></g></svg>'; sl.appendChild(pl);
-            b = this.drawn = { cx: o.cx, cy: o.cy, k: o.k, q: q, key: key }; sx = sy = 0; z = 1;
+            b = this.drawn = { cx: o.cx, cy: o.cy, k: o.k, key: key }; sx = sy = 0; z = 1;
         }
         /* on a layer of its own: the real tablet moves the one around it */
         hold.firstChild.style.transform = "translate3d(" + (sx + W / 2 * (1 - z)).toFixed(0) + "px," + (sy + H / 2 * (1 - z)).toFixed(0) + "px,0)" + (z === 1 ? "" : " scale(" + z.toFixed(4) + ")");
