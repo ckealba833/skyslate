@@ -37,7 +37,8 @@
   {"v": "2.1.0", "items": ["New name and logo"]},
   {"v": "2.0.0", "items": ["Lock screen, Home Screen pages and folders", "A card that always shows your next step", "New apps: Ground, Ready Check and Documents", "Landing reports in the Logbook", "SimBrief plans for another aircraft are refused"]}
  ]},
- "dc6": {"version": "1.8.1", "app": "4.5.0", "news": [
+ "dc6": {"version": "1.8.2", "app": "4.5.0", "news": [
+  {"v": "1.8.2", "items": ["Load sheet: the right limits for the DC-6A and DC-6B, 83,200 lb zero fuel and 88,200 lb landing. All 68 passengers with bags, or a full cargo load, now fit", "Landing: runway length also above 80,000 lb, marked as an estimate because the manual's charts end there"]},
   {"v": "1.8.1", "items": ["Engines and Fuel: the fuel flow is now the same as in the cockpit. It was too low above 2,125 RPM, so fuel times and the landing weight are more accurate too", "NOTAMs in plainer words"]},
   {"v": "1.8.0", "items": ["Engines: a Fuel chart in flight, drawn by hand, with fuel used against your plan", "Fly: Ground speed times you between two VORs, without GPS", "Fly: a Flight computer, a round slide rule for time, fuel, airspeed and wind", "Fuel chart, Fuel in flight and Navigation log show the same planned fuel and fuel at landing"]},
   {"v": "1.7.3", "items": ["The flight log and engine history are separate for each livery", "Changeover points you set are for this flight only, so every load starts empty. Your settings stay"]},
