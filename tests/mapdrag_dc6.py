@@ -18,6 +18,8 @@ with sync_playwright() as p:
     ok('five zoom steps draw nothing yet',n==0,n); ok('zoomed at once',abs(J('T.map.k')/k-1.2**5)<.01); ok('aircraft in place while zooming',max(map(abs,o))<5,o); w(500); ok('one sharp drawing after it',J('N')==1 and 'scale' not in J("document.getElementById('xMapC').firstChild.style.transform"),J('N')); ok('in place',max(map(abs,J('off()')))<4)
     pg.screenshot(path='/tmp/w/map_after.png')
     J('N=0'); [ (pg.mouse.wheel(0,100),w(25)) for i in range(3) ]; w(40); pg.screenshot(path='/tmp/w/map_zoomout.png'); w(500); ok('zooming out',J('N')<=2,J('N'))
+    J("()=>{window.I=0;window.LT=0;const L=CanvasRenderingContext2D.prototype.lineTo;CanvasRenderingContext2D.prototype.lineTo=function(){LT++;return L.apply(this,arguments)};new MutationObserver(l=>I+=l.length).observe(document.getElementById('xInk'),{attributes:true,childList:true,subtree:true})}")
+    J("T.dragMap(20,0)"); w(60); J("T.dragMap(20,0)"); w(400); ok('an empty pen layer is left alone',J('I')==0,J('I')); J("LT=0;T.map.k=94;T.paintMap(true)"); ok('few points in a drawing',J('LT')<9000,J('LT'))
     J("()=>{T.strokes.map=[{c:'red',z:1,p:[[119,T.merc(16)],[120,T.merc(17)]]}];T.paintInk(true)}"); a=J("document.querySelector('#xInk path').getBoundingClientRect().left"); J('T.dragMap(100,0)'); w(60); ok('pen marks move with the map',abs(J("document.querySelector('#xInk path').getBoundingClientRect().left")-a-100)<4)
     J("T.dragMap(50,0);T.go('home')"); w(500); ok('leaving the page during a drag',True); ok('no errors',not er,er); b.close()
 print('failed',bad)

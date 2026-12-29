@@ -1642,37 +1642,35 @@ class DC6Efb extends BaseInstrument {
     paintBase(g, W, H, m, X, Y, r) {
         const k = m.k, hx = W / 2 / k, hy = H / 2 / k, x0 = m.cx - hx, x1 = m.cx + hx, y0 = m.cy - hy, y1 = m.cy + hy;
         const sea = this.dark ? "#1f2740" : "#aeb9df", land = this.dark ? "#34382a" : "#c6cc9c"; g.fillStyle = sea; g.fillRect(0, 0, W, H);
-        /* land: outlines are closed, so they can be coloured in. Points far outside the view fold onto its edge */
-        const sk0 = k < 12 ? 6 : k < 30 ? 3 : 1, fx = (x) => Math.max(-60, Math.min(W + 60, x)), fy = (y) => Math.max(-60, Math.min(H + 60, y)); g.beginPath();
-        this.geo_.coast.forEach((c) => {
-            if (c.d < y0 || c.b > y1 || Math.max(c.c - c.a, c.d - c.b) * k < 3) { return; }
-            for (let o = -360; o <= 360; o += 360) {
-                if (c.c + o < x0 || c.a + o > x1) { continue; } let u = NaN, w = NaN, first = true; const p = c.p;
-                for (let i = 0; i < p.length; i += 2 * (p.length > 60 ? sk0 : 1)) { const x = Math.round(fx(W / 2 + (p[i] + o - m.cx) * k)), y = Math.round(fy(Y(p[i + 1]))); if (x === u && y === w) { continue; } if (first) { g.moveTo(x, y); first = false; } else { g.lineTo(x, y); } u = x; w = y; }
-                g.closePath();
-            }
-        });
-        g.fillStyle = land; g.fill("evenodd");
+        /* land: outlines are closed, so they can be coloured in. Points far outside the view fold onto a frame around it, and points that
+           would land on nearly the same spot are left out, so the sim gets a few thousand of them instead of a hundred thousand */
+        const F = 300, L0 = -F, R0 = W + F, B0 = H + F, sk = k < 12 ? 6 : k < 30 ? 3 : 1, fx = (x) => x < L0 ? L0 : x > R0 ? R0 : x, fy = (y) => y < L0 ? L0 : y > B0 ? B0 : y;
+        const trace = (list, shut) => {
+            g.beginPath();
+            list.forEach((c) => {
+                if (c.d < y0 || c.b > y1 || Math.max(c.c - c.a, c.d - c.b) * k < 3) { return; }
+                for (let o = -360; o <= 360; o += 360) {
+                    if (c.c + o < x0 || c.a + o > x1) { continue; }
+                    const p = c.p, n = p.length, st = 2 * (n > 60 ? sk : 1), q = []; let u = NaN, w = NaN, e = 0;
+                    for (let i = 0; i < n; i += st) {
+                        if (i + st >= n) { i = n - 2; }
+                        const x = Math.round(fx(W / 2 + (p[i] + o - m.cx) * k)), y = Math.round(fy(Y(p[i + 1]))), s = (x === L0 ? 1 : x === R0 ? 2 : 0) | (y === L0 ? 4 : y === B0 ? 8 : 0), l = q.length;
+                        /* along one side of the frame only the two ends count */
+                        if (s & e && l > 3 && (x === q[l - 4] && x === u || y === q[l - 3] && y === w)) { q[l - 2] = u = x; q[l - 1] = w = y; e = s; continue; }
+                        if (l && Math.abs(x - u) + Math.abs(y - w) < 4 && i < n - 2) { continue; }
+                        q.push(x, y); u = x; w = y; e = s;
+                    }
+                    if (q.length < 4) { continue; } g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) { g.lineTo(q[i], q[i + 1]); } if (shut) { g.closePath(); }
+                }
+            });
+        };
+        trace(this.geo_.coast, true); g.fillStyle = land; g.fill("evenodd"); g.lineJoin = "bevel"; g.strokeStyle = this.ink("#5e6b49"); g.lineWidth = 3; g.stroke();
         /* graticule */
         const step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20].filter((s) => s * k > 170)[0] || 30, lab = (v, a, b) => { const q = Math.abs(v), d = Math.floor(q + 1e-6), n = Math.round((q - d) * 60); return d + "°" + (n ? ("0" + n).slice(-2) + "'" : "") + (v < 0 ? b : a); };
         g.strokeStyle = this.ink("#9aa6d0"); g.fillStyle = this.ink("#3c4570"); g.lineWidth = 2; g.font = "500 25px Paper";
         for (let v = Math.ceil(x0 / step) * step; v < x1; v += step) { const x = W / 2 + (v - m.cx) * k; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.fillText(lab(((v + 540) % 360 + 360) % 360 - 180, "E", "W"), x + 8, 330); }
         for (let v = Math.ceil(this.unmerc(y0) / step) * step; v < this.unmerc(y1); v += step) { const y = Y(this.merc(v)); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.fillText(lab(v, "N", "S"), 310, y - 8); }
-        /* coastlines: a wide pale line under a fine dark one, as on a printed chart */
-        const path = (list) => {
-            const sk = k < 12 ? 6 : k < 30 ? 3 : 1; g.beginPath();
-            list.forEach((c) => {
-                if (c.d < y0 || c.b > y1 || Math.max(c.c - c.a, c.d - c.b) * k < 3) { return; }
-                for (let o = -360; o <= 360; o += 360) {
-                    if (c.c + o < x0 || c.a + o > x1) { continue; }
-                    const p = c.p, n = p.length; g.moveTo(W / 2 + (p[0] + o - m.cx) * k, Y(p[1]));
-                    for (let i = 2 * sk; i < n - 2; i += 2 * sk) { g.lineTo(W / 2 + (p[i] + o - m.cx) * k, Y(p[i + 1])); }
-                    g.lineTo(W / 2 + (p[n - 2] + o - m.cx) * k, Y(p[n - 1]));
-                }
-            });
-        };
-        g.lineJoin = "round"; path(this.geo_.coast); g.strokeStyle = this.ink("#5e6b49"); g.lineWidth = 3; g.stroke();
-        g.setLineDash([14, 10]); path(this.geo_.border); g.strokeStyle = this.ink("#6f7550"); g.lineWidth = 3; g.stroke(); g.setLineDash([]);
+        g.setLineDash([14, 10]); trace(this.geo_.border, false); g.strokeStyle = this.ink("#6f7550"); g.lineWidth = 3; g.stroke(); g.setLineDash([]); g.lineJoin = "round";
         /* route */
         const open = !r.src, xy = r.pts.map((q) => [X(q.lon), Y(this.merc(q.lat)), q]), used = [], seen = {}, on = (x, y) => x > -20 && x < W + 20 && y > -20 && y < H + 20;
         const put = (t, x, y) => { const b = [x + 14, y - 32, x + 22 + g.measureText(t).width, y + 6]; if (used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) { return false; } used.push(b); g.fillText(t, x + 18, y - 6); return true; };

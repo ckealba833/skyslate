@@ -3,7 +3,7 @@
  * SkySlate for the PMDG DC-6, by Ridgeback. Original code; contains nothing from PMDG.
  * Parts of the LIDO chart code (DC6Charts, dc6Lcc, dc6Georef) are used under the MIT License. See LICENSE.txt.
  */
-const DC6_VERSION = "1.8.3";
+const DC6_VERSION = "1.8.4";
 const KG_PER_LB = 0.45359237; // exact, by definition
 
 /* ---------- helpers ---------- */
@@ -1642,37 +1642,35 @@ class DC6Efb extends BaseInstrument {
     paintBase(g, W, H, m, X, Y, r) {
         const k = m.k, hx = W / 2 / k, hy = H / 2 / k, x0 = m.cx - hx, x1 = m.cx + hx, y0 = m.cy - hy, y1 = m.cy + hy;
         const sea = this.dark ? "#1f2740" : "#aeb9df", land = this.dark ? "#34382a" : "#c6cc9c"; g.fillStyle = sea; g.fillRect(0, 0, W, H);
-        /* land: outlines are closed, so they can be coloured in. Points far outside the view fold onto its edge */
-        const sk0 = k < 12 ? 6 : k < 30 ? 3 : 1, fx = (x) => Math.max(-60, Math.min(W + 60, x)), fy = (y) => Math.max(-60, Math.min(H + 60, y)); g.beginPath();
-        this.geo_.coast.forEach((c) => {
-            if (c.d < y0 || c.b > y1 || Math.max(c.c - c.a, c.d - c.b) * k < 3) { return; }
-            for (let o = -360; o <= 360; o += 360) {
-                if (c.c + o < x0 || c.a + o > x1) { continue; } let u = NaN, w = NaN, first = true; const p = c.p;
-                for (let i = 0; i < p.length; i += 2 * (p.length > 60 ? sk0 : 1)) { const x = Math.round(fx(W / 2 + (p[i] + o - m.cx) * k)), y = Math.round(fy(Y(p[i + 1]))); if (x === u && y === w) { continue; } if (first) { g.moveTo(x, y); first = false; } else { g.lineTo(x, y); } u = x; w = y; }
-                g.closePath();
-            }
-        });
-        g.fillStyle = land; g.fill("evenodd");
+        /* land: outlines are closed, so they can be coloured in. Points far outside the view fold onto a frame around it, and points that
+           would land on nearly the same spot are left out, so the sim gets a few thousand of them instead of a hundred thousand */
+        const F = 300, L0 = -F, R0 = W + F, B0 = H + F, sk = k < 12 ? 6 : k < 30 ? 3 : 1, fx = (x) => x < L0 ? L0 : x > R0 ? R0 : x, fy = (y) => y < L0 ? L0 : y > B0 ? B0 : y;
+        const trace = (list, shut) => {
+            g.beginPath();
+            list.forEach((c) => {
+                if (c.d < y0 || c.b > y1 || Math.max(c.c - c.a, c.d - c.b) * k < 3) { return; }
+                for (let o = -360; o <= 360; o += 360) {
+                    if (c.c + o < x0 || c.a + o > x1) { continue; }
+                    const p = c.p, n = p.length, st = 2 * (n > 60 ? sk : 1), q = []; let u = NaN, w = NaN, e = 0;
+                    for (let i = 0; i < n; i += st) {
+                        if (i + st >= n) { i = n - 2; }
+                        const x = Math.round(fx(W / 2 + (p[i] + o - m.cx) * k)), y = Math.round(fy(Y(p[i + 1]))), s = (x === L0 ? 1 : x === R0 ? 2 : 0) | (y === L0 ? 4 : y === B0 ? 8 : 0), l = q.length;
+                        /* along one side of the frame only the two ends count */
+                        if (s & e && l > 3 && (x === q[l - 4] && x === u || y === q[l - 3] && y === w)) { q[l - 2] = u = x; q[l - 1] = w = y; e = s; continue; }
+                        if (l && Math.abs(x - u) + Math.abs(y - w) < 4 && i < n - 2) { continue; }
+                        q.push(x, y); u = x; w = y; e = s;
+                    }
+                    if (q.length < 4) { continue; } g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) { g.lineTo(q[i], q[i + 1]); } if (shut) { g.closePath(); }
+                }
+            });
+        };
+        trace(this.geo_.coast, true); g.fillStyle = land; g.fill("evenodd"); g.lineJoin = "bevel"; g.strokeStyle = this.ink("#5e6b49"); g.lineWidth = 3; g.stroke();
         /* graticule */
         const step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20].filter((s) => s * k > 170)[0] || 30, lab = (v, a, b) => { const q = Math.abs(v), d = Math.floor(q + 1e-6), n = Math.round((q - d) * 60); return d + "\u00b0" + (n ? ("0" + n).slice(-2) + "'" : "") + (v < 0 ? b : a); };
         g.strokeStyle = this.ink("#9aa6d0"); g.fillStyle = this.ink("#3c4570"); g.lineWidth = 2; g.font = "500 25px Paper";
         for (let v = Math.ceil(x0 / step) * step; v < x1; v += step) { const x = W / 2 + (v - m.cx) * k; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.fillText(lab(((v + 540) % 360 + 360) % 360 - 180, "E", "W"), x + 8, 330); }
         for (let v = Math.ceil(this.unmerc(y0) / step) * step; v < this.unmerc(y1); v += step) { const y = Y(this.merc(v)); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.fillText(lab(v, "N", "S"), 310, y - 8); }
-        /* coastlines: a wide pale line under a fine dark one, as on a printed chart */
-        const path = (list) => {
-            const sk = k < 12 ? 6 : k < 30 ? 3 : 1; g.beginPath();
-            list.forEach((c) => {
-                if (c.d < y0 || c.b > y1 || Math.max(c.c - c.a, c.d - c.b) * k < 3) { return; }
-                for (let o = -360; o <= 360; o += 360) {
-                    if (c.c + o < x0 || c.a + o > x1) { continue; }
-                    const p = c.p, n = p.length; g.moveTo(W / 2 + (p[0] + o - m.cx) * k, Y(p[1]));
-                    for (let i = 2 * sk; i < n - 2; i += 2 * sk) { g.lineTo(W / 2 + (p[i] + o - m.cx) * k, Y(p[i + 1])); }
-                    g.lineTo(W / 2 + (p[n - 2] + o - m.cx) * k, Y(p[n - 1]));
-                }
-            });
-        };
-        g.lineJoin = "round"; path(this.geo_.coast); g.strokeStyle = this.ink("#5e6b49"); g.lineWidth = 3; g.stroke();
-        g.setLineDash([14, 10]); path(this.geo_.border); g.strokeStyle = this.ink("#6f7550"); g.lineWidth = 3; g.stroke(); g.setLineDash([]);
+        g.setLineDash([14, 10]); trace(this.geo_.border, false); g.strokeStyle = this.ink("#6f7550"); g.lineWidth = 3; g.stroke(); g.setLineDash([]); g.lineJoin = "round";
         /* route */
         const open = !r.src, xy = r.pts.map((q) => [X(q.lon), Y(this.merc(q.lat)), q]), used = [], seen = {}, on = (x, y) => x > -20 && x < W + 20 && y > -20 && y < H + 20;
         const put = (t, x, y) => { const b = [x + 14, y - 32, x + 22 + g.measureText(t).width, y + 6]; if (used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1])) { return false; } used.push(b); g.fillText(t, x + 18, y - 6); return true; };
@@ -2943,7 +2941,9 @@ Object.assign(DC6Efb.prototype, {
     inkStyle(n, pen, z) { const hi = pen === "hi", c = this.dark ? { black: "#e9dfc8", red: "#e07a6c", blue: "#9aa3f0", hi: "#c9a94a" }[pen] : DC6_PENS[pen]; n.setAttribute("style", "fill:none;stroke:" + c + ";stroke-width:" + ((hi ? 40 : 6) * Math.max(0.4, Math.min(3, z))).toFixed(1) + ";stroke-linecap:round;stroke-linejoin:round;opacity:" + (hi ? 0.45 : 1)); },
     paintInk(force) {
         const h = this.el("xInk"), l = this.strokes[this.inkKey()] || [], m = l.length ? this.inkMap() : null, o = m ? m.at(0, 0) : null, key = [this.inkKey(), l.length, this.dark, m ? o.map((x) => x.toFixed(0)) : "", m ? m.z.toFixed(3) : "", this.tab === "map" && this.map ? this.map.k + "," + this.map.cx.toFixed(4) + "," + this.map.cy.toFixed(4) : ""].join("|");
-        const hide = this.tab === "home" || this.tab === "options" || !!this.kb; h.style.display = hide ? "none" : "block"; if (!force && key === this.inkFor) { return; } if (this.inkFor && this.inkFor.split("|")[0] !== this.inkKey()) { this.pens(); } this.inkFor = key;
+        const hide = this.tab === "home" || this.tab === "options" || !!this.kb, show = hide ? "none" : "block"; if (h.style.display !== show) { h.style.display = show; } if (!force && key === this.inkFor) { return; }
+        /* no marks before and none now: leave this full-size layer alone, or the sim paints the whole screen again on every move of the map */
+        if (!force && !l.length && this.inkNone && h.firstChild && this.inkFor && this.inkFor.split("|")[0] === this.inkKey()) { this.inkFor = key; return; } this.inkNone = !l.length; if (this.inkFor && this.inkFor.split("|")[0] !== this.inkKey()) { this.pens(); } this.inkFor = key;
         /* The marks on a chart, the map or a scrolling list stay inside it. */
         const v = m && m.v; h.style.cssText = "display:" + (hide ? "none" : "block") + ";left:" + (v ? v.x : 0).toFixed(0) + "px;top:" + (v ? v.y : 0).toFixed(0) + "px;width:" + (v ? v.w : 2048).toFixed(0) + "px;height:" + (v ? v.h : 1502).toFixed(0) + "px";
         const ox = v ? v.x : 0, oy = v ? v.y : 0; h.innerHTML = '<svg width="2048" height="1502" viewBox="0 0 2048 1502" style="position:absolute;left:' + (-ox).toFixed(0) + "px;top:" + (-oy).toFixed(0) + 'px"></svg>'; const g = h.firstChild;
